@@ -1028,6 +1028,13 @@
 .doc-editor .cm-lp-table :is(th, td):focus {
   box-shadow: inset 0 0 0 2px var(--color-accent);
 }
+/* A cell shows its Markdown as the live preview does; the one with the caret shows its marks too. */
+.doc-editor .cm-lp-table .cm-lp-tmark {
+  display: none;
+}
+.doc-editor .cm-lp-table :focus .cm-lp-tmark {
+  display: inline;
+}
 .doc-editor .cm-lp-table :is(th, td):empty::before {
   /* An empty cell still holds a line, so the caret has its full height. */
   content: "\200b";

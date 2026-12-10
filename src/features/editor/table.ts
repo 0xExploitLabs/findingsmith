@@ -1,7 +1,9 @@
 import { redo, undo } from "@codemirror/commands";
+import { markdownLanguage } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState, Extension } from "@codemirror/state";
 import { EditorView, keymap, WidgetType } from "@codemirror/view";
+import type { SyntaxNode } from "@lezer/common";
 import {
   addColumn,
   addRow,
@@ -63,6 +65,83 @@ function caretEdges(cell: HTMLElement): { start: boolean; end: boolean } {
   return { start: offset === 0, end: offset >= (cell.textContent ?? "").length };
 }
 
+/** The live preview's look for each kind of inline Markdown. */
+const INLINE_CLASS: Record<string, string> = {
+  InlineCode: "cm-lp-code",
+  Emphasis: "cm-lp-em",
+  StrongEmphasis: "cm-lp-strong",
+  Strikethrough: "cm-lp-strike",
+  Link: "cm-lp-link",
+};
+const MARKS = new Set([
+  "CodeMark",
+  "EmphasisMark",
+  "StrikethroughMark",
+  "LinkMark",
+  "URL",
+  "LinkTitle",
+]);
+
+/**
+ * Sets a cell's text as the live preview shows it: code, emphasis and links
+ * styled, their marks in spans that are hidden until the cell has the caret.
+ * Every character stays in the cell, so its text is still the Markdown and a
+ * caret offset in it is an offset in the Markdown.
+ */
+function paint(cell: HTMLElement, text: string) {
+  const add = (parent: Node, node: SyntaxNode, from: number, to: number) => {
+    let at = from;
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.from > at) parent.appendChild(document.createTextNode(text.slice(at, child.from)));
+      // Only the marks of inline Markdown hide: a URL alone is an autolink, a fence stays text.
+      const mark = MARKS.has(child.name) && node.name in INLINE_CLASS;
+      const cls = mark ? "cm-lp-tmark" : INLINE_CLASS[child.name];
+      if (cls) {
+        const span = document.createElement("span");
+        span.className = cls;
+        parent.appendChild(span);
+        if (mark) span.textContent = text.slice(child.from, child.to);
+        else add(span, child, child.from, child.to);
+      } else add(parent, child, child.from, child.to);
+      at = child.to;
+    }
+    if (to > at) parent.appendChild(document.createTextNode(text.slice(at, to)));
+  };
+  const fragment = document.createDocumentFragment();
+  add(fragment, markdownLanguage.parser.parse(text).topNode, 0, text.length);
+  cell.replaceChildren(fragment);
+}
+
+/** The selection inside a cell as character offsets, which survive painting it again. */
+function selectionIn(cell: HTMLElement): [number, number] | null {
+  const selection = getSelection();
+  if (!selection?.rangeCount || !cell.contains(selection.anchorNode)) return null;
+  const offset = (node: Node | null, at: number) => {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    range.setEnd(node ?? cell, at);
+    return range.toString().length;
+  };
+  return [
+    offset(selection.anchorNode, selection.anchorOffset),
+    offset(selection.focusNode, selection.focusOffset),
+  ];
+}
+
+function select(cell: HTMLElement, [anchor, focus]: [number, number]) {
+  const point = (target: number): [Node, number] => {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    let left = target;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = node.textContent?.length ?? 0;
+      if (left <= length) return [node, left];
+      left -= length;
+    }
+    return [cell, cell.childNodes.length];
+  };
+  getSelection()?.setBaseAndExtent(...point(anchor), ...point(focus));
+}
+
 function readCells(wrap: HTMLElement, data: TableData): TableData {
   return {
     align: data.align,
@@ -95,7 +174,7 @@ function draw(wrap: HTMLElement, view: EditorView, source: string) {
       );
       const align = data.align[c];
       if (align) cell.style.textAlign = align;
-      cell.textContent = text;
+      paint(cell, text);
       tr.append(cell);
     });
     table.append(tr);
@@ -178,7 +257,7 @@ function sync(wrap: HTMLElement, view: EditorView, source: string) {
       const focused = document.activeElement === cell;
       // A cell being typed in holds what was typed; only its outer spaces differ.
       if (focused && (cell.textContent ?? "").trim() === text) return;
-      cell.textContent = text;
+      paint(cell, text);
       if (focused) caretTo(cell, "end");
     });
   });
@@ -344,9 +423,15 @@ export class TableWidget extends WidgetType {
     wrap.className = "cm-lp-table";
     draw(wrap, view, this.source);
     wrap.addEventListener("keydown", (e) => onKey(e, wrap, view));
-    wrap.addEventListener("input", () => {
+    wrap.addEventListener("input", (e) => {
       const state = current(wrap);
       commit(wrap, view, readCells(wrap, state.data));
+      // Typed Markdown takes its look at once; not mid-composition, which owns the DOM.
+      const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-r]");
+      if (!cell || (e as InputEvent).isComposing) return;
+      const selection = selectionIn(cell);
+      paint(cell, cell.textContent ?? "");
+      if (selection) select(cell, selection);
     });
     wrap.addEventListener("focusin", (e) => {
       const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-r]");
