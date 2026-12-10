@@ -11,8 +11,9 @@ const SAVE_DELAY = 300;
 /**
  * A project and its findings, held in React state and written through to
  * IndexedDB a moment after each change. Edits are batched per record, and a
- * pending write is flushed when the page is hidden or the project changes, so
- * closing the tab right after typing does not lose the last keystrokes.
+ * pending write is flushed when the page is hidden or the project changes.
+ * Each write is stashed first (see `stashPending`), so a reload or a closed
+ * tab that cuts it off does not lose the last keystrokes.
  */
 export function useWorkspace(projectId: string) {
   const [project, setProject] = useState<Project | null>(null);
@@ -34,8 +35,10 @@ export function useWorkspace(projectId: string) {
     dirtyProject.current = null;
     dirtyFindings.current.clear();
     if (!p && fs.length === 0) return;
+    const mark = db.stashPending(p ? [p] : [], fs);
     try {
       await Promise.all([p ? db.putProject(p) : null, fs.length ? db.putFindings(fs) : null]);
+      db.clearPending(mark);
       setSaveState("saved");
     } catch (err) {
       setSaveState("error");

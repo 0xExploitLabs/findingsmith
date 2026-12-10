@@ -28,8 +28,92 @@ function db(): Promise<IDBPDatabase<AppDB>> {
         .createIndex("projectId", "projectId");
       database.createObjectStore("assets", { keyPath: "id" }).createIndex("projectId", "projectId");
     },
+  }).then(async (database) => {
+    await replayPending(database);
+    return database;
   });
   return dbPromise;
+}
+
+/**
+ * Edits on their way to IndexedDB. A write still running when the page
+ * unloads is cut off with it, so each one is first kept in localStorage,
+ * which is written at once, until it lands; whatever is left is written to
+ * IndexedDB when it next opens.
+ */
+const PENDING = "findingsmith:pending";
+
+interface Pending {
+  projects: Project[];
+  findings: Finding[];
+}
+
+/** Counts stashes, so a write that began before the last one does not clear it. */
+let stashes = 0;
+
+function readPending(): Pending {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PENDING) ?? "null");
+    if (Array.isArray(raw?.projects) && Array.isArray(raw?.findings)) return raw;
+  } catch {
+    // Unreadable or unavailable: there is nothing to replay.
+  }
+  return { projects: [], findings: [] };
+}
+
+/**
+ * Keeps edits about to be written, the newest copy of each record winning.
+ * Returns the mark to pass to `clearPending` once the write has landed.
+ */
+export function stashPending(projects: Project[], findings: Finding[]): number {
+  const before = readPending();
+  const merge = <T extends { id: string }>(a: T[], b: T[]) => [
+    ...new Map([...a, ...b].map((r) => [r.id, r])).values(),
+  ];
+  stashes++;
+  try {
+    localStorage.setItem(
+      PENDING,
+      JSON.stringify({
+        projects: merge(before.projects, projects),
+        findings: merge(before.findings, findings),
+      }),
+    );
+  } catch {
+    // Storage full or blocked: the IndexedDB write still runs.
+  }
+  return stashes;
+}
+
+/** Drops the stash once the write it was made for has landed, unless another came after. */
+export function clearPending(mark: number): void {
+  if (mark !== stashes) return;
+  try {
+    localStorage.removeItem(PENDING);
+  } catch {
+    // Unavailable: nothing was stashed.
+  }
+}
+
+/**
+ * Writes stashed edits over the stored records. Only records that still exist
+ * are written, so a deleted finding never comes back, and only when the stash
+ * is as new as the stored copy, so another tab's later edit is kept.
+ */
+async function replayPending(database: IDBPDatabase<AppDB>): Promise<void> {
+  const { projects, findings } = readPending();
+  if (projects.length + findings.length === 0) return;
+  const tx = database.transaction(["projects", "findings"], "readwrite");
+  const put = async <S extends "projects" | "findings">(store: S, record: AppDB[S]["value"]) => {
+    const stored = await tx.objectStore(store).get(record.id);
+    if (stored && record.updatedAt >= stored.updatedAt) await tx.objectStore(store).put(record);
+  };
+  await Promise.all([
+    ...projects.map((p) => put("projects", p)),
+    ...findings.map((f) => put("findings", f)),
+    tx.done,
+  ]);
+  clearPending(stashes);
 }
 
 /** Asks the browser not to evict this origin's data under storage pressure. */
