@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
   <!-- A report page whose corner breaks into pixels, on the light theme's sky blue: the
-       colour of the hero. favicon-dark.svg is the same in violet; the page picks one to
+       colour of the hero. favicon-dark.svg is the same in the dark theme's lighter blue; the page picks one to
        match its theme. The lines take a deeper blue so they still read at 16 pixels. -->
   <style>
     .tile { fill: #29a3ff; }

@@ -52,14 +52,18 @@
   --brand-code-wash: 0 0 0 / 0.32;
   --brand-ink: 240 240 246;
   --brand-ink-muted: 166 166 180;
+  /* The quietest text that still reads: 4.5:1 on the page and surfaces 1 and 2. */
+  --brand-ink-faint: 129 129 142;
   --brand-ink-inverse: 10 10 14;
   --brand-shadow: 0 0 0;
-  --brand-accent: 152 134 255;
-  --brand-accent-deep: 132 112 248;
-  --brand-glow: 152 134 255;
+  /* Dark is the same sky blue as light, lighter and calmer so it does not
+     vibrate on the near-black page (OKLCH hue 247, L 0.78 for text). */
+  --brand-accent: 120 190 253;
+  --brand-accent-deep: 98 171 236;
+  --brand-glow: 84 165 235;
   /* The colour field of the overview, and the ink that reads on it. */
-  --brand-field: 152 134 255;
-  --brand-on-field: 10 10 14;
+  --brand-field: 94 171 238;
+  --brand-on-field: 6 22 40;
   --brand-signal-add: 40 202 65;
   --brand-signal-warn: 255 189 46;
   --brand-signal-drop: 255 95 87;
@@ -81,6 +85,7 @@
   --brand-code-wash: 98 148 200 / 0.06;
   --brand-ink: 10 10 14;
   --brand-ink-muted: 88 88 102;
+  --brand-ink-faint: 109 109 124;
   --brand-ink-inverse: 255 255 255;
   --brand-shadow: 16 44 84;
   /* Light is sky blue: a bright field, and a deeper step of it where the accent
@@ -112,7 +117,7 @@
   --color-selection: rgb(var(--brand-accent) / 0.28);
   --color-ink: rgb(var(--brand-ink));
   --color-ink-muted: rgb(var(--brand-ink-muted));
-  --color-ink-faint: rgb(var(--brand-ink-muted) / 0.62);
+  --color-ink-faint: rgb(var(--brand-ink-faint));
   --color-ink-inverse: rgb(var(--brand-ink-inverse));
   --color-accent: rgb(var(--brand-accent));
   --color-accent-deep: rgb(var(--brand-accent-deep));
