@@ -1043,7 +1043,9 @@ test("the PDF is a clean report: no Markdown, no watermark", async ({ page }) =>
 test.describe("on a computer set to dark mode", () => {
   test.use({ colorScheme: "dark" });
 
-  test("the tab icon and browser bar follow the theme picked in the app", async ({ page }) => {
+  test("the tab icon is sky blue in both themes, and the browser bar follows the theme", async ({
+    page,
+  }) => {
     /**
      * The tile colour each tab icon draws, SVG and PNG alike, since a browser
      * may pick either; and the colour of the bar around the page.
@@ -1069,41 +1071,28 @@ test.describe("on a computer set to dark mode", () => {
           bar: document.querySelector('meta[name="theme-color"]')?.getAttribute("content"),
         };
       });
-    // The hero's colour field in each theme: sky blue, and a lighter step of it for dark.
     const sky = "rgb(41, 163, 255)";
-    const darkSky = "rgb(94, 171, 238)";
-
-    const fetched = new Set<string>();
-    page.on("requestfinished", (request) => {
-      if (/favicon/.test(request.url())) fetched.add(new URL(request.url()).pathname);
-    });
+    const light = { tiles: [sky, sky], bar: "#f8f8fa" };
+    const dark = { tiles: [sky, sky], bar: "#0c0c10" };
 
     await page.goto("/");
-    // The app opens light whatever the computer says, and so does its icon.
-    await expect.poll(chrome).toEqual({ tiles: [sky, sky], bar: "#f8f8fa" });
+    // The app opens light whatever the computer says.
+    await expect.poll(chrome).toEqual(light);
 
-    // Every icon is read once, so a switch draws one already in memory: asking
-    // the server again took about a second on the live site.
-    await expect.poll(() => fetched.size).toBe(4);
-    let asked = 0;
-    page.on("request", (request) => {
-      if (/favicon/.test(request.url())) asked++;
-    });
+    // A theme switch leaves the icon links alone, so the browser keeps the icon it has.
+    const icons = () =>
+      page.$$eval('link[rel="icon"]', (links) => links.map((l) => l.getAttribute("href")));
+    const before = await icons();
     await page.getByRole("button", { name: "Switch to dark theme" }).first().click();
-    await expect.poll(chrome).toEqual({ tiles: [darkSky, darkSky], bar: "#0c0c10" });
+    await expect.poll(chrome).toEqual(dark);
     await page.getByRole("button", { name: "Switch to light theme" }).first().click();
-    await expect.poll(chrome).toEqual({ tiles: [sky, sky], bar: "#f8f8fa" });
-    expect(asked).toBe(0);
+    await expect.poll(chrome).toEqual(light);
+    expect(await icons()).toEqual(before);
 
+    // The choice is kept, and the bar is right before the app has loaded.
     await page.getByRole("button", { name: "Switch to dark theme" }).first().click();
-    await expect.poll(chrome).toEqual({ tiles: [darkSky, darkSky], bar: "#0c0c10" });
-
-    // The choice is kept, and the icon is right before the app has loaded.
     await page.reload();
-    await expect.poll(chrome).toEqual({ tiles: [darkSky, darkSky], bar: "#0c0c10" });
-
-    await page.getByRole("button", { name: "Switch to light theme" }).first().click();
-    await expect.poll(chrome).toEqual({ tiles: [sky, sky], bar: "#f8f8fa" });
+    await expect.poll(chrome).toEqual(dark);
   });
 });
 
