@@ -1,8 +1,8 @@
 import { ArrowUpRight } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect } from "react";
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { APP_NAME } from "../../brand";
 import { href } from "../../state/router";
-import { PixelCorner, Rise } from "../../ui/motion";
+import { PixelCorner, Rise, SwapHeadline } from "../../ui/motion";
 import { PixelField } from "../../ui/PixelField";
 import { PixelStamp, type StampGlyph } from "../../ui/PixelStamp";
 import { cx } from "../../ui/primitives";
@@ -29,6 +29,9 @@ const FACTS: [StampGlyph, string, string][] = [
   ],
 ];
 
+/** How far the cloud reaches below the hero, thinning out into the page. */
+const CLOUD_TAIL = 168;
+
 /** The overview: what the tool is, the product working, and your latest work. */
 export function Home() {
   const { rows } = useProjects();
@@ -39,6 +42,7 @@ export function Home() {
   }, []);
 
   const recent = rows?.slice(0, 3) ?? [];
+  const words = useRef<HTMLDivElement>(null);
 
   return (
     <SiteShell
@@ -47,28 +51,30 @@ export function Home() {
       onNewProject={actions.create}
       ending="field"
     >
-      <Hero>
-        {/* Sized so "written like notes" holds one line on the narrowest phone. */}
-        <h1 className="rise-late font-display text-[min(52px,14.5vw)] italic leading-[1.04] tracking-[-0.03em] sm:text-[88px] lg:text-[112px]">
-          Pentest reports, <span className="block">written like notes</span>
-        </h1>
+      <Hero words={words}>
+        <SwapHeadline
+          first={["Write findings", "like notes"]}
+          then={["Pentest reports,", "written like notes"]}
+          className="font-display text-[52px] italic leading-[1.04] tracking-[-0.03em] min-[360px]:text-[56px] sm:text-[92px] lg:text-[124px]"
+        />
         <p
-          className="rise-late mt-6 max-w-[46ch] text-[15.5px] leading-relaxed text-ink-muted sm:text-[16.5px]"
-          style={{ "--d": "0.08s" } as CSSProperties}
+          className="rise-late mt-6 max-w-[46ch] text-[15.5px] leading-relaxed text-ink sm:text-[16.5px]"
+          style={{ "--d": "0.5s" } as CSSProperties}
         >
           Write each finding in Markdown and download a typeset PDF your client can read. It runs in
           this browser, with no account.
         </p>
         <div
-          className="rise-late mt-8 flex flex-wrap justify-center gap-2.5"
-          style={{ "--d": "0.16s" } as CSSProperties}
+          className="rise-late mt-7 flex flex-wrap justify-center gap-2.5"
+          style={{ "--d": "0.65s" } as CSSProperties}
         >
           {actions.newButton}
           {actions.importButton}
         </div>
       </Hero>
 
-      <div className="relative mx-auto max-w-[1240px] px-6 pt-6">
+      {/* The cloud's tail hangs over the top of this, so the first words wait below it. */}
+      <div className="relative mx-auto max-w-[1240px] px-6" style={{ paddingTop: CLOUD_TAIL + 24 }}>
         {recent.length > 0 ? (
           <section aria-labelledby="recent-title">
             <Rise className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -159,18 +165,27 @@ export function Home() {
 }
 
 /**
- * The first screen: a band of the brand's pixels along its top edge, and the
- * words on clear page below it. The words drift up and fade as the page
+ * The first screen: the words, and the cloud that gathers around them and
+ * thins out into the page below. The words drift up and fade as the page
  * scrolls away from them.
  */
-function Hero({ children }: { children: ReactNode }) {
+function Hero({
+  words,
+  children,
+}: {
+  words: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+}) {
   const ref = useScrollProgress<HTMLElement>("exit");
   return (
-    <section ref={ref} className="relative -mt-[68px] flex min-h-svh flex-col overflow-x-clip">
-      <div className="h-[clamp(176px,34svh,360px)] shrink-0">
-        <PixelField shape="fall" />
+    <section ref={ref} className="relative -mt-[68px] overflow-x-clip">
+      <div className="absolute inset-x-0 top-0" style={{ bottom: -CLOUD_TAIL }}>
+        <PixelField shape="cloud" clear={words} tail={CLOUD_TAIL} />
       </div>
-      <div className="hero-words relative mx-auto flex max-w-[1240px] flex-1 flex-col items-center justify-center px-6 pb-24 pt-10 text-center">
+      <div
+        ref={words}
+        className="hero-words relative mx-auto flex min-h-svh max-w-[1240px] flex-col items-center justify-center px-6 pb-20 pt-36 text-center"
+      >
         {children}
       </div>
     </section>
