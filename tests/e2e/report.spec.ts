@@ -89,6 +89,22 @@ function storedBodies(page: Page): Promise<string> {
   );
 }
 
+/** The title of every finding, as IndexedDB holds it. */
+function storedTitles(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const open = indexedDB.open("debrief");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const all = open.result.transaction("findings").objectStore("findings").getAll();
+          all.onerror = () => reject(all.error);
+          all.onsuccess = () => resolve(all.result.map((f: { title: string }) => f.title));
+        };
+      }),
+  );
+}
+
 /** Types a slash command and Enter with no pause, as a fast typist does. */
 async function slash(page: Page, command: string) {
   await page.keyboard.type(`/${command}`);
@@ -742,6 +758,16 @@ test("an endpoint lists every method that reaches it, and the PDF prints them al
 
   const { text } = await pdfText(await downloadPdf(page));
   expect(text).toContain("GET · PATCH · DELETE /api/v1/users/{id}");
+});
+
+test("an edit made just before the page reloads is kept", async ({ page }) => {
+  await newProject(page);
+  await blankFinding(page, "First title");
+  await expect.poll(() => storedTitles(page)).toContain("First title");
+  // Well inside the moment the app waits before it saves.
+  await page.getByLabel("Title").fill("Renamed just before reloading");
+  await page.reload();
+  await expect(page.getByLabel("Title")).toHaveValue("Renamed just before reloading");
 });
 
 test("each heading level prints smaller than the one above it", async ({ page }) => {
