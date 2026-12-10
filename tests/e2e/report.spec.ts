@@ -1065,9 +1065,9 @@ test.describe("on a computer set to dark mode", () => {
           bar: document.querySelector('meta[name="theme-color"]')?.getAttribute("content"),
         };
       });
-    // The hero's colour field in each theme.
+    // The hero's colour field in each theme: sky blue, and a lighter step of it for dark.
     const sky = "rgb(41, 163, 255)";
-    const violet = "rgb(152, 134, 255)";
+    const darkSky = "rgb(94, 171, 238)";
 
     const fetched = new Set<string>();
     page.on("requestfinished", (request) => {
@@ -1086,17 +1086,17 @@ test.describe("on a computer set to dark mode", () => {
       if (/favicon/.test(request.url())) asked++;
     });
     await page.getByRole("button", { name: "Switch to dark theme" }).first().click();
-    await expect.poll(chrome).toEqual({ tiles: [violet, violet], bar: "#0c0c10" });
+    await expect.poll(chrome).toEqual({ tiles: [darkSky, darkSky], bar: "#0c0c10" });
     await page.getByRole("button", { name: "Switch to light theme" }).first().click();
     await expect.poll(chrome).toEqual({ tiles: [sky, sky], bar: "#f8f8fa" });
     expect(asked).toBe(0);
 
     await page.getByRole("button", { name: "Switch to dark theme" }).first().click();
-    await expect.poll(chrome).toEqual({ tiles: [violet, violet], bar: "#0c0c10" });
+    await expect.poll(chrome).toEqual({ tiles: [darkSky, darkSky], bar: "#0c0c10" });
 
     // The choice is kept, and the icon is right before the app has loaded.
     await page.reload();
-    await expect.poll(chrome).toEqual({ tiles: [violet, violet], bar: "#0c0c10" });
+    await expect.poll(chrome).toEqual({ tiles: [darkSky, darkSky], bar: "#0c0c10" });
 
     await page.getByRole("button", { name: "Switch to light theme" }).first().click();
     await expect.poll(chrome).toEqual({ tiles: [sky, sky], bar: "#f8f8fa" });
