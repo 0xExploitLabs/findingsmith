@@ -186,7 +186,7 @@ export function SiteShell({
                 onClick={onNewProject}
                 className="ml-auto flex h-11 items-center rounded-full bg-ink px-4 text-[13.5px] font-medium text-bg shadow-page transition-transform duration-(--dur-short) ease-(--ease-out) hover:-translate-y-0.5 active:translate-y-0 max-sm:hidden"
               >
-                Start a report
+                New project
               </button>
               <span className="flex h-11 items-center gap-0.5 rounded-full bg-surface-1 px-2 shadow-page max-sm:ml-auto">
                 <a
@@ -332,7 +332,7 @@ function Footer({ onNewProject, curtain }: { onNewProject: () => void; curtain: 
                 </li>
                 <li>
                   <button type="button" onClick={onNewProject} className={FOOT_LINK}>
-                    Start a report
+                    New project
                   </button>
                 </li>
                 <li>

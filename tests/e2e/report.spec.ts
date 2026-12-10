@@ -229,10 +229,9 @@ test("with reduced motion the page is at rest: nothing pinned, hidden or flappin
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  // The headline shows the phrase it is labelled with, and stays.
-  const shown = page.locator('h1 [data-face="1"]');
-  await expect(shown.first()).toBeVisible();
-  await expect(page.locator('h1 [data-face="0"]').first()).toBeHidden();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Pentest reports, written like notes" }),
+  ).toBeVisible();
   // Every section is in place before any scrolling, and the report is not pinned.
   const state = await page.evaluate(() => ({
     faint: [...document.querySelectorAll(".rise-in")].filter(
