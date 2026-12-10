@@ -21,6 +21,10 @@ export const PROPERTIES = [
 ] as const;
 export type PropertyKey = (typeof PROPERTIES)[number];
 
+/** The HTTP methods an endpoint may list, in the order they are shown. */
+export const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
+export type Method = (typeof METHODS)[number];
+
 export const CLASSIFICATIONS = ["Confidential", "Restricted", "Internal", "Public"] as const;
 export type Classification = (typeof CLASSIFICATIONS)[number];
 
@@ -75,8 +79,11 @@ export interface Finding {
   override: SeverityOverride | null;
   cwe: string;
   cve: string;
-  /** HTTP method of the affected endpoint, such as GET. */
-  method: string;
+  /**
+   * HTTP methods that reach the flaw at the endpoint, in the order of METHODS:
+   * one finding per root cause, with every method that shares it.
+   */
+  methods: Method[];
   /** URL or path of the affected endpoint. */
   endpoint: string;
   parameter: string;

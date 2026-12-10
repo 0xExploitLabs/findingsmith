@@ -232,11 +232,16 @@ export interface MenuItem<T extends string> {
   danger?: boolean;
 }
 
-/** A dropdown menu rendered in a portal so it is never clipped by a scrolling parent. */
+/**
+ * A dropdown menu rendered in a portal so it is never clipped by a scrolling
+ * parent. Given `values`, it is a list to tick several entries in: it stays
+ * open while picking, and `onSelect` toggles the entry.
+ */
 export function Menu<T extends string>({
   trigger,
   items,
   value,
+  values,
   onSelect,
   align = "start",
   heading,
@@ -249,6 +254,7 @@ export function Menu<T extends string>({
   }) => ReactNode;
   items: MenuItem<T>[];
   value?: T;
+  values?: T[];
   onSelect: (value: T) => void;
   align?: "start" | "end";
   heading?: string;
@@ -260,12 +266,13 @@ export function Menu<T extends string>({
   const panel = useRef<HTMLDivElement | null>(null);
   const pos = useAnchoredPosition(open, anchor, align, width);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: ticking an entry in `values` keeps the highlight where it is
   useEffect(() => {
     if (!open) return;
     setActive(
       Math.max(
         0,
-        items.findIndex((i) => i.value === value),
+        items.findIndex((i) => i.value === (value ?? values?.[0])),
       ),
     );
     const onDown = (e: MouseEvent) => {
@@ -279,18 +286,22 @@ export function Menu<T extends string>({
 
   const choose = (v: T) => {
     onSelect(v);
+    if (values) return;
     setOpen(false);
     anchor.current?.focus();
   };
+  const checked = (v: T) => (values ? values.includes(v) : value === v);
 
   return (
     <>
       {trigger({ open, toggle: () => setOpen((o) => !o), ref: anchor })}
       {open
         ? createPortal(
+            // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useAriaPropsSupportedByRole: the role is a menu, or a listbox when `values` is given
             <div
               ref={panel}
-              role="menu"
+              role={values ? "listbox" : "menu"}
+              aria-multiselectable={values ? true : undefined}
               tabIndex={-1}
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
@@ -327,9 +338,11 @@ export function Menu<T extends string>({
                 <button
                   type="button"
                   // A menu that holds a choice says which entry is the current one.
-                  {...(value === undefined
-                    ? { role: "menuitem" }
-                    : { role: "menuitemradio", "aria-checked": value === item.value })}
+                  {...(values
+                    ? { role: "option", "aria-selected": checked(item.value) }
+                    : value === undefined
+                      ? { role: "menuitem" }
+                      : { role: "menuitemradio", "aria-checked": value === item.value })}
                   key={item.value}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => choose(item.value)}
@@ -357,7 +370,7 @@ export function Menu<T extends string>({
                       {item.detail}
                     </span>
                   ) : null}
-                  {value === item.value ? <Check className="!size-3.5 text-accent" /> : null}
+                  {checked(item.value) ? <Check className="!size-3.5 text-accent" /> : null}
                 </button>
               ))}
             </div>,

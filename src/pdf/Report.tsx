@@ -1042,18 +1042,20 @@ function FindingDetail({
 
       {affected.length > 0 ||
       f.endpoint ||
-      f.method ||
+      f.methods.length ||
       f.parameter ||
       f.host ||
       f.port ||
       f.cwe ||
       f.cve ? (
         <View style={{ marginTop: 14 }}>
-          {f.endpoint || f.method ? (
+          {f.endpoint || f.methods.length ? (
             <MetaRow label="Endpoint">
               <Text style={mono}>
-                {f.method ? (
-                  <Text style={{ fontWeight: 700, color: ctx.accent }}>{`${f.method} `}</Text>
+                {f.methods.length ? (
+                  <Text style={{ fontWeight: 700, color: ctx.accent }}>
+                    {`${f.methods.join(" · ")} `}
+                  </Text>
                 ) : null}
                 {f.endpoint}
               </Text>
