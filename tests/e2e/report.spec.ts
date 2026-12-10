@@ -34,6 +34,36 @@ async function pdfText(path: string) {
   return { text: pages.join(" ").replace(/\s+/g, " "), info, numPages: doc.numPages };
 }
 
+/** Every run of text in the PDF with the size it is set at, in reading order. */
+async function pdfRuns(path: string) {
+  const doc = await getDocument({ data: new Uint8Array(await readFile(path)) }).promise;
+  const runs: { text: string; size: number }[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const content = await (await doc.getPage(i)).getTextContent();
+    for (const item of content.items) {
+      if ("str" in item && item.str.trim()) {
+        runs.push({
+          text: item.str,
+          size: Math.round(Math.hypot(item.transform[2], item.transform[3]) * 10) / 10,
+        });
+      }
+    }
+  }
+  return runs;
+}
+
+/** Opens the PDF view, names the author and downloads the report. */
+async function downloadPdf(page: Page): Promise<string> {
+  await page.locator("#project-nav").getByRole("link", { name: "Export PDF" }).click();
+  await page.getByLabel("Prepared by").fill("Kestrel Security");
+  await expect(page.locator('iframe[title="Report preview"]')).toBeVisible({ timeout: 30_000 });
+  const download = page.waitForEvent("download", (d) =>
+    d.suggestedFilename().endsWith("-test.pdf"),
+  );
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  return (await download).path();
+}
+
 async function blankFinding(page: Page, title: string) {
   await page.getByRole("button", { name: "Add finding" }).click();
   await page.getByRole("menuitem", { name: /Blank finding/ }).click();
@@ -452,9 +482,10 @@ test("only severity and status are fixed: every other property can leave the fin
   const article = page.locator("article");
   // CVSS, endpoint, host and CWE are there to fill from the start.
   await page.getByLabel("Endpoint URL").fill("https://app.example.com/login?next=");
-  await page.getByRole("button", { name: "HTTP method" }).click();
-  await page.getByRole("menuitemradio", { name: "GET" }).click();
-  await expect(page.getByRole("button", { name: "HTTP method" })).toHaveText("GET");
+  await page.getByRole("button", { name: "HTTP methods" }).click();
+  await page.getByRole("option", { name: "GET" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "HTTP methods" })).toHaveText("GET");
   // Empty fields show a real value as their example, not an instruction.
   await expect(page.getByLabel("Host", { exact: true })).toHaveAttribute(
     "placeholder",
@@ -607,6 +638,154 @@ test("/table is a table at once, filled in cell by cell with no Markdown in sigh
   const saved = page.locator("article .cm-lp-table table");
   await expect(saved.locator("th")).toHaveText(["Target", "Notes", "Owner"]);
   await expect(saved.locator("td")).toHaveText(["app.example.com", "Production", ""]);
+});
+
+test("a table cell shows its Markdown as the text around it does, and the PDF prints it", async ({
+  page,
+}) => {
+  await newProject(page);
+  await blankFinding(page, "Tables with code");
+  const editor = page.locator("article .cm-content");
+  await editor.locator(".cm-line", { hasText: "What is wrong and where" }).click();
+  await slash(page, "table");
+  for (const text of [
+    "Request",
+    "Note",
+    "`GET /api/users/{id}`",
+    "**Any** [user](https://example.com)",
+    "`a|b`",
+    "*any* ~~one~~",
+  ]) {
+    await page.keyboard.type(text);
+    await page.keyboard.press("Tab");
+  }
+  await page.keyboard.press("Escape");
+
+  // Away from the caret a cell reads as rendered Markdown: code, bold, a link, no marks.
+  const code = page.getByLabel("Row 1, column 1");
+  // Read as shown: the marks are still in the cell, hidden.
+  const shown = { useInnerText: true };
+  await expect(code.locator(".cm-lp-code")).toHaveText("GET /api/users/{id}", shown);
+  await expect(code).toHaveJSProperty("innerText", "GET /api/users/{id}");
+  const note = page.getByLabel("Row 1, column 2");
+  await expect(note.locator(".cm-lp-strong")).toHaveText("Any", shown);
+  await expect(note.locator(".cm-lp-link")).toHaveText("user", shown);
+  await expect(note).toHaveJSProperty("innerText", "Any user");
+  await expect(page.getByLabel("Row 2, column 1").locator(".cm-lp-code")).toHaveText("a|b", shown);
+  await expect(page.getByLabel("Row 2, column 2").locator(".cm-lp-em")).toHaveText("any", shown);
+
+  // The cell with the caret shows its Markdown, to be edited exactly.
+  await code.click();
+  await expect(code).toHaveJSProperty("innerText", "`GET /api/users/{id}`");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" `200`");
+  await page.keyboard.press("Escape");
+  await expect(code.locator(".cm-lp-code")).toHaveText(["GET /api/users/{id}", "200"], shown);
+
+  // Underneath it is GFM: the pipe in code is escaped, so the table keeps two columns.
+  await expect
+    .poll(() => storedBodies(page))
+    .toContain(
+      "| `GET /api/users/{id}` `200` | **Any** [user](https://example.com) |\n| `a\\|b` | *any* ~~one~~ |",
+    );
+
+  const path = await downloadPdf(page);
+  const { text } = await pdfText(path);
+  expect(text).toContain("GET /api/users/{id}");
+  expect(text).toContain("a|b");
+  expect(text).not.toContain("`");
+  expect(text).not.toContain("a\\|b");
+  // Code in a cell is sized from the cell's text, a little smaller since mono runs wide.
+  const runs = await pdfRuns(path);
+  const cell = runs.find((r) => r.text.includes("/api/users/{id}"));
+  const cellText = runs.find((r) => r.text.includes("Any"));
+  expect(cell?.size).toBeLessThan(cellText?.size ?? 0);
+});
+
+test("an endpoint lists every method that reaches it, and the PDF prints them all", async ({
+  page,
+}) => {
+  await newProject(page);
+  await blankFinding(page, "Missing authorisation on the user API");
+  await page.getByLabel("Endpoint URL").fill("/api/v1/users/{id}");
+  const trigger = page.getByRole("button", { name: "HTTP methods" });
+  await expect(trigger).toHaveText("Method");
+
+  // The list stays open while picking, and ticks each method picked.
+  await trigger.click();
+  const list = page.getByRole("listbox");
+  await expect(list).toHaveAttribute("aria-multiselectable", "true");
+  await list.getByRole("option", { name: "DELETE" }).click();
+  await list.getByRole("option", { name: "GET" }).click();
+  await expect(list.getByRole("option", { name: "GET" })).toHaveAttribute("aria-selected", "true");
+  // And by keyboard: Space ticks the highlighted method.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press(" ");
+  await expect(list.getByRole("option", { name: "PUT" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  // Shown in the usual order, whatever the order they were picked in.
+  await expect(trigger).toHaveText("GET · PUT · DELETE");
+
+  // Unticking one takes it away; they stay after a reload.
+  await trigger.click();
+  await page.getByRole("option", { name: "PUT" }).click();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toHaveText("GET · DELETE");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "HTTP methods" })).toHaveText("GET · DELETE");
+  await page.getByRole("button", { name: "HTTP methods" }).click();
+  await page.getByRole("option", { name: "PATCH" }).click();
+  await page.keyboard.press("Escape");
+
+  const { text } = await pdfText(await downloadPdf(page));
+  expect(text).toContain("GET · PATCH · DELETE /api/v1/users/{id}");
+});
+
+test("each heading level prints smaller than the one above it", async ({ page }) => {
+  await newProject(page);
+  await blankFinding(page, "Heading levels");
+  const editor = page.locator("article .cm-content");
+  await editor.locator(".cm-line", { hasText: "What is wrong and where" }).click();
+  for (const [mark, name] of [
+    ["#", "Level one"],
+    ["###", "Level three"],
+    ["####", "Level four"],
+    ["#####", "Level five"],
+  ] as const) {
+    await page.keyboard.type(`${mark} ${name}`);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(`Text under ${name.toLowerCase()}.`);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+  }
+
+  const runs = await pdfRuns(await downloadPdf(page));
+  // The largest run of a text: a finding's title is in the contents and the overview too.
+  // A letter-spaced label reads back with a space between its letters.
+  const bare = (text: string) => text.replace(/\s/g, "").toLowerCase();
+  const size = (text: string) => {
+    const found = runs.filter((r) => bare(r.text) === bare(text));
+    expect(found.length, `"${text}" in the PDF`).toBeGreaterThan(0);
+    return Math.max(...found.map((r) => r.size));
+  };
+  // The finding's title, its section, then each level a write-up can use, and the body.
+  const sizes = [
+    size("Heading levels"),
+    size("Description"),
+    size("Level one"),
+    size("Level three"),
+    size("Level four"),
+    size("Level five"),
+  ];
+  for (let i = 1; i < sizes.length; i++) {
+    expect(sizes[i], `step ${i} of ${sizes.join(" > ")}`).toBeLessThan(sizes[i - 1] ?? 0);
+  }
+  // The deepest headings are labels, smaller than the text they head.
+  expect(size("Level five")).toBeLessThan(size("Text under level five."));
+  expect(size("Level four")).toBe(size("Text under level four."));
 });
 
 test("a code block names its language and lets you change it", async ({ page }) => {
