@@ -326,10 +326,9 @@ export function Menu<T extends string>({
                 left: pos.left,
                 width,
                 maxHeight: pos.maxHeight,
-                // It grows out of the corner nearest its trigger.
-                transformOrigin: `${pos.bottom === undefined ? "top" : "bottom"} ${align === "end" ? "right" : "left"}`,
               }}
-              className="z-[200] overflow-y-auto rounded-xl border border-line-strong bg-surface-2 p-1 shadow-pop outline-none animate-pop"
+              // Only a fade: every entry is where it stays from the first frame, so a quick click lands.
+              className="z-[200] overflow-y-auto rounded-xl border border-line-strong bg-surface-2 p-1 shadow-pop outline-none animate-fade"
             >
               {heading ? (
                 <div className="px-2.5 pb-1 pt-1.5 text-[12px] font-medium text-ink-faint">
