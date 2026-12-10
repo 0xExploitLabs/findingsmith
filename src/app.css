@@ -163,7 +163,6 @@
     0 0 0 1px rgb(var(--brand-shadow) / 0.08), 0 2px 4px rgb(var(--brand-shadow) / 0.12),
     0 28px 56px -28px rgb(var(--brand-shadow) / 0.55);
   --animate-in: pop-in var(--dur-micro) var(--ease-out);
-  --animate-pop: pop-from var(--dur-micro) var(--ease-out);
   --animate-out: drop-out var(--dur-micro) var(--ease-out) forwards;
   --animate-fade: fade-in var(--dur-short) var(--ease-out);
   --animate-rise: rise var(--dur-short) var(--ease-out) both;
@@ -189,14 +188,6 @@
   to {
     opacity: 0;
     transform: translateY(4px) scale(0.985);
-  }
-}
-
-/* A popup growing out of its transform-origin, which the popup sets. */
-@keyframes pop-from {
-  from {
-    opacity: 0;
-    scale: 0.96;
   }
 }
 
