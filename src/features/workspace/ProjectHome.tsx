@@ -116,25 +116,30 @@ export function ProjectHome({
         {findings.length === 0 ? (
           <FirstFinding onNewFinding={onNewFinding} onOpenLibrary={onOpenLibrary} />
         ) : (
-          <section aria-labelledby="findings-title" className="relative mt-7">
-            <ul className="grid grid-cols-5 gap-2 sm:gap-2.5" aria-label="Findings by severity">
+          <section
+            aria-labelledby="findings-title"
+            // Sized by its own width, not the screen's: beside the sidebar a tablet is as narrow as a phone.
+            className="@container relative mt-7"
+          >
+            <ul className="grid grid-cols-5 gap-1 @xl:gap-2.5" aria-label="Findings by severity">
               {SEVERITIES.map((severity) => (
                 <li
                   key={severity}
-                  className="rounded-2xl bg-surface-1 px-2.5 pb-3 pt-2.5 sm:px-4 sm:pb-3.5 sm:pt-3"
+                  // Narrow, the tile is centred, so "Medium" fits even on a 320 pixel phone.
+                  className="rounded-2xl bg-surface-1 px-1 pb-3 pt-2.5 text-center @xl:px-4 @xl:pb-3.5 @xl:pt-3 @xl:text-left"
                 >
                   <p
                     className={cx(
-                      "font-display text-[34px] italic leading-none sm:text-[44px]",
+                      "font-display text-[34px] italic leading-none @xl:text-[44px]",
                       counts[severity] === 0 && "text-ink-faint",
                     )}
                   >
                     {counts[severity]}
                   </p>
-                  <p className="mt-2 flex items-center gap-1.5 text-[11.5px] text-ink-muted sm:text-[12.5px]">
+                  <p className="mt-2 flex items-center justify-center gap-1.5 text-[11px] text-ink-muted @xl:justify-start @xl:text-[12.5px]">
                     <span
                       className={cx(
-                        "size-[7px] shrink-0 rounded-[2px] max-sm:hidden",
+                        "hidden size-[7px] shrink-0 rounded-[2px] @xl:block",
                         SEVERITY_CLASS[severity].dot,
                         counts[severity] === 0 && "opacity-40",
                       )}
@@ -145,10 +150,7 @@ export function ProjectHome({
               ))}
             </ul>
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <h2
-                id="findings-title"
-                className="text-[13px] text-ink-faint max-sm:w-full sm:flex-1"
-              >
+              <h2 id="findings-title" className="grow whitespace-nowrap text-[13px] text-ink-faint">
                 {findings.length} finding{findings.length === 1 ? "" : "s"}, gravest first
               </h2>
               <div className="flex gap-2">

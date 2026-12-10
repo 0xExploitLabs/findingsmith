@@ -41,7 +41,7 @@ export function Title({
       autoCorrect="off"
       aria-label="Title"
       className={cx(
-        "block w-full resize-none overflow-hidden bg-transparent text-ink outline-none placeholder:text-ink-faint",
+        "block w-full resize-none overflow-hidden bg-transparent text-pretty text-ink outline-none placeholder:text-ink-faint",
         display
           ? "font-display text-[44px] italic leading-[1.05] tracking-[-0.02em] sm:text-[60px]"
           : "text-[34px] font-semibold leading-[1.16] tracking-[-0.025em]",

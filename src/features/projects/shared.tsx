@@ -144,7 +144,8 @@ export function SiteShell({
     // biome-ignore lint/a11y/noStaticElementInteractions: a file drop target; "Import project file" is the accessible route to the same action
     <div
       ref={scroller}
-      className="relative h-full overflow-y-auto"
+      // The bar floats over the page: keep focused and scrolled-to targets clear of it.
+      className="relative h-full scroll-pt-[76px] overflow-y-auto"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();

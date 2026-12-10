@@ -258,7 +258,7 @@ function Panel({
               vector. Start from one.
             </p>
             <div className="mt-3.5 flex flex-col gap-1.5">
-              <Button size="sm" variant="primary" icon={<BookOpen />} onClick={onOpenLibrary}>
+              <Button size="sm" icon={<BookOpen />} onClick={onOpenLibrary}>
                 Browse the library
               </Button>
               <Button size="sm" onClick={onNewFinding}>

@@ -1229,3 +1229,32 @@ test("a menu opens where it stays, so a quick click lands on its entry", async (
   expect(Math.abs(end.right - ((button?.x ?? 0) + (button?.width ?? 0)))).toBeLessThan(2);
   expect(end.left).toBeGreaterThanOrEqual(0);
 });
+
+test("on a phone and beside the sidebar, severity labels and toasts fit", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project" }).first().click();
+  await page.getByLabel("Project name").fill("Narrow screens");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Browse the library" }).first().click();
+  // A phone shows the list first, and the entry once one is picked.
+  await page.getByRole("option").first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add finding" }).click();
+  // The toast spans the phone instead of half of it, so its line does not wrap.
+  const toast = page.locator("[aria-live] > div").first();
+  await expect(toast).toContainText("Added");
+  expect((await toast.boundingBox())?.height).toBeLessThan(48);
+  await page.evaluate(() => {
+    location.hash = location.hash.replace(/\/f\/.*$/, "");
+  });
+  // Each count's label is whole, on a phone and at a tablet width where the sidebar takes room.
+  const tiles = page.getByRole("list", { name: "Findings by severity" }).locator("li span");
+  for (const width of [320, 800]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect(tiles.last()).toHaveText("Info");
+    const cut = await tiles.evaluateAll((spans) =>
+      spans.filter((s) => s.textContent && s.scrollWidth > s.clientWidth).map((s) => s.textContent),
+    );
+    expect(cut, `at ${width} pixels`).toEqual([]);
+  }
+});
