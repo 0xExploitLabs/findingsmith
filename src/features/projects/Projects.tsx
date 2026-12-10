@@ -251,10 +251,10 @@ function Card({
       <div className="flex flex-1 flex-col p-5">
         <a
           href={href({ name: "project", projectId: project.id, view: "overview" })}
-          className="flex items-center gap-1.5 rounded-sm text-[16px] font-semibold tracking-[-0.01em] text-ink after:absolute after:inset-0 after:rounded-2xl"
+          className="flex items-start gap-1.5 rounded-sm text-[16px] font-semibold leading-snug tracking-[-0.01em] text-ink after:absolute after:inset-0 after:rounded-2xl"
         >
-          <span className="truncate">{name}</span>
-          <ArrowUpRight className="size-4 shrink-0 -translate-x-1 text-ink-faint opacity-0 transition-[opacity,translate] duration-(--dur-short) ease-(--ease-out) group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:opacity-100" />
+          <span className="line-clamp-2">{name}</span>
+          <ArrowUpRight className="mt-[3px] size-4 shrink-0 -translate-x-1 text-ink-faint opacity-0 transition-[opacity,translate] duration-(--dur-short) ease-(--ease-out) group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:opacity-100" />
         </a>
         <p className="mt-0.5 truncate text-[13px] text-ink-faint">
           {project.client ? `${project.client} · ` : ""}

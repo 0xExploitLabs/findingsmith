@@ -163,6 +163,8 @@
     0 0 0 1px rgb(var(--brand-shadow) / 0.08), 0 2px 4px rgb(var(--brand-shadow) / 0.12),
     0 28px 56px -28px rgb(var(--brand-shadow) / 0.55);
   --animate-in: pop-in var(--dur-micro) var(--ease-out);
+  --animate-pop: pop-from var(--dur-micro) var(--ease-out);
+  --animate-out: drop-out var(--dur-micro) var(--ease-out) forwards;
   --animate-fade: fade-in var(--dur-short) var(--ease-out);
   --animate-rise: rise var(--dur-short) var(--ease-out) both;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -179,6 +181,22 @@
   from {
     opacity: 0;
     transform: translateY(4px) scale(0.985);
+  }
+}
+
+/* Leaving: back the way it came. */
+@keyframes drop-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+/* A popup growing out of its transform-origin, which the popup sets. */
+@keyframes pop-from {
+  from {
+    opacity: 0;
+    scale: 0.96;
   }
 }
 
@@ -1341,7 +1359,7 @@
   height: 11px;
   background: var(--color-field);
   transform: scale(0);
-  transition: transform var(--dur-short) var(--ease-in) calc((5 - var(--n)) * 18ms);
+  transition: transform var(--dur-short) var(--ease-out) calc((5 - var(--n)) * 18ms);
 }
 .pixel-corner > i:nth-child(1) {
   top: 0;
@@ -1497,6 +1515,13 @@ a.btn-raised:hover {
 }
 .rise-late {
   animation: rise 0.7s var(--ease-out) var(--d, 0s) both;
+}
+
+/* The theme switch: the browser's cross-fade, kept short. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: var(--ease-out);
 }
 
 /* Unlayered, so it wins over every Tailwind utility without !important. */

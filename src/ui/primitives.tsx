@@ -326,8 +326,10 @@ export function Menu<T extends string>({
                 left: pos.left,
                 width,
                 maxHeight: pos.maxHeight,
+                // It grows out of the corner nearest its trigger.
+                transformOrigin: `${pos.bottom === undefined ? "top" : "bottom"} ${align === "end" ? "right" : "left"}`,
               }}
-              className="z-[200] overflow-y-auto rounded-xl border border-line-strong bg-surface-2 p-1 shadow-pop outline-none animate-in"
+              className="z-[200] overflow-y-auto rounded-xl border border-line-strong bg-surface-2 p-1 shadow-pop outline-none animate-pop"
             >
               {heading ? (
                 <div className="px-2.5 pb-1 pt-1.5 text-[12px] font-medium text-ink-faint">
@@ -413,7 +415,7 @@ export function Dialog({
   footer,
   width = 560,
   bare,
-  placement = "center",
+  palette,
 }: {
   open: boolean;
   onClose: () => void;
@@ -423,8 +425,12 @@ export function Dialog({
   footer?: ReactNode;
   width?: number;
   bare?: boolean;
-  /** "top" suits search palettes, which grow downwards as results change. */
-  placement?: "center" | "top";
+  /**
+   * A search palette: pinned near the top, since it grows downwards as results
+   * change, and shown without motion, since it is summoned from the keyboard
+   * many times a day.
+   */
+  palette?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -473,7 +479,7 @@ export function Dialog({
     <div
       className={cx(
         "fixed inset-0 z-[150] flex justify-center p-4 sm:p-8",
-        placement === "top" ? "items-start pt-[12vh] sm:pt-[12vh]" : "items-center",
+        palette ? "items-start pt-[12vh]" : "items-center",
       )}
     >
       <button
@@ -481,7 +487,10 @@ export function Dialog({
         aria-label="Close dialog"
         tabIndex={-1}
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-scrim backdrop-blur-[3px] animate-fade"
+        className={cx(
+          "absolute inset-0 cursor-default bg-scrim backdrop-blur-[3px]",
+          !palette && "animate-fade",
+        )}
       />
       <div
         ref={panel}
@@ -489,7 +498,10 @@ export function Dialog({
         aria-modal="true"
         tabIndex={-1}
         style={{ maxWidth: width }}
-        className="relative flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface-1 shadow-pop outline-none animate-in"
+        className={cx(
+          "relative flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface-1 shadow-pop outline-none",
+          !palette && "animate-in",
+        )}
       >
         {bare ? (
           children
