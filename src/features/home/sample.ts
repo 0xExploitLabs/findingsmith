@@ -42,7 +42,7 @@ export const SAMPLE_CONTENTS: ContentsEntry[] = [
 /* The finding. */
 export const SAMPLE_TITLE = "SQL injection in the login form";
 export const SAMPLE_VECTOR = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
-export const SAMPLE_ENDPOINT = { method: "POST", url: "https://app.example.com/login" };
+export const SAMPLE_ENDPOINT = { methods: ["POST"], url: "https://app.example.com/login" };
 export const SAMPLE_PARAMETER = "username";
 export const SAMPLE_WEAKNESS = "CWE-89";
 export const SAMPLE_BODY = `## Description

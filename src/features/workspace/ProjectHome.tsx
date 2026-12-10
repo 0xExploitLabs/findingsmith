@@ -190,8 +190,9 @@ export function ProjectHome({
                         <span className="mt-0.5 block truncate text-[12.5px] text-ink-faint">
                           {gaps.length > 0
                             ? `Needs ${listInWords(gaps)}`
-                            : [f.method, f.endpoint || f.host, f.cwe].filter(Boolean).join(" ") ||
-                              "Complete"}
+                            : [f.methods.join(" · "), f.endpoint || f.host, f.cwe]
+                                .filter(Boolean)
+                                .join(" ") || "Complete"}
                         </span>
                       </span>
                       {f.status !== "Open" ? (

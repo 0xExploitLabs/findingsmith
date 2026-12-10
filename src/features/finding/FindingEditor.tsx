@@ -24,6 +24,8 @@ import { formatScore, readCvss } from "../../domain/cvss";
 import { rate } from "../../domain/severity";
 import {
   type Finding,
+  METHODS,
+  type Method,
   PROPERTIES,
   type PropertyKey,
   SEVERITIES,
@@ -55,26 +57,38 @@ export const STATUS_DOT: Record<Finding["status"], string> = {
 
 /** The sections a finding usually has, offered under the write-up until present. */
 export const FINDING_SECTIONS = [
+  "Summary",
   "Description",
-  "Impact",
   "Steps to reproduce",
-  "Request and response",
+  "Proof of concept",
+  "Impact",
   "Remediation",
   "References",
 ];
 
 /** What to write under each section while it is still empty. */
 const FINDING_HINTS = {
+  summary: "One or two sentences: the flaw, where it is, and what it lets an attacker do.",
   description: "What is wrong and where, in a paragraph or two.",
-  impact: "What an attacker gains, and what that costs the business.",
-  "steps to reproduce":
-    "The first step. One per line, with requests, responses and screenshots as evidence.",
+  "steps to reproduce": "The first step. One action per line, so anyone can follow them.",
+  "proof of concept":
+    "The requests and responses that prove it, and screenshots. Type /request for a pair.",
+  // Findings written before "Proof of concept" may still have this section.
   "request and response": "Type /request for a request and response pair.",
+  impact: "What an attacker gains, and what that costs the business.",
   remediation: "How to fix it, the most effective measure first.",
   references: "Links to the weakness, the standard or the vendor advisory.",
 };
 
-const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
+const METHOD_ITEMS = METHODS.map((m) => ({
+  value: m,
+  label: <span className="font-mono">{m}</span>,
+}));
+
+/** Ticks a method on or off, keeping the list in the order of METHODS. */
+function toggleMethod(methods: Method[], method: Method): Method[] {
+  return METHODS.filter((m) => (m === method) !== methods.includes(m));
+}
 
 /**
  * How each property besides severity and status is shown. Any of them can be
@@ -253,7 +267,7 @@ const Head = memo(
         // The finding keeps the severity it has, now rated by hand.
         onChange({ properties, cvss: "", override: null, manualSeverity: rating.severity });
       } else if (key === "endpoint") {
-        onChange({ properties, endpoint: "", method: "" });
+        onChange({ properties, endpoint: "", methods: [] });
       } else {
         onChange({ properties, [key]: "" });
       }
@@ -462,30 +476,30 @@ const Head = memo(
                   </button>
                 </div>
               ) : key === "endpoint" ? (
-                <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                // Many methods push the URL onto a line of its own rather than squeeze it.
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                   <Menu
-                    value={finding.method as (typeof METHODS)[number]}
+                    values={finding.methods}
                     width={140}
-                    items={METHODS.map((m) => ({
-                      value: m,
-                      label: <span className="font-mono">{m}</span>,
-                    }))}
-                    onSelect={(method) => onChange({ method })}
+                    items={METHOD_ITEMS}
+                    onSelect={(method) =>
+                      onChange({ methods: toggleMethod(finding.methods, method) })
+                    }
                     trigger={({ toggle, ref, open }) => (
                       <button
                         ref={ref}
                         type="button"
                         onClick={toggle}
                         aria-expanded={open}
-                        aria-label="HTTP method"
+                        aria-label="HTTP methods"
                         className={cx(
                           "h-7 shrink-0 rounded-md border border-line-strong px-2 transition-colors duration-(--dur-micro) hover:bg-hover",
-                          finding.method
+                          finding.methods.length
                             ? "font-mono text-[12px] font-semibold text-accent"
                             : "text-[13px] text-ink-faint",
                         )}
                       >
-                        {finding.method || "Method"}
+                        {finding.methods.join(" · ") || "Method"}
                       </button>
                     )}
                   />
@@ -495,6 +509,7 @@ const Head = memo(
                     placeholder="/api/invoices/{id}"
                     mono
                     label="Endpoint URL"
+                    className="flex-[1_1_14rem]"
                     autoFocus={justAdded === "endpoint"}
                   />
                 </div>

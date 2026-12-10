@@ -207,7 +207,7 @@ export function ReportShowcase() {
         label: "Endpoint",
         value: (
           <>
-            <span className="font-bold text-accent">{SAMPLE_ENDPOINT.method} </span>
+            <span className="font-bold text-accent">{SAMPLE_ENDPOINT.methods.join(" · ")} </span>
             {SAMPLE_ENDPOINT.url}
           </>
         ),

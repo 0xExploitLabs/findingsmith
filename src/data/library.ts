@@ -39,21 +39,30 @@ export interface LibraryEntry {
 }
 
 /**
- * The finding document a template starts from. "Steps to reproduce" is left
- * for the tester, since only they know the exact requests.
+ * The finding document a template starts from, in the order of a blank one.
+ * The summary, the steps and the proof are left for the tester, since only
+ * they know where the flaw is and the exact requests.
  */
 export function libraryBody(entry: LibraryEntry): string {
-  return `## Description
+  return `## Summary
+
+
+
+## Description
 
 ${entry.description.trim()}
-
-## Impact
-
-${entry.impact.trim()}
 
 ## Steps to reproduce
 
 1. 
+
+## Proof of concept
+
+
+
+## Impact
+
+${entry.impact.trim()}
 
 ## Remediation
 

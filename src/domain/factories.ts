@@ -1,11 +1,11 @@
-import { type Finding, PROPERTIES, type Project, type PropertyKey } from "./types";
+import { type Finding, METHODS, PROPERTIES, type Project, type PropertyKey } from "./types";
 
 /** The properties a new finding starts with: nearly every finding states these. */
 export const STARTING_PROPERTIES: PropertyKey[] = ["cvss", "endpoint", "host", "cwe"];
 
 /** Whether a finding has a value for a property. */
 export function hasProperty(finding: Finding, key: PropertyKey): boolean {
-  if (key === "endpoint") return !!(finding.endpoint.trim() || finding.method);
+  if (key === "endpoint") return !!(finding.endpoint.trim() || finding.methods.length);
   return !!finding[key].trim();
 }
 
@@ -41,18 +41,29 @@ Out of scope: third-party services.
 Testing followed the OWASP Web Security Testing Guide, using manual techniques supported by automated tools.
 `;
 
-/** The starting document for a blank finding. */
-export const FINDING_TEMPLATE = `## Description
+/**
+ * The starting document for a blank finding, in the order HackerOne, Bugcrowd
+ * and consultancy reports share: what a triager reads first, then the proof.
+ */
+export const FINDING_TEMPLATE = `## Summary
 
 
 
-## Impact
+## Description
 
 
 
 ## Steps to reproduce
 
 1.
+
+## Proof of concept
+
+
+
+## Impact
+
+
 
 ## Remediation
 
@@ -96,7 +107,7 @@ export function createFinding(projectId: string, order: number): Finding {
     override: null,
     cwe: "",
     cve: "",
-    method: "",
+    methods: [],
     endpoint: "",
     parameter: "",
     host: "",
@@ -116,9 +127,16 @@ export function normalizeProject(raw: Partial<Project> & { id: string; name: str
 }
 
 export function normalizeFinding(
-  raw: Partial<Finding> & { id: string; projectId: string },
+  raw: Partial<Finding> & { id: string; projectId: string; method?: unknown },
 ): Finding {
-  const finding = { ...createFinding(raw.projectId, raw.order ?? 0), ...raw };
+  // Saved when a finding had one method: `method: "GET"` is `methods: ["GET"]` now.
+  const { method, ...rest } = raw;
+  const named = new Set<unknown>(Array.isArray(raw.methods) ? raw.methods : [method]);
+  const finding = {
+    ...createFinding(raw.projectId, raw.order ?? 0),
+    ...rest,
+    methods: METHODS.filter((m) => named.has(m)),
+  };
   if (raw.properties) return finding;
   // Saved before properties could be removed: it showed the starting ones and
   // whichever others had a value.
