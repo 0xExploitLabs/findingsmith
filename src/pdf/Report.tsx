@@ -19,6 +19,8 @@ import {
   PAPER,
   RULE,
   SANS,
+  TYPE,
+  textAccent,
   tint,
   WASH,
 } from "./theme";
@@ -82,7 +84,9 @@ export function ReportDocument({
 }) {
   const { project } = input;
   const accent = isHexColor(project.accent) ? project.accent : "#036877";
-  const ctx: MdContext = { accent, images: input.images, columnWidth: COLUMN };
+  // Fills keep the colour picked; text in it is darkened as far as it takes to read.
+  const ink = textAccent(accent);
+  const ctx: MdContext = { accent: ink, images: input.images, columnWidth: COLUMN };
   const numbered: Numbered[] = [...input.findings].sort(compareFindings).map((finding, i) => ({
     finding,
     rating: rate(finding),
@@ -150,7 +154,7 @@ export function ReportDocument({
     });
   }
 
-  const chrome = <PageChrome project={project} accent={accent} />;
+  const chrome = <PageChrome project={project} accent={ink} />;
   const anchor = (id: string) => (
     <View
       render={({ pageNumber }) => {
@@ -201,7 +205,7 @@ export function ReportDocument({
 
       <Page size="A4" style={pageStyle} bookmark="Contents">
         {chrome}
-        <SectionTitle num="" title="Contents" accent={accent} />
+        <SectionTitle num="" title="Contents" accent={ink} />
         <View style={{ marginTop: 6 }}>
           {toc.map((entry) => (
             <Link
@@ -223,7 +227,7 @@ export function ReportDocument({
                     fontFamily: entry.level === 0 ? SANS : MONO,
                     fontSize: entry.level === 0 ? 10.5 : 7.8,
                     fontWeight: 700,
-                    color: entry.level === 0 ? accent : MUTED,
+                    color: entry.level === 0 ? ink : MUTED,
                     width: entry.level === 0 ? 24 : 40,
                   }}
                 >
@@ -283,7 +287,7 @@ export function ReportDocument({
         <Page size="A4" style={pageStyle} bookmark="Detailed findings">
           {chrome}
           <View id="findings">{anchor("findings")}</View>
-          <SectionTitle num={findingsNum} title="Detailed findings" accent={accent} />
+          <SectionTitle num={findingsNum} title="Detailed findings" accent={ink} />
           <Text
             style={{
               fontFamily: SANS,
@@ -318,7 +322,7 @@ export function ReportDocument({
         ))}
         <Marked id="appendix" bookmark="Appendix A. Severity rating">
           {anchor("appendix")}
-          <Appendix accent={accent} />
+          <Appendix accent={ink} />
         </Marked>
       </Page>
     </Document>
@@ -418,12 +422,13 @@ function Cover({
   ].filter((row): row is [string, string] => !!row[1]);
   const logoHeight = logo ? Math.min(44, (180 / logo.width) * logo.height) : 0;
   const on = onColor(accent);
+  const ink = textAccent(accent);
   const counts = SEVERITIES.map((s) => ({
     severity: s,
     count: items.filter((it) => it.rating.severity === s).length,
   })).filter((c) => c.count > 0);
   const label = {
-    fontSize: 6.8,
+    fontSize: TYPE.label,
     color: FAINT,
     letterSpacing: 1.1,
     textTransform: "uppercase" as const,
@@ -465,7 +470,7 @@ function Cover({
         <View
           style={{
             borderWidth: 1,
-            borderColor: accent,
+            borderColor: ink,
             borderRadius: 3,
             paddingVertical: 4,
             paddingHorizontal: 9,
@@ -473,9 +478,9 @@ function Cover({
         >
           <Text
             style={{
-              fontSize: 7.4,
+              fontSize: TYPE.caption,
               fontWeight: 700,
-              color: accent,
+              color: ink,
               letterSpacing: 1.4,
               textTransform: "uppercase",
             }}
@@ -508,7 +513,13 @@ function Cover({
           Penetration test report
         </Text>
         <Text
-          style={{ fontFamily: DISPLAY, fontSize: 36, lineHeight: 1.1, marginTop: 14, color: on }}
+          style={{
+            fontFamily: DISPLAY,
+            fontSize: TYPE.cover,
+            lineHeight: 1.1,
+            marginTop: 14,
+            color: on,
+          }}
         >
           {project.name || "Untitled assessment"}
         </Text>
@@ -615,11 +626,13 @@ function SectionTitle({ num, title, accent }: { num: string; title: string; acce
     <View style={{ marginBottom: 16 }} minPresenceAhead={80}>
       <View style={{ flexDirection: "row", alignItems: "baseline" }}>
         {num ? (
-          <Text style={{ fontFamily: DISPLAY, fontSize: 20, color: accent, marginRight: 10 }}>
+          <Text
+            style={{ fontFamily: DISPLAY, fontSize: TYPE.section, color: accent, marginRight: 10 }}
+          >
             {num}
           </Text>
         ) : null}
-        <Text style={{ fontFamily: DISPLAY, fontSize: 20, color: INK }}>{title}</Text>
+        <Text style={{ fontFamily: DISPLAY, fontSize: TYPE.section, color: INK }}>{title}</Text>
       </View>
       <View style={{ width: 36, height: 2, backgroundColor: accent, marginTop: 9 }} />
     </View>
@@ -630,7 +643,13 @@ function SubTitle({ children }: { children: ReactNode }) {
   return (
     <Text
       minPresenceAhead={60}
-      style={{ fontSize: 11.5, fontWeight: 700, marginTop: 20, marginBottom: 8, color: INK }}
+      style={{
+        fontSize: TYPE.subsection,
+        fontWeight: 700,
+        marginTop: 20,
+        marginBottom: 8,
+        color: INK,
+      }}
     >
       {children}
     </Text>
@@ -904,7 +923,7 @@ function MetaRow({ label, children }: { label: string; children: ReactNode }) {
       <Text
         style={{
           width: 92,
-          fontSize: 7,
+          fontSize: TYPE.label,
           color: FAINT,
           fontWeight: 700,
           letterSpacing: 0.8,
@@ -956,7 +975,7 @@ function FindingDetail({
           </Text>
           <SeverityPill severity={rating.severity} />
         </View>
-        <Text style={{ fontFamily: DISPLAY, fontSize: 17, lineHeight: 1.22, color: INK }}>
+        <Text style={{ fontFamily: DISPLAY, fontSize: TYPE.finding, lineHeight: 1.22, color: INK }}>
           {f.title || "Untitled finding"}
         </Text>
 
@@ -989,7 +1008,16 @@ function FindingDetail({
             >
               {rating.cvss ? rating.cvss.nomenclature : "Severity"}
             </Text>
-            <Text style={{ fontFamily: DISPLAY, fontSize: 22, color: sevColor, marginTop: 3 }}>
+            {/* A score is a figure; a severity word is set a step down, so "Critical" fits. */}
+            <Text
+              style={{
+                fontFamily: DISPLAY,
+                fontSize: rating.cvss ? 22 : TYPE.subsection,
+                lineHeight: rating.cvss ? 1.2 : 1.6,
+                color: sevColor,
+                marginTop: 3,
+              }}
+            >
               {rating.cvss ? formatScore(rating.cvss.score) : rating.severity}
             </Text>
           </View>
@@ -1103,17 +1131,16 @@ function FindingDetail({
       ) : null}
 
       {sections.map(({ title, markdown: md }, i) => (
-        <Flow key={`${i}-${title}`} style={{ marginTop: 16 }}>
+        <Flow key={`${i}-${title}`} style={{ marginTop: 20 }}>
           {title ? (
             <Text
               minPresenceAhead={keepWithStart(md, ctx, 50)}
               style={{
-                fontSize: 7.4,
+                fontSize: TYPE.subsection,
                 fontWeight: 700,
-                letterSpacing: 1.2,
-                textTransform: "uppercase",
-                color: ctx.accent,
-                marginBottom: 7,
+                lineHeight: 1.3,
+                color: INK,
+                marginBottom: 6,
               }}
             >
               {title}

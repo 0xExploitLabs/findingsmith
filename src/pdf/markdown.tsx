@@ -14,7 +14,21 @@ import type { ComponentProps, ReactNode } from "react";
 import { highlightCode } from "../markdown/highlight";
 import { parseMarkdown } from "../markdown/parse";
 import { htmlAsText } from "../markdown/text";
-import { CODE_BG, FAINT, INK, MONO, MUTED, PAPER, RULE, SANS, STRIPE, SYNTAX, WASH } from "./theme";
+import {
+  CODE_BG,
+  FAINT,
+  INK,
+  MONO,
+  MONO_SCALE,
+  MUTED,
+  PAPER,
+  RULE,
+  SANS,
+  STRIPE,
+  SYNTAX,
+  TYPE,
+  WASH,
+} from "./theme";
 
 export interface PdfImage {
   src: string;
@@ -29,7 +43,27 @@ export interface MdContext {
   columnWidth: number;
 }
 
-const BODY = { fontFamily: SANS, fontSize: 9.6, lineHeight: 1.55, color: INK };
+const BODY = { fontFamily: SANS, fontSize: TYPE.body, lineHeight: 1.55, color: INK };
+
+/**
+ * Headings inside a section's text, `#` to `######`. `##` only reaches here
+ * where it is not a section's title, so it ranks with `#`. The deepest two are
+ * a letter-spaced label, too small to tell apart by size alone.
+ */
+const HEADING = [
+  { fontSize: TYPE.h1, marginTop: 14, marginBottom: 4 },
+  { fontSize: TYPE.h1, marginTop: 14, marginBottom: 4 },
+  { fontSize: TYPE.h2, marginTop: 12, marginBottom: 3 },
+  { fontSize: TYPE.h3, marginTop: 10, marginBottom: 2 },
+  {
+    fontSize: TYPE.h4,
+    marginTop: 10,
+    marginBottom: 3,
+    color: MUTED,
+    letterSpacing: 0.9,
+    textTransform: "uppercase" as const,
+  },
+] as const;
 
 /**
  * A box of report content that can run across pages. It opens with an empty
@@ -97,21 +131,20 @@ function block(
     case "paragraph":
       return paragraph(node.children, ctx, key, top);
     case "heading": {
-      const size = [14, 12.5, 11, 10, 9.6, 9.6][node.depth - 1] ?? 10;
+      const style = HEADING[Math.min(node.depth, 5) - 1] ?? HEADING[4];
       return (
         <Text
           key={key}
           minPresenceAhead={Math.max(40, leadHeight(next, ctx) + 7)}
           style={{
             ...BODY,
-            fontSize: size,
             fontWeight: 700,
             lineHeight: 1.3,
-            marginTop: first ? 0 : 12,
-            marginBottom: 2,
+            ...style,
+            ...(first ? { marginTop: 0 } : null),
           }}
         >
-          {inlines(node.children, ctx, key)}
+          {inlines(node.children, ctx, key, style.fontSize)}
         </Text>
       );
     }
@@ -153,7 +186,9 @@ function block(
     case "footnoteDefinition":
       return (
         <View key={key} style={{ flexDirection: "row", marginTop: top }}>
-          <Text style={{ ...BODY, fontSize: 8, color: MUTED, width: 16 }}>{node.label}.</Text>
+          <Text style={{ ...BODY, fontSize: TYPE.caption, color: MUTED, width: 16 }}>
+            {node.label}.
+          </Text>
           <View style={{ flex: 1 }}>{blocks(node.children, ctx, key)}</View>
         </View>
       );
@@ -228,44 +263,58 @@ function image(url: string, alt: string, ctx: MdContext, key: string): ReactNode
       >
         <Image src={img.src} style={{ width: finalWidth, height }} />
       </View>
-      {alt ? <Text style={{ ...BODY, fontSize: 8, color: MUTED, marginTop: 4 }}>{alt}</Text> : null}
+      {alt ? (
+        <Text style={{ ...BODY, fontSize: TYPE.caption, color: MUTED, marginTop: 4 }}>{alt}</Text>
+      ) : null}
     </View>
   );
 }
 
-function inlines(nodes: PhrasingContent[], ctx: MdContext, key: string): ReactNode[] {
-  return nodes.map((n, i) => inline(n, ctx, `${key}.${i}`));
+/** Text runs; `size` is the size of the text they sit in, which inline code is set to match. */
+function inlines(
+  nodes: PhrasingContent[],
+  ctx: MdContext,
+  key: string,
+  size: number = TYPE.body,
+): ReactNode[] {
+  return nodes.map((n, i) => inline(n, ctx, `${key}.${i}`, size));
 }
 
-function inline(node: PhrasingContent, ctx: MdContext, key: string): ReactNode {
+function inline(node: PhrasingContent, ctx: MdContext, key: string, size: number): ReactNode {
   switch (node.type) {
     case "text":
       return node.value;
     case "strong":
       return (
         <Text key={key} style={{ fontWeight: 700 }}>
-          {inlines(node.children, ctx, key)}
+          {inlines(node.children, ctx, key, size)}
         </Text>
       );
     case "emphasis":
       return (
-        <Text key={key} style={{ fontStyle: "italic", color: MUTED }}>
-          {inlines(node.children, ctx, key)}
+        <Text key={key} style={{ fontStyle: "italic" }}>
+          {inlines(node.children, ctx, key, size)}
         </Text>
       );
     case "delete":
       return (
         <Text key={key} style={{ textDecoration: "line-through", color: MUTED }}>
-          {inlines(node.children, ctx, key)}
+          {inlines(node.children, ctx, key, size)}
         </Text>
       );
     case "inlineCode":
+      // No padding spaces: the tint alone marks it, so it lines up with the text around it.
       return (
         <Text
           key={key}
-          style={{ fontFamily: MONO, fontSize: 8.4, backgroundColor: CODE_BG, color: INK }}
+          style={{
+            fontFamily: MONO,
+            fontSize: size * MONO_SCALE,
+            backgroundColor: CODE_BG,
+            color: INK,
+          }}
         >
-          {` ${node.value} `}
+          {node.value}
         </Text>
       );
     case "link":
@@ -279,7 +328,7 @@ function inline(node: PhrasingContent, ctx: MdContext, key: string): ReactNode {
             textDecorationColor: ctx.accent,
           }}
         >
-          {inlines(node.children, ctx, key)}
+          {inlines(node.children, ctx, key, size)}
         </Link>
       );
     case "break":
@@ -290,7 +339,7 @@ function inline(node: PhrasingContent, ctx: MdContext, key: string): ReactNode {
       return `[${node.alt || "image"}]`;
     case "footnoteReference":
       return (
-        <Text key={key} style={{ fontSize: 7, color: ctx.accent }}>
+        <Text key={key} style={{ fontSize: size * 0.75, color: ctx.accent }}>
           [{node.label}]
         </Text>
       );
@@ -349,12 +398,16 @@ function list(node: List, ctx: MdContext, key: string, top: number): ReactNode {
 
 function table(node: Table, ctx: MdContext, key: string, top: number): ReactNode {
   const align = node.align ?? [];
+  // A row left empty while writing is not printed, as with list items.
+  const rows = node.children.filter(
+    (row, r) => r === 0 || row.children.some((cell) => cell.children.length > 0),
+  );
   return (
     <View
       key={key}
       style={{ marginTop: top, borderWidth: 0.75, borderColor: RULE, borderRadius: 2 }}
     >
-      {node.children.map((row, r) => (
+      {rows.map((row, r) => (
         <View
           key={`${key}.${r}`}
           wrap={false}
@@ -379,12 +432,12 @@ function table(node: Table, ctx: MdContext, key: string, top: number): ReactNode
               <Text
                 style={{
                   ...BODY,
-                  fontSize: 8.6,
+                  fontSize: TYPE.small,
                   fontWeight: r === 0 ? 700 : 400,
                   textAlign: align[c] ?? "left",
                 }}
               >
-                {inlines(cell.children, ctx, `${key}.${r}.${c}`)}
+                {inlines(cell.children, ctx, `${key}.${r}.${c}`, TYPE.small)}
               </Text>
             </View>
           ))}
@@ -411,7 +464,8 @@ function syntaxColor(classes: string[]): Partial<Run> | null {
     if (["number", "literal", "symbol"].includes(name)) return { color: SYNTAX.number };
     if (["title", "name", "type", "variable"].includes(name))
       return { color: SYNTAX.title, bold: true };
-    if (["comment", "meta", "quote"].includes(name)) return { color: SYNTAX.comment, italic: true };
+    if (["comment", "quote"].includes(name)) return { color: SYNTAX.comment, italic: true };
+    if (name === "meta") return { color: SYNTAX.comment };
     if (name === "addition") return { color: SYNTAX.addition };
     if (name === "deletion") return { color: SYNTAX.deletion };
   }
@@ -476,8 +530,8 @@ function codeBlock(node: Code, key: string, top: number): ReactNode {
         <Text
           style={{
             fontFamily: SANS,
-            fontSize: 6.6,
-            color: FAINT,
+            fontSize: TYPE.label,
+            color: MUTED,
             letterSpacing: 0.8,
             textTransform: "uppercase",
             marginBottom: 3,
@@ -487,7 +541,10 @@ function codeBlock(node: Code, key: string, top: number): ReactNode {
         </Text>
       ) : null}
       {lines.map((line, i) => (
-        <Text key={i} style={{ fontFamily: MONO, fontSize: 7.6, lineHeight: 1.5, color: INK }}>
+        <Text
+          key={i}
+          style={{ fontFamily: MONO, fontSize: TYPE.code, lineHeight: 1.5, color: INK }}
+        >
           {line.length === 0
             ? " "
             : line.map((run, j) => (

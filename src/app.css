@@ -542,33 +542,41 @@
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: 0;
-  margin-top: 12px;
-  margin-bottom: 2px;
+  margin-top: 14px;
+  margin-bottom: 4px;
 }
 .sheet .sheet-prose > :first-child {
   margin-top: 0;
 }
-.sheet .sheet-prose h1 {
-  font-size: 14px;
-}
-.sheet .sheet-prose h2 {
-  font-size: 12.5px;
+/* The scale of TYPE in src/pdf/theme.ts: # and ## 11.5, ### 10.5, #### 9.6, then a label. */
+.sheet .sheet-prose :is(h1, h2) {
+  font-size: 11.5px;
 }
 .sheet .sheet-prose h3 {
-  font-size: 11px;
+  font-size: 10.5px;
+  margin-top: 12px;
+  margin-bottom: 3px;
 }
 .sheet .sheet-prose h4 {
-  font-size: 10px;
+  font-size: 9.6px;
+  margin-top: 10px;
+  margin-bottom: 2px;
 }
 .sheet .sheet-prose :is(h5, h6) {
-  font-size: 9.6px;
+  font-size: 7.8px;
+  margin-top: 10px;
+  margin-bottom: 3px;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--color-sheet-muted);
 }
 .sheet .sheet-prose strong {
   font-weight: 700;
 }
-/* The report has no italic master: emphasis prints upright and muted. */
-.sheet .sheet-prose :is(em, del) {
-  font-style: normal;
+.sheet .sheet-prose em {
+  font-style: italic;
+}
+.sheet .sheet-prose del {
   color: var(--color-sheet-muted);
 }
 .sheet .sheet-prose a {
@@ -598,18 +606,18 @@
   font-weight: 600;
 }
 .sheet .sheet-prose code {
-  font-size: 8.4px;
+  font-size: 0.88em;
   background: var(--color-sheet-wash);
   border: 0;
   border-radius: 0;
-  padding: 0 0.5ch;
+  padding: 0;
 }
 .sheet .sheet-prose pre {
   background: var(--color-sheet-wash);
   border: 0.75px solid var(--color-sheet-rule);
   border-radius: 3px;
   padding: 7px 9px;
-  font-size: 7.6px;
+  font-size: 8px;
   line-height: 1.5;
   overflow: visible;
 }

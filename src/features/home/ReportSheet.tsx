@@ -246,9 +246,9 @@ export function ReportSheet({
           ) : null}
 
           {sections.map((s) => (
-            <section key={s.title} className="animate-rise mt-[16px]">
+            <section key={s.title} className="animate-rise mt-[20px]">
               {s.title ? (
-                <h4 className="mb-[7px] text-[7.4px] font-bold uppercase leading-[1.2] tracking-[1.2px] text-accent">
+                <h4 className="mb-[6px] text-[13.8px] font-bold leading-[1.3] text-ink">
                   {s.title}
                 </h4>
               ) : null}
