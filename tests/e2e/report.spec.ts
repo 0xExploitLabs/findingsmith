@@ -65,10 +65,13 @@ async function downloadPdf(page: Page): Promise<string> {
 }
 
 async function blankFinding(page: Page, title: string) {
+  const before = page.url();
   await page.getByRole("button", { name: "Add finding" }).click();
   await page.getByRole("menuitem", { name: /Blank finding/ }).click();
-  // The project overview has a title too: wait until the new finding is the page.
-  await expect(page).toHaveURL(/\/f\//);
+  // The page before has a title too, the project's or the last finding's: wait
+  // until the new finding is the page, so the title is not typed into the old one.
+  await expect(page).toHaveURL((url) => url.href !== before && /\/f\//.test(url.href));
+  await expect(page.getByLabel("Title")).toHaveValue("");
   await page.getByLabel("Title").fill(title);
 }
 
