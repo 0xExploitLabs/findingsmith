@@ -952,7 +952,11 @@ test("a project card stacks a page per finding behind its cover, and they follow
 
   // Hovering fans the pages out, and the far one travels with the pointer.
   const far = card.locator(".stack-page").first();
-  const left = async () => (await far.boundingBox())?.x ?? 0;
+  // Read once its transitions are over: a position taken mid-flight falls short.
+  const left = async () => {
+    await far.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    return (await far.boundingBox())?.x ?? 0;
+  };
   const rest = await left();
   await card.hover({ position: { x: 340, y: 40 } });
   await expect.poll(left).toBeGreaterThan(rest + 4);
