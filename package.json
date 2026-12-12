@@ -43,7 +43,7 @@
     "idb": "^8.0.4",
     "lenis": "^1.3.30",
     "lowlight": "^3.3.0",
-    "lucide-react": "^1.88.0",
+    "lucide-react": "^1.89.0",
     "mdast-util-from-markdown": "^2.1.0",
     "mdast-util-gfm": "^3.1.0",
     "mdast-util-to-markdown": "^2.2.6",
@@ -70,7 +70,7 @@
     "pdfjs-dist": "^6.5.438",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }
 }
