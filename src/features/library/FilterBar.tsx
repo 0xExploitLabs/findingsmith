@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LIBRARY_KINDS, type LibraryCategory, type LibraryKind } from "../../data/library";
+import { LIBRARY_KINDS, type LibraryCategory, type LibraryKind } from "../../data/libraryEntry";
 import { SEVERITIES } from "../../domain/types";
 import { cx, Menu, SelectButton } from "../../ui/primitives";
 import { Tabs } from "../../ui/Tabs";

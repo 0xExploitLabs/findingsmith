@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, LoaderCircle } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { APP_NAME } from "../../brand";
 import * as db from "../../data/db";
 import { findingRef } from "../../domain/numbering";
@@ -15,8 +15,7 @@ import { toast } from "../../ui/toast";
 import { useEvent } from "../../ui/useEvent";
 import { FindingEditor } from "../finding/FindingEditor";
 import { findingFrom, type LibraryItem } from "../library/items";
-import { LibraryDialog, type LibraryStart } from "../library/LibraryDialog";
-import { SaveToLibrary } from "../library/SaveToLibrary";
+import type { LibraryStart } from "../library/LibraryDialog";
 import { duplicateProject } from "../projects/shared";
 import { ReportView } from "../report/ReportView";
 import { ProjectHome } from "./ProjectHome";
@@ -27,6 +26,14 @@ import { Sidebar } from "./Sidebar";
 import { SHORTCUTS, type Shortcut } from "./shortcuts";
 import { type Shell, ShellContext, TopBar } from "./TopBar";
 import { useReadiness } from "./useReadiness";
+
+// The library's entries load when it first opens, not with the project.
+const LibraryDialog = lazy(() =>
+  import("../library/LibraryDialog").then((m) => ({ default: m.LibraryDialog })),
+);
+const SaveToLibrary = lazy(() =>
+  import("../library/SaveToLibrary").then((m) => ({ default: m.SaveToLibrary })),
+);
 
 const SIDEBAR_KEY = "debrief-sidebar";
 
@@ -359,31 +366,35 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
             onToggleSidebar={toggleSidebar}
           />
         ) : null}
-        {library !== null ? (
-          <LibraryDialog
-            start={library}
-            inReport={titles}
-            onClose={() => setLibrary(null)}
-            onAdd={(items) => void addFromLibrary(items)}
-            onBlank={() => {
-              setLibrary(null);
-              void addBlank();
-            }}
-          />
-        ) : null}
-        {saving ? (
-          <SaveToLibrary
-            finding={saving}
-            onClose={() => setSaving(null)}
-            onSaved={(entry) => {
-              setSaving(null);
-              toast(`Saved “${entry.title}” to the library`, "ok", {
-                label: "Open library",
-                run: () => setLibrary({ source: "Mine", entryId: entry.id }),
-              });
-            }}
-          />
-        ) : null}
+        <Suspense fallback={null}>
+          {library !== null ? (
+            <LibraryDialog
+              start={library}
+              inReport={titles}
+              onClose={() => setLibrary(null)}
+              onAdd={(items) => void addFromLibrary(items)}
+              onBlank={() => {
+                setLibrary(null);
+                void addBlank();
+              }}
+            />
+          ) : null}
+        </Suspense>
+        <Suspense fallback={null}>
+          {saving ? (
+            <SaveToLibrary
+              finding={saving}
+              onClose={() => setSaving(null)}
+              onSaved={(entry) => {
+                setSaving(null);
+                toast(`Saved “${entry.title}” to the library`, "ok", {
+                  label: "Open library",
+                  run: () => setLibrary({ source: "Mine", entryId: entry.id }),
+                });
+              }}
+            />
+          ) : null}
+        </Suspense>
         {dialog}
       </div>
     </ShellContext.Provider>

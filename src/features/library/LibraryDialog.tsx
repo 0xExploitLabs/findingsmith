@@ -1,7 +1,8 @@
 import { Check, Download, MoreHorizontal, Plus, Search, Upload, X } from "lucide-react";
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { APP_NAME } from "../../brand";
-import { LIBRARY, type LibraryCategory } from "../../data/library";
+import { LIBRARY } from "../../data/library";
+import type { LibraryCategory } from "../../data/libraryEntry";
 import {
   type CustomEntry,
   copyBuiltIn,
