@@ -10,13 +10,12 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { STANDARD_SECTIONS, today } from "../../domain/factories";
 import { APPROACHES, type Project, type VersionEntry } from "../../domain/types";
 import { cx, Menu } from "../../ui/primitives";
 import { AddSections, InlineText, Property, Title } from "../doc/DocParts";
 import { type DocController, DocEditor } from "../editor/DocEditor";
-import { ReportTabs } from "../report/ReportTabs";
 
 type Extra = "client" | "assessors" | "reviewedBy";
 
@@ -61,11 +60,20 @@ const PROJECT_HINTS = {
 export function ProjectPage({
   project,
   onChange,
+  reveal,
 }: {
   project: Project;
   onChange: (patch: Partial<Project>) => void;
+  /** A section to scroll to, asked for from the sidebar or search; `n` asks again for the same one. */
+  reveal?: { title: string; n: number } | null;
 }) {
   const editor = useRef<DocController | null>(null);
+  // After the editor has laid out its first lines, so the section is where it will stay.
+  useEffect(() => {
+    if (!reveal) return;
+    const frame = requestAnimationFrame(() => editor.current?.revealSection(reveal.title));
+    return () => cancelAnimationFrame(frame);
+  }, [reveal]);
   // Client and assessors are stated by some reports and not others: their rows
   // appear once they hold something, or when asked for.
   const [shown, setShown] = useState<Set<Extra>>(
@@ -75,158 +83,149 @@ export function ProjectPage({
   const hidden = EXTRAS.filter((e) => !shown.has(e.key));
 
   return (
-    <>
-      <div className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-line bg-bg px-4 sm:px-5">
-        <h1 className="text-[15px] font-semibold tracking-[-0.01em] max-sm:sr-only">Report</h1>
-        <ReportTabs projectId={project.id} current="details" />
-        <p className="truncate text-[12.5px] text-ink-faint max-md:hidden">
-          Everything the report says before its findings
-        </p>
-      </div>
-      <article className="mx-auto w-full max-w-[800px] px-6 pb-10 pt-9 sm:px-14">
-        <p className="mb-2 text-[12.5px] text-ink-faint">Report title</p>
-        <Title
-          value={project.name}
-          onChange={(name) => onChange({ name })}
-          placeholder="Untitled project"
-        />
+    <article className="mx-auto w-full max-w-[800px] px-6 pb-10 pt-9 sm:px-14">
+      <p className="mb-2 text-[12.5px] text-ink-faint">Report title</p>
+      <Title
+        value={project.name}
+        onChange={(name) => onChange({ name })}
+        placeholder="Untitled project"
+      />
 
-        <dl className="mt-6">
-          <Property icon={<CalendarDays />} label="Testing">
-            <div className="flex items-center gap-1 text-[13px] text-ink-faint">
-              <DateField
-                value={project.startDate}
-                onChange={(startDate) => onChange({ startDate })}
-                label="Testing started"
-                empty="Start date"
-              />
-              <span className="px-1">to</span>
-              <DateField
-                value={project.endDate}
-                onChange={(endDate) => onChange({ endDate })}
-                label="Testing ended"
-                empty="End date"
-              />
-            </div>
-          </Property>
-          <Property icon={<FileClock />} label="Report date">
+      <dl className="mt-6">
+        <Property icon={<CalendarDays />} label="Testing">
+          <div className="flex items-center gap-1 text-[13px] text-ink-faint">
             <DateField
-              value={project.reportDate}
-              onChange={(reportDate) => onChange({ reportDate })}
-              label="Report date"
-              empty="Set date"
+              value={project.startDate}
+              onChange={(startDate) => onChange({ startDate })}
+              label="Testing started"
+              empty="Start date"
             />
-          </Property>
-          <Property icon={<Tag />} label="Version">
-            <InlineText
-              value={project.version}
-              onChange={(version) => onChange({ version })}
-              placeholder="1.0"
-              label="Document version"
-              mono
+            <span className="px-1">to</span>
+            <DateField
+              value={project.endDate}
+              onChange={(endDate) => onChange({ endDate })}
+              label="Testing ended"
+              empty="End date"
             />
-          </Property>
-          <Property icon={<Eye />} label="Approach">
-            <Menu
-              value={project.approach}
-              width={188}
-              items={[
-                ...APPROACHES.map((a) => ({ value: a, label: a })),
-                { value: "" as const, label: "Not stated" },
-              ]}
-              onSelect={(approach) => onChange({ approach })}
-              trigger={({ toggle, ref, open }) => (
-                <button
-                  ref={ref}
-                  type="button"
-                  onClick={toggle}
-                  aria-expanded={open}
-                  aria-label={`Approach: ${project.approach || "not stated"}`}
-                  className={cx(
-                    "-mx-1.5 rounded-md px-1.5 py-[3px] text-[14px] transition-colors hover:bg-hover",
-                    project.approach ? "text-ink" : "text-ink-faint",
-                  )}
-                >
-                  {project.approach || "Set approach"}
-                </button>
-              )}
-            />
-          </Property>
-          <Property icon={<History />} label="History">
-            <VersionHistory project={project} onChange={onChange} />
-          </Property>
-          {EXTRAS.filter((e) => shown.has(e.key)).map((e) => (
-            <Property
-              key={e.key}
-              icon={e.icon}
-              label={e.label}
-              onRemove={() => {
-                onChange({ [e.key]: "" });
-                setShown((prev) => {
-                  const next = new Set(prev);
-                  next.delete(e.key);
-                  return next;
-                });
-              }}
-            >
-              <InlineText
-                value={project[e.key]}
-                onChange={(value) => onChange({ [e.key]: value })}
-                placeholder={e.example}
-                label={e.label}
-                autoFocus={justAdded === e.key}
-              />
-            </Property>
-          ))}
-        </dl>
-
-        {hidden.length > 0 ? (
+          </div>
+        </Property>
+        <Property icon={<FileClock />} label="Report date">
+          <DateField
+            value={project.reportDate}
+            onChange={(reportDate) => onChange({ reportDate })}
+            label="Report date"
+            empty="Set date"
+          />
+        </Property>
+        <Property icon={<Tag />} label="Version">
+          <InlineText
+            value={project.version}
+            onChange={(version) => onChange({ version })}
+            placeholder="1.0"
+            label="Document version"
+            mono
+          />
+        </Property>
+        <Property icon={<Eye />} label="Approach">
           <Menu
-            width={260}
-            items={hidden.map((e) => ({
-              value: e.key,
-              label: e.label,
-              icon: e.icon,
-              detail: e.example,
-            }))}
-            onSelect={(key) => {
-              setShown((prev) => new Set(prev).add(key));
-              setJustAdded(key);
-            }}
+            value={project.approach}
+            width={188}
+            items={[
+              ...APPROACHES.map((a) => ({ value: a, label: a })),
+              { value: "" as const, label: "Not stated" },
+            ]}
+            onSelect={(approach) => onChange({ approach })}
             trigger={({ toggle, ref, open }) => (
               <button
                 ref={ref}
                 type="button"
                 onClick={toggle}
                 aria-expanded={open}
-                className="mt-1 flex h-7 items-center gap-2 rounded-md px-1.5 text-[13px] text-ink-faint transition-colors hover:bg-hover hover:text-ink [&_svg]:size-[15px]"
+                aria-label={`Approach: ${project.approach || "not stated"}`}
+                className={cx(
+                  "-mx-1.5 rounded-md px-1.5 py-[3px] text-[14px] transition-colors hover:bg-hover",
+                  project.approach ? "text-ink" : "text-ink-faint",
+                )}
               >
-                <Plus />
-                Add property
+                {project.approach || "Set approach"}
               </button>
             )}
           />
-        ) : null}
+        </Property>
+        <Property icon={<History />} label="History">
+          <VersionHistory project={project} onChange={onChange} />
+        </Property>
+        {EXTRAS.filter((e) => shown.has(e.key)).map((e) => (
+          <Property
+            key={e.key}
+            icon={e.icon}
+            label={e.label}
+            onRemove={() => {
+              onChange({ [e.key]: "" });
+              setShown((prev) => {
+                const next = new Set(prev);
+                next.delete(e.key);
+                return next;
+              });
+            }}
+          >
+            <InlineText
+              value={project[e.key]}
+              onChange={(value) => onChange({ [e.key]: value })}
+              placeholder={e.example}
+              label={e.label}
+              autoFocus={justAdded === e.key}
+            />
+          </Property>
+        ))}
+      </dl>
 
-        <div className="mt-6 border-t border-line pt-7">
-          <DocEditor
-            key={project.id}
-            controller={editor}
-            label="Report text"
-            projectId={project.id}
-            value={project.body}
-            onChange={(body) => onChange({ body })}
-            placeholder="Write the executive summary, scope and methodology. Each ## heading becomes a section of the report."
-            hints={PROJECT_HINTS}
-          />
-          <AddSections
-            body={project.body}
-            sections={PROJECT_SECTIONS}
-            onAdd={(t) => editor.current?.addSection(t, STANDARD_SECTIONS[t])}
-          />
-        </div>
-      </article>
-    </>
+      {hidden.length > 0 ? (
+        <Menu
+          width={260}
+          items={hidden.map((e) => ({
+            value: e.key,
+            label: e.label,
+            icon: e.icon,
+            detail: e.example,
+          }))}
+          onSelect={(key) => {
+            setShown((prev) => new Set(prev).add(key));
+            setJustAdded(key);
+          }}
+          trigger={({ toggle, ref, open }) => (
+            <button
+              ref={ref}
+              type="button"
+              onClick={toggle}
+              aria-expanded={open}
+              className="mt-1 flex h-7 items-center gap-2 rounded-md px-1.5 text-[13px] text-ink-faint transition-colors hover:bg-hover hover:text-ink [&_svg]:size-[15px]"
+            >
+              <Plus />
+              Add property
+            </button>
+          )}
+        />
+      ) : null}
+
+      <div className="mt-6 border-t border-line pt-7">
+        <DocEditor
+          key={project.id}
+          controller={editor}
+          label="Report text"
+          projectId={project.id}
+          value={project.body}
+          onChange={(body) => onChange({ body })}
+          placeholder="Write the executive summary, scope and methodology. Each ## heading becomes a section of the report."
+          hints={PROJECT_HINTS}
+        />
+        <AddSections
+          body={project.body}
+          sections={PROJECT_SECTIONS}
+          onAdd={(t) => editor.current?.addSection(t, STANDARD_SECTIONS[t])}
+        />
+      </div>
+    </article>
   );
 }
 

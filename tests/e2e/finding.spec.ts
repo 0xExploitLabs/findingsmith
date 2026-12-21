@@ -57,7 +57,7 @@ test("severity follows the CVSS score: 5.3 is Medium", async ({ page }) => {
 
 test("rating a scored finding differently needs a reason", async ({ page }) => {
   await newProject(page);
-  await page.getByRole("main").getByRole("button", { name: "Browse the library" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Add from the library" }).click();
   await page.getByLabel("Search the library").fill("IDOR");
   await page.getByRole("dialog").getByRole("button", { name: "Add finding" }).click();
   const severity = page.locator("dd").first();

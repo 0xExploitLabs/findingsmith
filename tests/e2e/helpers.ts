@@ -55,7 +55,7 @@ export async function pdfRuns(path: string) {
 
 /** Opens the PDF view, names the author and downloads the report. */
 export async function downloadPdf(page: Page): Promise<string> {
-  await page.locator("#project-nav").getByRole("link", { name: "Export PDF" }).click();
+  await page.locator("#project-nav").getByRole("link", { name: "Preview and export" }).click();
   await page.getByLabel("Prepared by").fill("Kestrel Security");
   await expect(page.locator('iframe[title="Report preview"]')).toBeVisible({ timeout: 30_000 });
   const download = page.waitForEvent("download", (d) =>

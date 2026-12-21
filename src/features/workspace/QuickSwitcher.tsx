@@ -5,47 +5,59 @@ import {
   FilePlus2,
   FileText,
   FolderOpen,
-  LayoutList,
+  Hash,
+  LayoutDashboard,
+  PanelLeft,
+  PanelRight,
   Search,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { rate } from "../../domain/severity";
 import type { Finding } from "../../domain/types";
-import { cx, Dialog, SEVERITY_CLASS } from "../../ui/primitives";
+import { cx, Dialog, Kbd, SeverityLabel } from "../../ui/primitives";
 import { fuzzyFilter } from "./fuzzy";
 
 export interface SwitcherAction {
   id: string;
   label: string;
   icon: ReactNode;
+  /** The command's keyboard shortcut, as it is written: "Ctrl Alt N". */
+  shortcut?: string;
   run: () => void;
 }
 
 interface Entry {
   id: string;
   label: string;
+  /** Extra text the query may match, such as a finding's ID. */
+  keywords?: string;
   detail?: ReactNode;
   icon: ReactNode;
   run: () => void;
 }
 
 /**
- * Jump to any finding or run a command from the keyboard, opened with Ctrl+K
- * (Cmd+K on macOS), as in Obsidian's quick switcher.
+ * Jump to any finding or section of the report, or run a command, from the
+ * keyboard: opened with Ctrl+K (Cmd+K on macOS), as in Obsidian's quick switcher.
  */
 export function QuickSwitcher({
   open,
   onClose,
   findings,
   refs,
+  sections,
   onOpenFinding,
+  onOpenSection,
   actions,
 }: {
   open: boolean;
   onClose: () => void;
   findings: Finding[];
   refs: Map<string, string>;
+  /** The `##` sections of the report's text. */
+  sections: string[];
   onOpenFinding: (f: Finding) => void;
+  onOpenSection: (title: string) => void;
   actions: SwitcherAction[];
 }) {
   const [query, setQuery] = useState("");
@@ -60,27 +72,35 @@ export function QuickSwitcher({
 
   const entries = useMemo<Entry[]>(() => {
     const found: Entry[] = [...findings]
-      .sort((a, b) => (refs.get(a.id) ?? "").localeCompare(refs.get(b.id) ?? ""))
-      .map((f) => {
-        const severity = rate(f).severity;
-        return {
-          id: f.id,
-          label: f.title || "Untitled finding",
-          detail: (
-            <span className="flex items-center gap-2 font-mono text-[11.5px]">
-              <span className="text-ink-faint">{refs.get(f.id)}</span>
-              <span className={SEVERITY_CLASS[severity].text}>{severity}</span>
-            </span>
-          ),
-          icon: (
-            <span className={cx("mx-[5px] size-2 rounded-[2px]", SEVERITY_CLASS[severity].dot)} />
-          ),
-          run: () => onOpenFinding(f),
-        };
-      });
-    const all = [...found, ...actions.map((a) => ({ ...a }))];
-    return fuzzyFilter(all, query, (e) => `${e.label} ${refs.get(e.id) ?? ""}`);
-  }, [findings, refs, actions, query, onOpenFinding]);
+      .sort((a, b) =>
+        (refs.get(a.id) ?? "").localeCompare(refs.get(b.id) ?? "", undefined, { numeric: true }),
+      )
+      .map((f) => ({
+        id: f.id,
+        label: f.title || "Untitled finding",
+        keywords: refs.get(f.id),
+        detail: <span className="font-mono text-small text-ink-faint">{refs.get(f.id)}</span>,
+        icon: <SeverityLabel severity={rate(f).severity} bare className="w-4 justify-center" />,
+        run: () => onOpenFinding(f),
+      }));
+    const parts: Entry[] = sections.map((title, i) => ({
+      id: `section-${i}`,
+      label: title,
+      keywords: "report section",
+      detail: <span className="text-small text-ink-faint">Report details</span>,
+      icon: <Hash />,
+      run: () => onOpenSection(title),
+    }));
+    const commands: Entry[] = actions.map((a) => ({
+      ...a,
+      detail: a.shortcut ? <Kbd>{a.shortcut}</Kbd> : undefined,
+    }));
+    return fuzzyFilter(
+      [...found, ...parts, ...commands],
+      query,
+      (e) => `${e.label} ${e.keywords ?? ""}`,
+    );
+  }, [findings, refs, sections, actions, query, onOpenFinding, onOpenSection]);
 
   const choose = (e: Entry | undefined) => {
     if (!e) return;
@@ -90,7 +110,7 @@ export function QuickSwitcher({
 
   return (
     <Dialog open={open} onClose={onClose} width={560} bare palette>
-      <div className="flex items-center gap-3 border-b border-line px-4">
+      <div className="flex items-center gap-2.5 border-b border-line px-3.5">
         <Search className="size-4 shrink-0 text-ink-faint" />
         <input
           data-autofocus
@@ -111,16 +131,16 @@ export function QuickSwitcher({
               choose(entries[active]);
             }
           }}
-          placeholder="Jump to a finding or run a command"
+          placeholder="Jump to a finding or a section, or run a command"
           aria-label="Search findings and commands"
           spellCheck={false}
           autoComplete="off"
-          className="h-14 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-ink-faint"
+          className="h-12 min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-ink-faint"
         />
       </div>
-      <ul className="max-h-[360px] overflow-y-auto p-1.5" aria-label="Results">
+      <ul className="max-h-[380px] overflow-y-auto p-1" aria-label="Results">
         {entries.length === 0 ? (
-          <li className="px-3 py-6 text-center text-[13px] text-ink-faint">Nothing matches.</li>
+          <li className="px-3 py-6 text-center text-ui text-ink-faint">Nothing matches.</li>
         ) : null}
         {entries.map((e, i) => (
           <li key={e.id}>
@@ -129,19 +149,23 @@ export function QuickSwitcher({
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(e)}
               className={cx(
-                "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13.5px] [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ink-muted",
+                "flex h-8 w-full items-center gap-2.5 rounded-[4px] px-2.5 text-left text-ui [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ink-muted",
                 i === active && "bg-hover",
               )}
             >
               {e.icon}
               <span className="min-w-0 flex-1 truncate">{e.label}</span>
               {e.detail}
-              {i === active ? <CornerDownLeft className="!size-3.5 !text-ink-faint" /> : null}
+              {i === active ? (
+                <CornerDownLeft aria-hidden="true" className="!size-3.5 !text-ink-faint" />
+              ) : (
+                <span aria-hidden="true" className="w-3.5" />
+              )}
             </button>
           </li>
         ))}
       </ul>
-      <div className="flex gap-4 border-t border-line px-4 py-2.5 text-[11.5px] text-ink-faint">
+      <div className="flex gap-4 border-t border-line px-3.5 py-2 text-small text-ink-faint">
         <span>↑↓ to move</span>
         <span>Enter to open</span>
         <span>Esc to close</span>
@@ -154,7 +178,9 @@ export const SWITCHER_ICONS = {
   newFinding: <FilePlus2 />,
   library: <BookOpen />,
   export: <FileDown />,
-  project: <LayoutList />,
+  project: <LayoutDashboard />,
   details: <FileText />,
   projects: <FolderOpen />,
+  sidebar: <PanelLeft />,
+  rail: <PanelRight />,
 };

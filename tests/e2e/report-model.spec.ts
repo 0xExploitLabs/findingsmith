@@ -7,7 +7,7 @@ const LEGACY = fileURLToPath(
   new URL("../fixtures/legacy-project.findingsmith.json", import.meta.url),
 );
 
-/** The findings the sidebar lists, in its order: each reads its title, then its ID. */
+/** The findings the sidebar lists, in its order: each reads its ID, then its title. */
 function listed(page: Page) {
   return page
     .locator("#project-nav")
@@ -29,10 +29,10 @@ test("a project file from before stable IDs keeps its IDs and every location", a
   // The old build printed F-01 to F-04 in severity order: the same IDs, padded.
   await expect(listed(page)).toHaveCount(4);
   await expect(listed(page)).toHaveText([
-    /SQL injection in the login form\s*F-001/,
-    /Open redirect after sign-in\s*F-002/,
-    /Telnet service exposed\s*F-003/,
-    /Server version in headers\s*F-004/,
+    /F-001\s*SQL injection in the login form/,
+    /F-002\s*Open redirect after sign-in/,
+    /F-003\s*Telnet service exposed/,
+    /F-004\s*Server version in headers/,
   ]);
 
   // Endpoint, methods, parameter, host, port and the old list are one list now.
@@ -58,28 +58,25 @@ test("a project file from before stable IDs keeps its IDs and every location", a
 test("IDs stay when a finding is deleted, until the findings are renumbered", async ({ page }) => {
   await newProject(page);
   for (const title of ["First", "Second", "Third"]) await blankFinding(page, title);
-  await expect(listed(page)).toHaveText([/First\s*F-001/, /Second\s*F-002/, /Third\s*F-003/]);
+  await expect(listed(page)).toHaveText([/F-001\s*First/, /F-002\s*Second/, /F-003\s*Third/]);
 
   await finding(page, "F-002").click();
   await page.getByRole("button", { name: "Finding actions" }).click();
   await page.getByRole("menuitem", { name: "Delete finding" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete finding" }).click();
-  await expect(listed(page)).toHaveText([/First\s*F-001/, /Third\s*F-003/]);
+  await expect(listed(page)).toHaveText([/F-001\s*First/, /F-003\s*Third/]);
 
   // A new finding takes the next number, not the gap.
   await blankFinding(page, "Fourth");
-  await expect(listed(page)).toHaveText([/First\s*F-001/, /Third\s*F-003/, /Fourth\s*F-004/]);
+  await expect(listed(page)).toHaveText([/F-001\s*First/, /F-003\s*Third/, /F-004\s*Fourth/]);
 
-  await page
-    .locator("#project-nav")
-    .getByRole("link", { name: /External web application test/ })
-    .click();
+  await page.locator("#project-nav").getByRole("link", { name: "Overview" }).click();
   await page.getByRole("button", { name: "Project actions" }).click();
   await page.getByRole("menuitem", { name: "Renumber findings" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Renumber" }).click();
-  await expect(listed(page)).toHaveText([/First\s*F-001/, /Third\s*F-002/, /Fourth\s*F-003/]);
+  await expect(listed(page)).toHaveText([/F-001\s*First/, /F-002\s*Third/, /F-003\s*Fourth/]);
   await page.reload();
-  await expect(listed(page)).toHaveText([/First\s*F-001/, /Third\s*F-002/, /Fourth\s*F-003/]);
+  await expect(listed(page)).toHaveText([/F-001\s*First/, /F-002\s*Third/, /F-003\s*Fourth/]);
 });
 
 test("the PDF opens on its document properties, and prints status only for a retest", async ({

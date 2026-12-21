@@ -4,11 +4,12 @@ import { APP_NAME } from "../../brand";
 import { download, safeFilename } from "../../data/transfer";
 import type { Finding, Project } from "../../domain/types";
 import { SheetMark } from "../../ui/Plot";
-import { Button, cx } from "../../ui/primitives";
+import { Badge, Button } from "../../ui/primitives";
+import { Rail, RailSection } from "../../ui/Rail";
 import { toast } from "../../ui/toast";
+import { TopBar } from "../workspace/TopBar";
 import { reportChecks } from "./checks";
 import { ReportSettings } from "./ReportSettings";
-import { ReportTabs } from "./ReportTabs";
 
 export function ReportView({
   project,
@@ -91,32 +92,34 @@ export function ReportView({
   const issues = list.filter((c) => !c.ok).length;
 
   return (
-    // Wide, the settings sit beside the preview; narrower, they follow it and the page scrolls.
-    <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto lg:flex-row">
-      <div className="flex min-w-0 flex-col max-lg:h-[min(76dvh,860px)] max-lg:shrink-0 lg:flex-1">
-        <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4 sm:px-5">
-          <h1 className="text-[15px] font-semibold tracking-[-0.01em] max-sm:sr-only">Report</h1>
-          <ReportTabs projectId={project.id} current="report" />
-          <span className="truncate font-mono text-[12px] text-ink-faint max-lg:hidden">
-            {filename}
-          </span>
-          <div className="flex-1" />
-          <Button
-            size="sm"
-            variant="primary"
-            icon={<Download />}
-            disabled={busy && !blob}
-            onClick={async () => {
-              const out = stale || !blob ? await build() : blob;
-              if (out) {
-                download(out, filename);
-                toast("PDF downloaded");
-              }
-            }}
-          >
-            Download PDF
-          </Button>
-        </div>
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar
+          page="Preview and export"
+          rail
+          actions={
+            <>
+              <span className="truncate font-mono text-small text-ink-faint max-lg:hidden">
+                {filename}
+              </span>
+              <Button
+                size="sm"
+                variant="primary"
+                icon={<Download />}
+                disabled={busy && !blob}
+                onClick={async () => {
+                  const out = stale || !blob ? await build() : blob;
+                  if (out) {
+                    download(out, filename);
+                    toast("PDF downloaded");
+                  }
+                }}
+              >
+                Download PDF
+              </Button>
+            </>
+          }
+        />
         <div className="relative min-h-0 flex-1 bg-surface-2">
           {error ? (
             <div className="m-auto flex h-full max-w-md flex-col items-center justify-center gap-3 text-center">
@@ -162,54 +165,49 @@ export function ReportView({
         </div>
       </div>
 
-      <aside className="flex shrink-0 flex-col border-line bg-surface-1 max-lg:border-t lg:w-[320px] lg:overflow-y-auto lg:border-l">
-        <div className="flex h-14 shrink-0 items-center border-b border-line px-5">
-          <h2 className="text-[13.5px] font-semibold">Design</h2>
-        </div>
-        <ReportSettings project={project} onChange={onChange} />
-        <div className="flex h-12 shrink-0 items-center gap-2 border-y border-line px-5">
-          <h2 className="text-[13.5px] font-semibold">Checks</h2>
-          <span
-            className={cx(
-              "ml-auto rounded-md px-2 py-0.5 text-[12px] font-medium tabular-nums",
-              issues ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok",
-            )}
-          >
-            {issues ? `${issues} to review` : "Ready"}
-          </span>
-        </div>
-        <ul className="flex-1 space-y-0.5 p-2">
-          {list.map((c) => {
-            const body = (
-              <>
-                {c.ok ? (
-                  <CircleCheck className="mt-px size-4 shrink-0 text-ok" />
-                ) : (
-                  <CircleAlert className="mt-px size-4 shrink-0 text-warn" />
-                )}
-                <span className={c.ok ? "text-ink-muted" : "text-ink"}>{c.label}</span>
-              </>
-            );
-            return (
-              <li key={c.label}>
-                {c.link && !c.ok ? (
-                  <a
-                    href={c.link}
-                    className="flex gap-2.5 rounded-lg px-3 py-2 text-[12.5px] leading-snug transition-colors hover:bg-hover"
-                  >
-                    {body}
-                  </a>
-                ) : (
-                  <div className="flex gap-2.5 px-3 py-2 text-[12.5px] leading-snug">{body}</div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        <p className="border-t border-line px-5 py-3.5 text-[11.5px] leading-relaxed text-ink-faint">
+      <Rail label="Design and checks">
+        <RailSection title="Design">
+          <ReportSettings project={project} onChange={onChange} />
+        </RailSection>
+        <RailSection
+          title="Checks"
+          action={
+            <Badge tone={issues ? "warn" : "ok"}>{issues ? `${issues} to review` : "Ready"}</Badge>
+          }
+        >
+          <ul className="-mx-2 space-y-0.5">
+            {list.map((c) => {
+              const body = (
+                <>
+                  {c.ok ? (
+                    <CircleCheck className="mt-px size-4 shrink-0 text-ok" />
+                  ) : (
+                    <CircleAlert className="mt-px size-4 shrink-0 text-warn" />
+                  )}
+                  <span className={c.ok ? "text-ink-muted" : "text-ink"}>{c.label}</span>
+                </>
+              );
+              return (
+                <li key={c.label}>
+                  {c.link && !c.ok ? (
+                    <a
+                      href={c.link}
+                      className="flex gap-2 rounded-control px-2 py-1.5 text-ui transition-colors hover:bg-hover"
+                    >
+                      {body}
+                    </a>
+                  ) : (
+                    <div className="flex gap-2 px-2 py-1.5 text-ui">{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </RailSection>
+        <p className="px-4 py-3 text-small text-ink-faint">
           The PDF is made in your browser. Private notes are never included.
         </p>
-      </aside>
+      </Rail>
     </div>
   );
 }
