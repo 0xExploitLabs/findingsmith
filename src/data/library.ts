@@ -426,6 +426,23 @@ export const LIBRARY: LibraryEntry[] = [
     references: `${cweLink(521, "Weak Password Requirements")}\n- [NIST SP 800-63B: Memorized secrets](https://pages.nist.gov/800-63-4/sp800-63b.html)`,
   },
   {
+    id: "weak-reset-token",
+    title: "Weak password reset tokens",
+    kind: "Web",
+    category: "Authentication",
+    cwe: cwe(640),
+    owasp: OWASP_TOP10.A07,
+    vector: "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N",
+    tags: ["password reset", "forgot password", "token", "account takeover", "expiry"],
+    description:
+      "Password reset tokens are short or predictable, for example derived from a timestamp or the user's details, do not expire or stay valid after use, and are not invalidated when a new token is requested.",
+    impact:
+      "An attacker who guesses, predicts or later recovers a token from email or logs can set a new password for the account and take it over without knowing the old one.",
+    remediation:
+      "- Generate tokens of at least 128 bits with a cryptographically secure random generator, and store only a hash of them.\n- Make each token single-use, expire it within minutes to an hour, and invalidate it when a newer one is issued or the password changes.\n- Rate limit reset requests and token attempts per account and per source.\n- Notify the user when a reset is requested and when the password changes.",
+    references: `${cweLink(640, "Weak Password Recovery Mechanism for Forgotten Password")}\n- [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)`,
+  },
+  {
     id: "session-fixation",
     title: "Session fixation",
     kind: "Web",
