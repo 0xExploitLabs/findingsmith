@@ -1,39 +1,29 @@
-import { Calculator, Check, Circle, ExternalLink, MoreHorizontal, Undo2, X } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
-import type { FindingCheck } from "../../domain/completeness";
+import { Calculator, ExternalLink, Undo2 } from "lucide-react";
+import { Fragment, memo, type RefObject, useEffect, useRef, useState } from "react";
 import { formatScore, readCvss } from "../../domain/cvss";
 import { rate } from "../../domain/severity";
-import {
-  type Finding,
-  type PropertyKey,
-  SEVERITIES,
-  type Severity,
-  STATUSES,
-} from "../../domain/types";
+import { type Finding, SEVERITIES, type Severity, STATUSES } from "../../domain/types";
 import { fieldId } from "../../state/focus";
 import {
   Button,
   cx,
   Dialog,
   Field,
-  IconButton,
   Menu,
-  ReadyIcon,
+  PropertyRow,
   SEVERITY_CLASS,
-  SelectButton,
   SeverityBadge,
   STATUS_ICON,
   StatusLabel,
   TextArea,
 } from "../../ui/primitives";
-import { RailSection } from "../../ui/Rail";
-import { AddButton, InlineText } from "../doc/DocParts";
+import { PropertyButton, propertyValue, RailSection } from "../../ui/Rail";
+import { InlineText } from "../doc/DocParts";
 import { AssetList } from "./AssetList";
 import { CvssCalculator } from "./CvssCalculator";
 
 interface Props {
   finding: Finding;
-  checks: FindingCheck[];
   onChange: (patch: Partial<Finding>) => void;
 }
 
@@ -46,58 +36,54 @@ function sameButText(a: Finding, b: Finding): boolean {
 }
 
 /**
- * The finding's details tab: severity and CVSS, status, affected assets,
- * classification and readiness, one rail group each. Drawn again only when
- * one of them changes, never for a keystroke in the write-up.
+ * The finding's details tab: its properties as one plain list, in the order a
+ * finding is filled in. The rating comes first, then where it is, then how it
+ * is classified, and last the status, which only changes at a retest. Every
+ * value is changed by clicking it. Drawn again only when one of them changes,
+ * never for a keystroke in the write-up.
  */
 export const FindingDetails = memo(
-  function FindingDetails({ finding, checks, onChange }: Props) {
-    // A property just added from its "+" button takes the focus.
-    const [justAdded, setJustAdded] = useState<PropertyKey | null>(null);
-    const add = (key: PropertyKey) => {
-      onChange({ properties: [...finding.properties, key] });
-      setJustAdded(key);
-    };
+  function FindingDetails({ finding, onChange }: Props) {
+    // The calculator floats beside the rail, level with the list.
+    const list = useRef<HTMLElement>(null);
     return (
-      <>
-        <SeverityGroup finding={finding} onChange={onChange} onAdd={add} justAdded={justAdded} />
-        <RailSection title="Status" foldKey="finding-status">
-          <StatusSelect status={finding.status} onChange={(status) => onChange({ status })} />
-        </RailSection>
-        <RailSection title="Affected assets" foldKey="finding-assets">
+      // Its labels are short, which leaves the room to long values: a vector, a URL.
+      <RailSection ref={list} className="space-y-1 [--property-label:64px]">
+        <SeverityRow finding={finding} onChange={onChange} />
+        <CvssRow finding={finding} onChange={onChange} anchor={list} />
+        <PropertyRow label="Assets" htmlFor={fieldId("assets")}>
           <AssetList assets={finding.assets} onChange={(assets) => onChange({ assets })} />
-        </RailSection>
-        <ClassificationGroup
-          finding={finding}
-          onChange={onChange}
-          onAdd={add}
-          justAdded={justAdded}
-        />
-        <Readiness checks={checks} />
-      </>
+        </PropertyRow>
+        <WeaknessRow value={finding.cwe} onChange={(cwe) => onChange({ cwe })} />
+        <PropertyRow label="CVE" htmlFor="finding-cve">
+          <InlineText
+            id="finding-cve"
+            value={finding.cve}
+            onChange={(cve) => onChange({ cve })}
+            placeholder="CVE-2021-44228"
+            mono
+            label="CVE"
+          />
+        </PropertyRow>
+        <PropertyRow label="Status">
+          <StatusSelect status={finding.status} onChange={(status) => onChange({ status })} />
+        </PropertyRow>
+      </RailSection>
     );
   },
-  (a, b) => a.checks === b.checks && a.onChange === b.onChange && sameButText(a.finding, b.finding),
+  (a, b) => a.onChange === b.onChange && sameButText(a.finding, b.finding),
 );
 
-function SeverityGroup({
-  finding,
-  onChange,
-  onAdd,
-  justAdded,
-}: {
-  finding: Finding;
-  onChange: (patch: Partial<Finding>) => void;
-  onAdd: (key: PropertyKey) => void;
-  justAdded: PropertyKey | null;
-}) {
+const quietLink =
+  "rounded-[4px] text-ink-muted underline decoration-line-strong underline-offset-2 transition-colors duration-(--dur-press) hover:text-ink";
+
+/**
+ * The severity, as the badge that changes it. Beside it, where the rating
+ * comes from: the CVSS score, or the rating it was adjusted from.
+ */
+function SeverityRow({ finding, onChange }: Props) {
   const [override, setOverride] = useState<Severity | null>(null);
-  const [calculating, setCalculating] = useState(false);
-  const group = useRef<HTMLDivElement>(null);
-  const cvssId = fieldId("cvss");
   const rating = rate(finding);
-  const scored = finding.properties.includes("cvss");
-  const cvssRead = finding.cvss.trim() ? readCvss(finding.cvss) : null;
   const cvssSeverity = rating.cvssSeverity;
 
   const pickSeverity = (s: Severity) => {
@@ -106,46 +92,10 @@ function SeverityGroup({
     else setOverride(s);
   };
 
-  /** Without CVSS the finding keeps the severity it has, now rated by hand, and the report leaves the score out. */
-  const removeCvss = () =>
-    onChange({
-      properties: finding.properties.filter((k) => k !== "cvss"),
-      cvss: "",
-      override: null,
-      manualSeverity: rating.severity,
-    });
-
-  const link = "text-ink-muted underline decoration-line-strong underline-offset-2 hover:text-ink";
-
   return (
-    <RailSection
-      title="Severity"
-      foldKey="finding-severity"
-      action={
-        scored ? (
-          <Menu
-            align="end"
-            width={180}
-            items={[{ value: "remove", label: "Remove CVSS", icon: <X /> }]}
-            onSelect={removeCvss}
-            trigger={({ toggle, ref, open }) => (
-              <IconButton
-                ref={ref}
-                label="Severity options"
-                onClick={toggle}
-                aria-expanded={open}
-                className="-my-1 -mr-1.5 size-6"
-              >
-                <MoreHorizontal />
-              </IconButton>
-            )}
-          />
-        ) : null
-      }
-    >
-      {/* Full width, so the calculator floats beside the rail's edge, level with the group. */}
-      <div ref={group} className="-mx-4 space-y-2 px-4">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ui">
+    <PropertyRow label="Severity">
+      <div className="min-w-0 flex-1">
+        <div className="flex h-row min-w-0 items-center gap-2 text-ui">
           <Menu
             heading={cvssSeverity ? `CVSS rates it ${cvssSeverity}` : undefined}
             value={rating.severity}
@@ -165,124 +115,50 @@ function SeverityGroup({
                 ref={ref}
                 type="button"
                 onClick={toggle}
+                aria-haspopup="menu"
                 aria-expanded={open}
                 aria-label={`Severity: ${rating.severity}`}
-                className="rounded-control transition-opacity duration-(--dur-press) hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+                className="shrink-0 rounded-control transition-opacity duration-(--dur-press) hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
               >
                 <SeverityBadge severity={rating.severity} />
               </button>
             )}
           />
-          <span className="text-ink-faint">
-            {rating.source === "cvss" ? (
-              "from CVSS"
-            ) : rating.source === "override" ? (
-              <>
-                adjusted from{" "}
-                <span className={SEVERITY_CLASS[rating.cvssSeverity ?? "Info"].text}>
-                  {rating.cvssSeverity}
-                </span>
-              </>
-            ) : finding.properties.includes("cvss") ? (
-              // The default a blank finding starts at, until its score rates it.
-              "until scored"
-            ) : (
-              "set by you"
-            )}
-          </span>
+          {rating.source === "cvss" && rating.cvss ? (
+            <span className="font-mono text-small tabular-nums text-ink-muted">
+              <span className="sr-only">CVSS score </span>
+              {formatScore(rating.cvss.score)}
+            </span>
+          ) : rating.source === "manual" && finding.properties.includes("cvss") ? (
+            // What a blank finding starts at, until its score rates it.
+            <span className="truncate text-ink-faint">until scored</span>
+          ) : null}
         </div>
         {rating.source === "override" ? (
-          <div className="text-small text-ink-muted">
-            {finding.override?.reason ? (
-              <p className="mb-1">
-                <span className="font-medium text-ink">Why {rating.severity}:</span>{" "}
-                {finding.override.reason}
-              </p>
-            ) : null}
+          <div className="pb-1 text-small text-ink-muted">
+            <p className="mb-1 [overflow-wrap:anywhere]">
+              Adjusted from{" "}
+              <span className={SEVERITY_CLASS[cvssSeverity ?? "Info"].text}>{cvssSeverity}</span>
+              {finding.override?.reason ? `: ${finding.override.reason}` : null}
+            </p>
             <button
               type="button"
               id={fieldId("override-reason")}
               onClick={() => setOverride(rating.severity)}
-              className={link}
+              className={quietLink}
             >
-              Reason
+              {finding.override?.reason ? "Edit reason" : "Add reason"}
             </button>
             <button
               type="button"
               onClick={() => onChange({ override: null })}
-              className={cx("ml-3", link)}
+              className={cx("ml-3", quietLink)}
             >
               Use CVSS
             </button>
           </div>
         ) : null}
-
-        {scored ? (
-          <div>
-            <div className="flex items-start gap-2">
-              <label
-                htmlFor={cvssId}
-                className="flex h-row w-10 shrink-0 items-center text-ui text-ink-muted"
-              >
-                CVSS
-              </label>
-              <div className="min-w-0 flex-1">
-                <InlineText
-                  id={cvssId}
-                  value={finding.cvss}
-                  onChange={(cvss) => onChange({ cvss: cvss.replace(/\s+/g, "") })}
-                  placeholder="CVSS:3.1/AV:N/… or 9.8"
-                  mono
-                  multiline
-                  label="CVSS vector or score"
-                  className="break-all"
-                  invalid={cvssRead?.ok === false}
-                  autoFocus={justAdded === "cvss"}
-                />
-              </div>
-              {/* A vector shows the score it works out to; a bare score is already shown. */}
-              {cvssRead?.ok && cvssRead.cvss.vector ? (
-                <span
-                  className={cx(
-                    "flex h-row shrink-0 items-center font-mono text-ui font-semibold tabular-nums",
-                    SEVERITY_CLASS[cvssRead.cvss.severity].text,
-                  )}
-                  title={cvssRead.cvss.nomenclature}
-                >
-                  {formatScore(cvssRead.cvss.score)}
-                </span>
-              ) : null}
-            </div>
-            {cvssRead && !cvssRead.ok ? (
-              <p className="ml-12 text-small text-danger" title={cvssRead.error}>
-                Not a valid vector or score
-              </p>
-            ) : null}
-            <Button
-              size="sm"
-              icon={<Calculator />}
-              onClick={() => setCalculating(true)}
-              className="ml-12 mt-1"
-            >
-              Calculator
-            </Button>
-          </div>
-        ) : (
-          <AddButton label="CVSS" onClick={() => onAdd("cvss")} />
-        )}
       </div>
-
-      {calculating ? (
-        <CvssCalculator
-          vector={finding.cvss}
-          anchor={group}
-          onClose={() => setCalculating(false)}
-          onUse={(cvss) => {
-            onChange({ cvss });
-            setCalculating(false);
-          }}
-        />
-      ) : null}
       <OverrideDialog
         severity={override}
         onClose={() => setOverride(null)}
@@ -290,7 +166,187 @@ function SeverityGroup({
         cvssSeverity={cvssSeverity ?? rating.severity}
         onSave={(o) => onChange({ override: o })}
       />
-    </RailSection>
+    </PropertyRow>
+  );
+}
+
+/**
+ * The CVSS vector or score, typed in place or built in the calculator. A
+ * finding rated by hand has none: removing it keeps the severity and leaves
+ * the score out of the report.
+ */
+function CvssRow({ finding, onChange, anchor }: Props & { anchor: RefObject<HTMLElement | null> }) {
+  const [calculating, setCalculating] = useState(false);
+  // The field takes the focus when CVSS has just been added back.
+  const [added, setAdded] = useState(false);
+  const id = fieldId("cvss");
+  const scored = finding.properties.includes("cvss");
+  const read = finding.cvss.trim() ? readCvss(finding.cvss) : null;
+
+  if (!scored) {
+    return (
+      <PropertyRow label="CVSS">
+        <button
+          type="button"
+          id={id}
+          aria-label="Add CVSS"
+          onClick={() => {
+            onChange({ properties: [...finding.properties, "cvss"] });
+            setAdded(true);
+          }}
+          className={cx(propertyValue, "text-ink-faint")}
+        >
+          Not scored
+        </button>
+      </PropertyRow>
+    );
+  }
+  return (
+    <PropertyRow label="CVSS" htmlFor={id}>
+      <div className="min-w-0 flex-1">
+        <VectorField
+          id={id}
+          value={finding.cvss}
+          onChange={(cvss) => onChange({ cvss })}
+          invalid={read?.ok === false}
+          autoFocus={added}
+        />
+        {read && !read.ok ? (
+          <p className="text-small text-danger" title={read.error}>
+            Not a valid vector or score
+          </p>
+        ) : null}
+        <div className="flex items-center justify-between">
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Calculator />}
+            onClick={() => setCalculating(true)}
+            className="-ml-2.5"
+          >
+            Calculator
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="Remove CVSS"
+            onClick={() =>
+              // The finding keeps the severity it has, now rated by hand.
+              onChange({
+                properties: finding.properties.filter((k) => k !== "cvss"),
+                cvss: "",
+                override: null,
+                manualSeverity: rate(finding).severity,
+              })
+            }
+            className="-mr-2.5 text-ink-faint"
+          >
+            Remove
+          </Button>
+        </div>
+      </div>
+      {calculating ? (
+        <CvssCalculator
+          vector={finding.cvss}
+          anchor={anchor}
+          onClose={() => setCalculating(false)}
+          onUse={(cvss) => {
+            onChange({ cvss });
+            setCalculating(false);
+          }}
+        />
+      ) : null}
+    </PropertyRow>
+  );
+}
+
+/**
+ * The vector or score, typed on one line that scrolls. At rest it is shown
+ * whole, wrapped between two metrics and never inside one, which a text field
+ * cannot do by itself: the field lies over that text and shows while focused.
+ */
+function VectorField({
+  id,
+  value,
+  onChange,
+  invalid,
+  autoFocus,
+}: {
+  id: string;
+  value: string;
+  onChange: (cvss: string) => void;
+  invalid: boolean;
+  autoFocus: boolean;
+}) {
+  const metrics = value.split("/");
+  return (
+    <div
+      className={cx(
+        "group relative -mx-2 min-h-row rounded-control font-mono text-[12px] leading-5 transition-colors duration-(--dur-press) hover:bg-hover focus-within:bg-surface-1 focus-within:outline-1 focus-within:-outline-offset-1 focus-within:outline-line-hover has-focus-visible:outline-2 has-focus-visible:outline-accent",
+        invalid ? "text-danger" : "text-ink",
+      )}
+    >
+      <p aria-hidden="true" className="overflow-hidden px-2 py-1 group-focus-within:invisible">
+        {value ? (
+          metrics.map((metric, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one string, in order
+            <Fragment key={i}>
+              <span className="whitespace-nowrap">
+                {metric}
+                {i < metrics.length - 1 ? "/" : null}
+              </span>
+              <wbr />
+            </Fragment>
+          ))
+        ) : (
+          <span className="text-ink-faint">CVSS:3.1/AV:N/… or 9.8</span>
+        )}
+      </p>
+      <input
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\s+/g, ""))}
+        aria-label="CVSS vector or score"
+        aria-invalid={invalid || undefined}
+        // biome-ignore lint/a11y/noAutofocus: focuses CVSS when it has just been added back
+        autoFocus={autoFocus}
+        spellCheck={false}
+        autoCorrect="off"
+        autoComplete="off"
+        className="absolute inset-0 w-full cursor-text bg-transparent px-2 opacity-0 outline-none focus:h-row focus:opacity-100"
+      />
+    </div>
+  );
+}
+
+/** The weakness, with a link to its page once it names a CWE. */
+function WeaknessRow({ value, onChange }: { value: string; onChange: (cwe: string) => void }) {
+  const number = /^CWE-(\d+)\b/i.exec(value.trim())?.[1];
+  return (
+    <PropertyRow label="CWE" htmlFor="finding-cwe">
+      <div className="min-w-0 flex-1">
+        <InlineText
+          id="finding-cwe"
+          value={value}
+          onChange={onChange}
+          placeholder="CWE-79"
+          mono
+          label="CWE"
+        />
+      </div>
+      {number ? (
+        <a
+          href={`https://cwe.mitre.org/data/definitions/${number}.html`}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Open CWE-${number} on cwe.mitre.org`}
+          title={`CWE-${number} on cwe.mitre.org`}
+          className="-mr-2 ml-2 flex size-row shrink-0 items-center justify-center self-start rounded-control text-ink-faint transition-colors duration-(--dur-press) hover:bg-hover hover:text-ink [&_svg]:size-3.5"
+        >
+          <ExternalLink />
+        </a>
+      ) : null}
+    </PropertyRow>
   );
 }
 
@@ -311,121 +367,17 @@ function StatusSelect({
       })}
       onSelect={onChange}
       trigger={({ toggle, ref, open }) => (
-        <SelectButton
+        <PropertyButton
           ref={ref}
           id={fieldId("status")}
           open={open}
           onClick={toggle}
           aria-label={`Status: ${status}`}
-          label={<StatusLabel status={status} className="text-ink" />}
-          className="-ml-2"
-        />
+        >
+          <StatusLabel status={status} className="text-ink" />
+        </PropertyButton>
       )}
     />
-  );
-}
-
-/** The weakness and the advisory, as rows when set; a CWE links to its page. */
-function ClassificationGroup({
-  finding,
-  onChange,
-  onAdd,
-  justAdded,
-}: {
-  finding: Finding;
-  onChange: (patch: Partial<Finding>) => void;
-  onAdd: (key: PropertyKey) => void;
-  justAdded: PropertyKey | null;
-}) {
-  const shown = (["cwe", "cve"] as const).filter((k) => finding.properties.includes(k));
-  const hidden = (["cwe", "cve"] as const).filter((k) => !finding.properties.includes(k));
-  const cweNumber = /^CWE-(\d+)$/i.exec(finding.cwe.trim())?.[1];
-  return (
-    <RailSection title="Classification" foldKey="finding-classification">
-      {shown.map((key) => {
-        const label = key.toUpperCase();
-        return (
-          <div key={key} className="group/row flex items-start gap-2">
-            <span className="flex h-row w-10 shrink-0 items-center text-ui text-ink-muted">
-              {label}
-            </span>
-            <div className="min-w-0 flex-1">
-              <InlineText
-                value={finding[key]}
-                onChange={(v) => onChange({ [key]: v })}
-                placeholder={key === "cwe" ? "CWE-79" : "CVE-2021-44228"}
-                mono
-                label={label}
-                autoFocus={justAdded === key}
-              />
-            </div>
-            {key === "cwe" && cweNumber ? (
-              <a
-                href={`https://cwe.mitre.org/data/definitions/${cweNumber}.html`}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`Open CWE-${cweNumber} on cwe.mitre.org`}
-                title={`CWE-${cweNumber} on cwe.mitre.org`}
-                className="flex size-row shrink-0 items-center justify-center rounded-control text-ink-faint transition-colors duration-(--dur-press) hover:bg-hover hover:text-ink [&_svg]:size-3.5"
-              >
-                <ExternalLink />
-              </a>
-            ) : null}
-            <IconButton
-              label={`Remove ${label}`}
-              onClick={() =>
-                onChange({ properties: finding.properties.filter((k) => k !== key), [key]: "" })
-              }
-              className="opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 [&_svg]:size-3.5"
-            >
-              <X />
-            </IconButton>
-          </div>
-        );
-      })}
-      {hidden.length > 0 ? (
-        <div className="flex gap-1">
-          {hidden.map((key) => (
-            <AddButton key={key} label={key.toUpperCase()} onClick={() => onAdd(key)} />
-          ))}
-        </div>
-      ) : null}
-    </RailSection>
-  );
-}
-
-/** What the report needs from the finding, ticked off as it is written. */
-function Readiness({ checks }: { checks: FindingCheck[] }) {
-  const ready = checks.every((c) => c.done);
-  return (
-    <RailSection title="Readiness" foldKey="finding-readiness">
-      {ready ? (
-        <p className="flex items-center gap-2 text-ui text-ok">
-          <ReadyIcon aria-hidden="true" className="size-4 shrink-0" />
-          Ready for the report
-        </p>
-      ) : (
-        <ul aria-label="What the report needs">
-          {checks.map((c) => (
-            <li
-              key={c.label}
-              className={cx(
-                "flex h-6 items-center gap-2 text-ui",
-                c.done ? "text-ink-faint" : "text-ink",
-              )}
-            >
-              {c.done ? (
-                <Check aria-hidden="true" className="size-3.5 shrink-0 text-ok" />
-              ) : (
-                <Circle aria-hidden="true" className="size-3.5 shrink-0 text-ink-faint" />
-              )}
-              {c.label}
-              <span className="sr-only">{c.done ? "done" : "to do"}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </RailSection>
   );
 }
 

@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { fieldId } from "../../state/focus";
 import { cx } from "../../ui/primitives";
-import { AddButton, inlineField } from "../doc/DocParts";
+import { propertyValue } from "../../ui/Rail";
+import { AddButton } from "../doc/DocParts";
 
 const EXAMPLES = ["https://app.example.com/login", "10.0.4.12:445", "Password reset"];
 
@@ -44,7 +45,7 @@ export function AssetList({
     onChange([...lines.slice(0, index), ...inserted, ...lines.slice(index + removed)]);
 
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 flex-1">
       <ul className="min-w-0">
         {lines.map((line, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: lines are free text and may repeat; focus is moved by index
@@ -92,8 +93,9 @@ export function AssetList({
                 setFocus({ index: i + last, caret: (next[last] ?? "").length - after.length });
               }}
               className={cx(
-                inlineField,
-                "resize-none overflow-hidden break-all font-mono text-[12px]",
+                propertyValue,
+                // A URL breaks at its slashes, and inside a word only when it must.
+                "resize-none overflow-hidden font-mono text-[12px] [overflow-wrap:anywhere]",
               )}
             />
           </li>

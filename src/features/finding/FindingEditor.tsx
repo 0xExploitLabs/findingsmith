@@ -5,31 +5,32 @@ import {
   Copy,
   FileText,
   MoreHorizontal,
+  TableOfContents,
   Trash2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { type FindingCheck, findingChecks, listInWords } from "../../domain/completeness";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import { findingGaps } from "../../domain/completeness";
 import { formatScore, readCvss } from "../../domain/cvss";
 import { rate } from "../../domain/severity";
 import type { Finding } from "../../domain/types";
-import { fieldId } from "../../state/focus";
+import { headingLines } from "../../markdown/sections";
+import { fieldId, requestFocus } from "../../state/focus";
 import {
   cx,
   IconButton,
   Menu,
-  ReadyIcon,
   SEVERITY_CLASS,
   SeverityBadge,
   StatusLabel,
 } from "../../ui/primitives";
 import { Rail, toggleRail, useRail } from "../../ui/Rail";
 import { TabPanel, Tabs } from "../../ui/Tabs";
-import { Tooltip } from "../../ui/Tooltip";
 import { useEvent } from "../../ui/useEvent";
 import { DocLayout } from "../doc/DocLayout";
 import { AddSections, Title } from "../doc/DocParts";
 import { useDocFocus } from "../doc/useDocFocus";
 import { type DocController, DocEditor } from "../editor/DocEditor";
+import { gapTarget } from "../report/checks";
 import { SHORTCUTS } from "../workspace/shortcuts";
 import { TopBar } from "../workspace/TopBar";
 import { FindingDetails } from "./FindingDetails";
@@ -100,8 +101,7 @@ export function FindingEditor({
   // The rail is drawn again only when a detail changes, so its callback keeps
   // one identity and still acts on the finding as it is now.
   const change = useEvent(onChange);
-  const checks = useChecks(finding);
-  const todo = checks.filter((c) => !c.done);
+  const gaps = useGaps(finding);
   useDocFocus(finding.id, editor);
 
   const bar = (
@@ -110,21 +110,7 @@ export function FindingEditor({
       rail
       after={
         <>
-          <Tooltip
-            label={
-              todo.length ? `Needs ${listInWords(todo.map((c) => c.need))}` : "Ready for the report"
-            }
-          >
-            {todo.length ? (
-              <span className="whitespace-nowrap px-1 text-small text-ink-faint">
-                Needs {todo.length}
-              </span>
-            ) : (
-              <span role="img" aria-label="Ready for the report" className="flex px-1 text-ok">
-                <ReadyIcon className="size-3.5" />
-              </span>
-            )}
-          </Tooltip>
+          <Gaps finding={finding} gaps={gaps} />
           <div className="ml-1 flex items-center">
             <IconButton
               label="Previous finding"
@@ -146,29 +132,32 @@ export function FindingEditor({
         </>
       }
       actions={
-        <Menu
-          align="end"
-          width={200}
-          items={[
-            { value: "preview", label: "Preview", icon: <FileText /> },
-            { value: "duplicate", label: "Duplicate", icon: <Copy /> },
-            { value: "library", label: "Save to library", icon: <BookPlus /> },
-            { value: "delete", label: "Delete finding", icon: <Trash2 />, danger: true },
-          ]}
-          onSelect={(v) =>
-            ({
-              preview: onPreview,
-              duplicate: onDuplicate,
-              library: onSaveToLibrary,
-              delete: onDelete,
-            })[v]()
-          }
-          trigger={({ toggle, ref, open }) => (
-            <IconButton ref={ref} label="Finding actions" onClick={toggle} aria-expanded={open}>
-              <MoreHorizontal />
-            </IconButton>
-          )}
-        />
+        <>
+          <Sections body={finding.body} editor={editor} />
+          <Menu
+            align="end"
+            width={200}
+            items={[
+              { value: "preview", label: "Preview", icon: <FileText /> },
+              { value: "duplicate", label: "Duplicate", icon: <Copy /> },
+              { value: "library", label: "Save to library", icon: <BookPlus /> },
+              { value: "delete", label: "Delete finding", icon: <Trash2 />, danger: true },
+            ]}
+            onSelect={(v) =>
+              ({
+                preview: onPreview,
+                duplicate: onDuplicate,
+                library: onSaveToLibrary,
+                delete: onDelete,
+              })[v]()
+            }
+            trigger={({ toggle, ref, open }) => (
+              <IconButton ref={ref} label="Finding actions" onClick={toggle} aria-expanded={open}>
+                <MoreHorizontal />
+              </IconButton>
+            )}
+          />
+        </>
       }
     />
   );
@@ -199,7 +188,7 @@ export function FindingEditor({
       }
     >
       <TabPanel id="finding-rail" value="details" current={tab}>
-        <FindingDetails finding={finding} checks={checks} onChange={change} />
+        <FindingDetails finding={finding} onChange={change} />
       </TabPanel>
       <TabPanel id="finding-rail" value="notes" current={tab} className="flex min-h-full flex-col">
         <p className="px-4 pt-3 text-small text-ink-faint">Never in the report</p>
@@ -218,7 +207,7 @@ export function FindingEditor({
   );
 
   return (
-    <DocLayout bar={bar} rail={rail} docKey={finding.id} body={finding.body} editor={editor}>
+    <DocLayout bar={bar} rail={rail} docKey={finding.id}>
       <Title
         value={finding.title}
         onChange={(title) => onChange({ title })}
@@ -250,29 +239,101 @@ export function FindingEditor({
 }
 
 /**
- * What the report needs from the finding. Reading the write-up means parsing
- * it, so that waits for a pause in the typing; another finding is read at once.
+ * What the finding still lacks, in words that follow "needs". Reading the
+ * write-up means parsing it, so that waits for a pause in the typing; another
+ * finding is read at once.
  */
-function useChecks(finding: Finding): FindingCheck[] {
+function useGaps(finding: Finding): string[] {
   const { id, title, body, cvss, manualSeverity, properties, assets } = finding;
-  const [state, setState] = useState(() => ({ id, checks: findingChecks(finding) }));
-  if (state.id !== id) setState({ id, checks: findingChecks(finding) });
+  const [state, setState] = useState(() => ({ id, gaps: findingGaps(finding) }));
+  if (state.id !== id) setState({ id, gaps: findingGaps(finding) });
   useEffect(() => {
     const timer = setTimeout(
       () =>
         setState((before) => {
-          const checks = findingChecks({ title, body, cvss, manualSeverity, properties, assets });
-          const same =
-            before.id === id &&
-            checks.map((c) => `${c.label}${c.done}`).join() ===
-              before.checks.map((c) => `${c.label}${c.done}`).join();
-          return same ? before : { id, checks };
+          const gaps = findingGaps({ title, body, cvss, manualSeverity, properties, assets });
+          return before.id === id && gaps.join() === before.gaps.join() ? before : { id, gaps };
         }),
       350,
     );
     return () => clearTimeout(timer);
   }, [id, title, body, cvss, manualSeverity, properties, assets]);
-  return state.checks;
+  return state.gaps;
+}
+
+/** "a CVSS score" as a menu names it: "CVSS score". */
+function gapLabel(need: string): string {
+  const name = need.replace(/^an? /, "");
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/**
+ * What the finding still lacks, beside its ID: each entry goes to where it is
+ * filled in. A complete finding shows nothing here.
+ */
+function Gaps({ finding, gaps }: { finding: Finding; gaps: string[] }) {
+  const [only] = gaps;
+  if (!only) return null;
+  return (
+    <Menu
+      heading="The report needs"
+      width={208}
+      items={gaps.map((need) => ({ value: need, label: gapLabel(need) }))}
+      onSelect={(need) => requestFocus(finding.id, gapTarget(finding, need))}
+      trigger={({ toggle, ref, open }) => (
+        <button
+          ref={ref}
+          type="button"
+          onClick={toggle}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          className={cx(
+            "flex h-control-sm shrink-0 items-center whitespace-nowrap rounded-control px-1.5 text-small text-ink-faint transition-colors duration-(--dur-press) hover:bg-hover hover:text-ink",
+            open && "bg-hover text-ink",
+          )}
+        >
+          {gaps.length === 1 ? `Needs ${only}` : `Needs ${gaps.length} things`}
+        </button>
+      )}
+    />
+  );
+}
+
+/**
+ * The write-up's sections, as a menu that jumps to one. The section in view
+ * is the ticked one. Disabled until the write-up has two sections.
+ */
+function Sections({ body, editor }: { body: string; editor: RefObject<DocController | null> }) {
+  const titles = headingLines(body).map((h) => h.title);
+  const [current, setCurrent] = useState(0);
+  return (
+    <Menu
+      align="end"
+      heading="On this page"
+      width={220}
+      value={String(current)}
+      items={titles.map((title, i) => ({ value: String(i), label: title }))}
+      // After the menu has closed and given the focus back, so the write-up keeps it.
+      onSelect={(i) =>
+        requestAnimationFrame(() => editor.current?.revealSection(titles[Number(i)] ?? ""))
+      }
+      trigger={({ toggle, ref, open }) => (
+        <IconButton
+          ref={ref}
+          label="On this page"
+          disabled={titles.length < 2}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => {
+            if (!open) setCurrent(editor.current?.currentSection() ?? 0);
+            toggle();
+          }}
+        >
+          <TableOfContents />
+        </IconButton>
+      )}
+    />
+  );
 }
 
 /**

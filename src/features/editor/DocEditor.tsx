@@ -478,6 +478,14 @@ function renderIcon(completion: Completion): HTMLElement {
   return box;
 }
 
+/** The nearest element that scrolls `el`: the editor grows with its text and is scrolled by its page. */
+function scrollParent(el: HTMLElement): HTMLElement {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
+  }
+  return document.documentElement;
+}
+
 /** Lets the page around the editor add to the document. */
 export interface DocController {
   /** Appends a `## title` section, with `text` under it when given, and puts the cursor at its end. */
@@ -491,8 +499,8 @@ export interface DocController {
   focusSection: (title?: string) => void;
   /** Selects the first place the document holds `text` and scrolls it into the middle of the view. */
   revealText: (text: string) => void;
-  /** Each `##` heading and where its line starts, in pixels from the top of the window. */
-  outline: () => { title: string; top: number }[];
+  /** Which `##` section is at the top of the view, counted from 0. */
+  currentSection: () => number;
 }
 
 export function DocEditor({
@@ -660,12 +668,15 @@ export function DocEditor({
           v.dispatch({ selection: { anchor }, scrollIntoView: true });
           v.focus();
         },
-        outline() {
+        currentSection() {
           const { doc } = v.state;
-          return headingLines(doc.toString()).map((h) => ({
-            title: h.title,
-            top: v.documentTop + v.lineBlockAt(doc.line(h.line + 1).from).top,
-          }));
+          // The line a reader's eye is on: a little under the top of what scrolls the write-up.
+          const line = scrollParent(v.dom).getBoundingClientRect().top + 96;
+          let current = 0;
+          headingLines(doc.toString()).forEach((h, i) => {
+            if (v.documentTop + v.lineBlockAt(doc.line(h.line + 1).from).top <= line) current = i;
+          });
+          return current;
         },
       };
     }

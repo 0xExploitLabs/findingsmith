@@ -68,8 +68,6 @@ export function ProjectPage({
         </Rail>
       }
       docKey={project.id}
-      body={project.body}
-      editor={editor}
     >
       <Title
         value={project.name}
