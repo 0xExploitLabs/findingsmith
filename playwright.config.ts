@@ -1,12 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Browser tests that run side by side each take their own port.
+const port = process.env.E2E_PORT ?? "4319";
+
 export default defineConfig({
   testDir: "tests/e2e",
   timeout: 60_000,
   fullyParallel: true,
   reporter: [["list"]],
   use: {
-    baseURL: "http://localhost:4319",
+    baseURL: `http://localhost:${port}`,
     trace: "retain-on-failure",
     acceptDownloads: true,
   },
@@ -22,8 +25,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm build && pnpm preview --port 4319 --strictPort",
-    url: "http://localhost:4319",
+    command: `pnpm build && pnpm preview --port ${port} --strictPort`,
+    url: `http://localhost:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },
