@@ -1,10 +1,22 @@
 import { useEffect } from "react";
 import { useEvent } from "../ui/useEvent";
 
+/** The fields a link can focus: the report's particulars, and a finding's. */
+export type FieldName =
+  | "client"
+  | "preparedBy"
+  | "reportDate"
+  | "startDate"
+  | "title"
+  | "assets"
+  | "cvss"
+  | "status"
+  | "override-reason";
+
 /** Where a link asks the screen it opens to put the cursor or the view. */
 export type FocusTarget =
   /** The field with the id `field-<name>`, in the page or its rail. */
-  | { field: string }
+  | { field: FieldName }
   /** Where the text of the `## section` of the document on screen goes. */
   | { section: string }
   /** The first place the document on screen holds this text. */
@@ -59,4 +71,4 @@ export function useFocusRequest(doc: string, apply: (target: FocusTarget) => voi
 }
 
 /** The id that a field a focus request can name carries. */
-export const fieldId = (name: string) => `field-${name}`;
+export const fieldId = (name: FieldName) => `field-${name}`;
