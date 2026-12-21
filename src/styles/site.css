@@ -384,3 +384,6 @@
 .group:focus-within .stack-cover {
   translate: calc(var(--mx, 0) * -3px) calc(var(--my, 0) * -2px - 6px);
 }
+.rise-late {
+  animation: rise 0.7s var(--ease-out) var(--d, 0s) both;
+}
