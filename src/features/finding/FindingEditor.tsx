@@ -2,8 +2,8 @@ import {
   BookPlus,
   ChevronDown,
   ChevronUp,
-  CircleCheck,
   Copy,
+  FileCheck,
   FileText,
   MoreHorizontal,
   Trash2,
@@ -38,7 +38,7 @@ import { FindingDetails } from "./FindingDetails";
  * Sections offered under the write-up until present: the five a blank finding
  * starts with, should one be deleted, then the optional ones.
  */
-export const FINDING_SECTIONS = [
+const FINDING_SECTIONS = [
   "Description",
   "Impact",
   "Steps to reproduce",
@@ -121,7 +121,7 @@ export function FindingEditor({
               </span>
             ) : (
               <span role="img" aria-label="Ready for the report" className="flex px-1 text-ok">
-                <CircleCheck className="size-3.5" />
+                <FileCheck className="size-3.5" />
               </span>
             )}
           </Tooltip>

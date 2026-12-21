@@ -2,8 +2,8 @@ import {
   Calculator,
   Check,
   Circle,
-  CircleCheck,
   ExternalLink,
+  FileCheck,
   MoreHorizontal,
   Undo2,
   X,
@@ -191,6 +191,9 @@ function SeverityGroup({
                   {rating.cvssSeverity}
                 </span>
               </>
+            ) : finding.properties.includes("cvss") ? (
+              // The default a blank finding starts at, until its score rates it.
+              "until scored"
             ) : (
               "set by you"
             )}
@@ -406,7 +409,7 @@ function Readiness({ checks }: { checks: FindingCheck[] }) {
     <RailSection title="Readiness" foldKey="finding-readiness">
       {ready ? (
         <p className="flex items-center gap-2 text-ui text-ok">
-          <CircleCheck className="size-4 shrink-0" />
+          <FileCheck aria-hidden="true" className="size-4 shrink-0" />
           Ready for the report
         </p>
       ) : (

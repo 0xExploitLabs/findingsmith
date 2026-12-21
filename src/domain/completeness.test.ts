@@ -7,6 +7,7 @@ describe("what a finding still needs", () => {
     expect(findingGaps(createFinding("p"))).toEqual([
       "a title",
       "a write-up",
+      "remediation",
       "affected assets",
       "a CVSS score",
     ]);
@@ -19,7 +20,7 @@ describe("what a finding still needs", () => {
     expect(findingGaps(finding)).not.toContain("affected assets");
   });
 
-  it("asks for remediation once there is a write-up without one", () => {
+  it("asks for remediation until its section is written", () => {
     const finding = {
       ...createFinding("p"),
       title: "Open redirect",
@@ -47,7 +48,7 @@ describe("what a finding still needs", () => {
     expect(findingChecks(finding).map((c) => [c.label, c.done])).toEqual([
       ["Title", true],
       ["Write-up", false],
-      ["Remediation", true],
+      ["Remediation", false],
       ["Affected assets", false],
       ["CVSS score", true],
     ]);

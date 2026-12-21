@@ -29,8 +29,7 @@ export function findingChecks(finding: Readable): FindingCheck[] {
     {
       label: "Remediation",
       need: "remediation",
-      // Asked for once there is a write-up to put it in.
-      done: sections.length === 0 || !!findSection(sections, /remediat|recommend|fix|mitigat/i),
+      done: !!findSection(sections, /remediat|recommend|fix|mitigat/i),
     },
     {
       label: "Affected assets",

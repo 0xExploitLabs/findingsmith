@@ -46,10 +46,10 @@ describe("the report's checks", () => {
     const project = createProject("External web application test");
     const checks = open(project, []);
     expect(checks.map((c) => c.label)).toEqual([
-      "Client is set",
-      "Prepared by is set",
-      "Testing period is set",
-      "Executive summary is written",
+      "Client is not set",
+      "Prepared by is not set",
+      "Testing period is not set",
+      "Executive summary is not written",
       "Scope still holds example text",
     ]);
     expect(checks.every((c) => c.link === `#/p/${project.id}/details`)).toBe(true);
@@ -62,14 +62,16 @@ describe("the report's checks", () => {
     const project = readyProject();
     const all = reportChecks(project, [readyFinding(project)], refsOf([]));
     expect(all.filter((c) => !c.ok)).toEqual([]);
-    expect(all.map((c) => c.label)).toContain("The finding is complete");
+    expect(all.map((c) => c.label)).toEqual(
+      expect.arrayContaining(["Client is set", "Scope is written", "The finding is complete"]),
+    );
   });
 
   it("say what each finding lacks in one line and go to the first thing missing", () => {
     const project = readyProject();
     const finding = readyFinding(project, { title: "", assets: [] });
     const [check] = open(project, [finding]);
-    expect(check?.label).toBe("F-001 needs a title, affected assets");
+    expect(check?.label).toBe("F-001 needs a title and affected assets");
     expect(check?.link).toBe(`#/p/${project.id}/f/${finding.id}`);
     expect(check?.focus).toEqual({ doc: finding.id, target: { field: "title" } });
   });

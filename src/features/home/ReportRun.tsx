@@ -166,19 +166,23 @@ export function ReportRun() {
                     onClick={() => go(i)}
                     aria-current={i === current ? "step" : undefined}
                     className={cx(
-                      "w-full rounded-card px-3 py-2 text-left transition-[background-color,opacity] duration-(--dur-menu)",
-                      i === current
-                        ? "bg-on-field/10"
-                        : "opacity-70 hover:bg-on-field/5 hover:opacity-100",
+                      "w-full rounded-card px-3 py-2 text-left transition-colors duration-(--dur-menu)",
+                      i === current ? "bg-on-field/10" : "hover:bg-on-field/5",
                     )}
                   >
-                    <span className="flex items-baseline gap-2.5 text-[15px] font-medium">
-                      <span className="w-4 font-mono text-[12px] tabular-nums opacity-70">
+                    {/* Faded words keep 85% of the ink: on the field, less falls under 4.5:1. */}
+                    <span
+                      className={cx(
+                        "flex items-baseline gap-2.5 text-[15px] font-medium",
+                        i !== current && "text-on-field/85",
+                      )}
+                    >
+                      <span className="w-4 font-mono text-[12px] tabular-nums text-on-field/85">
                         {i + 1}
                       </span>
                       {name}
                     </span>
-                    <span className="mt-0.5 block pl-[26px] text-[13.5px] leading-snug opacity-80">
+                    <span className="mt-0.5 block pl-[26px] text-[13.5px] leading-snug text-on-field/85">
                       {text}
                     </span>
                   </button>

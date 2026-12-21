@@ -171,7 +171,7 @@ const FEATURES: { id?: string; title: string; text: string; shot: ReactNode }[] 
     shot: (
       <Shot
         width={360}
-        alt="The checks: three to review, including a missing remediation and a leftover TODO."
+        alt="The checks: three to review, a missing remediation, a leftover TODO and an unset testing period, and six passed."
       >
         <ChecksShot />
       </Shot>

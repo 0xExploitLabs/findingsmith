@@ -12,11 +12,11 @@ test("a blank finding says what each section is for, and what it still needs", a
   await page.getByRole("menuitem", { name: /Blank finding/ }).click();
   const article = page.locator("article");
   const bar = page.locator("header");
-  await expect(bar).toContainText("Needs 4");
+  await expect(bar).toContainText("Needs 5");
   await expect(readiness(page).getByRole("listitem")).toHaveText([
     "Titleto do",
     "Write-upto do",
-    "Remediationdone",
+    "Remediationto do",
     "Affected assetsto do",
     "CVSS scoreto do",
   ]);
@@ -127,7 +127,7 @@ test("severity follows the CVSS score: 5.3 is Medium", async ({ page }) => {
   await newProject(page);
   await blankFinding(page, "Verbose error messages");
   const severity = page.getByRole("region", { name: "Severity" });
-  await expect(severity).toContainText("set by you");
+  await expect(severity).toContainText("until scored");
 
   const cvss = page.getByLabel("CVSS vector or score");
   await cvss.fill("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N");
