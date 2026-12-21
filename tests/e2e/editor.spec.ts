@@ -61,6 +61,8 @@ test("/table is a table at once, filled in cell by cell with no Markdown in sigh
   await expect(table).toBeVisible();
   await expect(page.getByLabel("Column 1 heading")).toBeFocused();
   await expect(editor).not.toContainText("|");
+  // A heading starts empty and says what goes in it; nothing has to be cleared first.
+  await expect(table.locator("th")).toHaveText(["", ""]);
 
   await page.keyboard.type("Target");
   await page.keyboard.press("Tab");
@@ -76,10 +78,14 @@ test("/table is a table at once, filled in cell by cell with no Markdown in sigh
   await expect(table.locator("tr")).toHaveCount(3);
   await expect(editor).not.toContainText("|");
 
-  // Undo works from inside a cell, and Escape goes back to the text below.
+  // Undo works from inside a cell and takes back what was typed there, not one letter of
+  // it; the caret stays in the table. Escape goes back to the text below.
   await page.keyboard.press("Control+z");
-  await expect(page.getByLabel("Row 2, column 1")).toHaveText("api.example.co");
+  await expect(page.getByLabel("Row 2, column 1")).toHaveText("");
+  await expect(page.getByLabel("Row 1, column 2")).toHaveText("Production");
+  await expect(page.getByLabel("Row 2, column 1")).toBeFocused();
   await page.keyboard.press("Control+Shift+z");
+  await expect(page.getByLabel("Row 2, column 1")).toHaveText("api.example.com");
   await page.keyboard.press("Escape");
   await page.keyboard.type("Out of scope: third-party services.");
   await expect(table.locator("tr")).toHaveCount(3);
@@ -317,4 +323,171 @@ test("text copied from a web page keeps its code, bold, links and lists", async 
   await slash(page, "code");
   await paste(page, "<p>Use <code>curl</code> <b>now</b></p>", "Use curl now");
   await expect.poll(() => storedBodies(page)).toContain("Use curl now");
+});
+
+/** A new finding, with the caret on the empty line under its first heading. */
+async function writeUp(page: Page, title: string) {
+  await newProject(page);
+  await blankFinding(page, title);
+  const editor = page.locator("article .cm-content");
+  await editor.locator(".cm-line").nth(2).click();
+  return editor;
+}
+
+async function press(page: Page, key: string, times: number) {
+  for (let i = 0; i < times; i++) await page.keyboard.press(key);
+}
+
+test("Backspace under a table and Delete above it step into the table and never break it", async ({
+  page,
+}) => {
+  const editor = await writeUp(page, "Table edges");
+  await page.keyboard.type("Intro");
+  await page.keyboard.press("Enter");
+  await slash(page, "table");
+  await page.keyboard.type("Host");
+  for (const text of ["Port", "app", "443"]) {
+    await page.keyboard.press("Tab");
+    await page.keyboard.type(text);
+  }
+  const table = editor.locator(".cm-lp-table table");
+  // Escape leaves the caret on the line under the table.
+  await page.keyboard.press("Escape");
+
+  // One press goes into the last cell. The presses after it delete what the cell holds
+  // and then do nothing: they never reach the Markdown behind the grid.
+  await page.keyboard.press("Backspace");
+  await expect(page.getByLabel("Row 1, column 2")).toBeFocused();
+  await press(page, "Backspace", 6);
+  await expect(table.locator("th")).toHaveText(["Host", "Port"]);
+  await expect(table.locator("td")).toHaveText(["app", ""]);
+  await expect(editor).not.toContainText("|");
+
+  // From the end of the paragraph above, Delete goes into the first cell the same way.
+  await editor.locator(".cm-line", { hasText: "Intro" }).click();
+  await page.keyboard.press("End");
+  await press(page, "Delete", 4);
+  await expect(page.getByLabel("Column 1 heading")).toBeFocused();
+  await expect(table.locator("th")).toHaveText(["t", "Port"]);
+  await expect(editor.locator(".cm-line", { hasText: "Intro" })).toBeVisible();
+  await expect(editor).not.toContainText("|");
+
+  // Text typed under the table is a paragraph of its own, not one more row.
+  await page.keyboard.press("Escape");
+  await page.keyboard.type("After the table.");
+  await expect(table.locator("tr")).toHaveCount(2);
+  await expect.poll(() => storedBodies(page)).toContain("| app |  |\n\nAfter the table.\n\n");
+});
+
+test("an empty row goes with one Backspace, an empty table with one more, and undo brings each back", async ({
+  page,
+}) => {
+  const editor = await writeUp(page, "Empty rows");
+  await slash(page, "table");
+  const table = editor.locator(".cm-lp-table table");
+  await page.keyboard.type("Host");
+  await press(page, "Tab", 2);
+  await expect(page.getByLabel("Row 1, column 1")).toBeFocused();
+
+  await page.keyboard.press("Backspace");
+  await expect(table.locator("tr")).toHaveCount(1);
+  await expect(page.getByLabel("Column 1 heading")).toBeFocused();
+  // Undo puts the row back and the caret stays in the table.
+  await page.keyboard.press("Control+z");
+  await expect(table.locator("tr")).toHaveCount(2);
+  await expect(table.locator(":focus")).toHaveCount(1);
+
+  // With nothing left in any cell, the next press takes the whole table away.
+  await page.getByLabel("Column 1 heading").click();
+  await page.keyboard.press("End");
+  await press(page, "Backspace", 4);
+  await expect(table.locator("th")).toHaveText(["", ""]);
+  await page.keyboard.press("Backspace");
+  await expect(table).toHaveCount(0);
+  await expect(editor).not.toContainText("|");
+  await page.keyboard.press("Control+z");
+  await expect(table.locator("tr")).toHaveCount(2);
+  await expect(table.locator(":focus")).toHaveCount(1);
+});
+
+test("Backspace after a code block steps into the code, and an empty block goes whole", async ({
+  page,
+}) => {
+  const editor = await writeUp(page, "Code edges");
+  await page.keyboard.type("```");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("echo hi");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("```");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("After the block.");
+  const code = editor.locator(".cm-lp-codeline");
+  const after = editor.locator(".cm-line:not(.cm-lp-codeline)", { hasText: "After the block." });
+
+  // The line is not joined onto the closing fence: the caret lands at the end of the code.
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("!");
+  await expect(code.filter({ hasText: "echo hi!" })).toHaveCount(1);
+  await expect(code).toHaveCount(3);
+  await expect(after).toBeVisible();
+
+  // A block with no code in it is removed in one press, fences and all.
+  await after.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await slash(page, "python");
+  await expect(code).toHaveCount(6);
+  await page.keyboard.press("Backspace");
+  await expect(code).toHaveCount(3);
+  await expect(editor).not.toContainText("```");
+  await page.keyboard.press("Control+z");
+  await expect(code).toHaveCount(6);
+});
+
+test("an image stays in sight while its line is edited, and one Backspace removes it whole", async ({
+  page,
+}) => {
+  const editor = await writeUp(page, "Image edges");
+  await page.keyboard.insertText("![Login page](https://example.com/login.png)");
+  // The caret is on the image's line: the Markdown shows, and so does the picture.
+  await expect(editor).toContainText("login.png");
+  await expect(editor.locator(".cm-lp-image img")).toHaveCount(1);
+
+  await page.keyboard.press("Backspace");
+  await expect(editor.locator(".cm-lp-image")).toHaveCount(0);
+  await expect(editor).not.toContainText("login.png");
+  await page.keyboard.press("Control+z");
+  await expect(editor.locator(".cm-lp-image img")).toHaveCount(1);
+});
+
+test("Backspace at the start of a heading makes it a paragraph in one press", async ({ page }) => {
+  await newProject(page);
+  await blankFinding(page, "Heading edges");
+  const editor = page.locator("article .cm-content");
+  const heading = editor.locator(".cm-lp-h2", { hasText: "Impact" });
+  await heading.click();
+  await page.keyboard.press("End");
+  await press(page, "ArrowLeft", "Impact".length);
+  await page.keyboard.press("Backspace");
+  await expect(heading).toHaveCount(0);
+  await expect(editor.locator(".cm-line", { hasText: /^Impact$/ })).toBeVisible();
+});
+
+test("Enter on an empty list item or quote line ends it, and the text after is not part of it", async ({
+  page,
+}) => {
+  await writeUp(page, "List edges");
+  await page.keyboard.type("- one");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("two");
+  await press(page, "Enter", 2);
+  await page.keyboard.type("After the list.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("> quoted");
+  await press(page, "Enter", 2);
+  await page.keyboard.type("After the quote.");
+  // A blank line parts them: without it Markdown reads the text as more of the item or quote.
+  const saved = expect.poll(() => storedBodies(page));
+  await saved.toContain("- one\n- two\n\nAfter the list.\n> quoted\n\nAfter the quote.");
 });

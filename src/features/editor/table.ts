@@ -268,18 +268,36 @@ function tableAt(view: EditorView, pos: number): HTMLElement | null {
   return null;
 }
 
-/**
- * Writes the table back as Markdown, then puts the caret in the given cell.
- * Typing in a cell joins the typing before it into one undo step, as it does
- * in the text; a row or column added or removed is a step of its own.
- */
+/** How a change to the table sits in the undo history. */
+interface Step {
+  userEvent: string;
+  /** Kept apart from the steps on both sides of it, or only from the one before. */
+  isolate?: "full" | "before";
+}
+
+/** A row or column added or removed is an undo step of its own. */
+const STRUCTURE: Step = { userEvent: "input", isolate: "full" };
+
+/** The cell typed in last: typing that goes on in it is one undo step, as it is in the text. */
+let typedIn: WeakRef<HTMLElement> | null = null;
+
+function typing(cell: HTMLElement | null, inputType: string | undefined): Step {
+  const goesOn = cell !== null && typedIn?.deref() === cell;
+  typedIn = cell ? new WeakRef(cell) : null;
+  return {
+    userEvent: inputType?.startsWith("delete") ? "delete" : "input.type",
+    isolate: goesOn ? undefined : "before",
+  };
+}
+
+/** Writes the table back as Markdown, then puts the caret in the given cell. */
 function commit(
   wrap: HTMLElement,
   view: EditorView,
   data: TableData,
   focus?: [number, number],
   select: "start" | "end" | "all" = "end",
-  userEvent = "input",
+  step = STRUCTURE,
 ) {
   const state = current(wrap);
   const from = view.posAtDOM(wrap);
@@ -287,8 +305,8 @@ function commit(
   if (next !== state.source) {
     view.dispatch({
       changes: { from, to: from + state.source.length, insert: next },
-      userEvent,
-      annotations: userEvent === "input" ? isolateHistory.of("full") : undefined,
+      userEvent: step.userEvent,
+      annotations: step.isolate ? isolateHistory.of(step.isolate) : undefined,
     });
   }
   if (!focus) return;
@@ -422,12 +440,12 @@ export class TableWidget extends WidgetType {
     draw(wrap, view, this.source);
     wrap.addEventListener("keydown", (e) => onKey(e, wrap, view));
     wrap.addEventListener("input", (e) => {
-      const state = current(wrap);
-      const typed = (e as InputEvent).inputType?.startsWith("delete") ? "delete" : "input.type";
-      commit(wrap, view, readCells(wrap, state.data), undefined, "end", typed);
-      // Typed Markdown takes its look at once; not mid-composition, which owns the DOM.
+      const { inputType, isComposing } = e as InputEvent;
       const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-r]");
-      if (!cell || (e as InputEvent).isComposing) return;
+      const { data } = current(wrap);
+      commit(wrap, view, readCells(wrap, data), undefined, "end", typing(cell, inputType));
+      // Typed Markdown takes its look at once; not mid-composition, which owns the DOM.
+      if (!cell || isComposing) return;
       const selection = selectionIn(cell);
       paint(cell, cell.textContent ?? "");
       if (selection) select(cell, selection);
