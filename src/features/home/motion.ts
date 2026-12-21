@@ -132,9 +132,11 @@ export function useHeroEntrance(root: RefObject<HTMLElement | null>) {
           { y: 22, opacity: 0, duration: 0.9, stagger: 0.08, clearProps: SETTLED },
           0.2,
         )
+        // The app is solid almost at once, so the cloud behind it never shows through it for long.
+        .from(pick('[data-hero="app"]'), { y: 56, duration: 1.1, clearProps: "transform" }, 0.25)
         .from(
           pick('[data-hero="app"]'),
-          { y: 56, opacity: 0, duration: 1.1, clearProps: SETTLED },
+          { opacity: 0, duration: 0.25, ease: "none", clearProps: "opacity" },
           0.25,
         );
     });
