@@ -3,21 +3,101 @@
   animation: plot var(--t, 0.8s) var(--ease-out) var(--d, 0s) both;
 }
 
-/* The entrance every landing section shares: it rises 12px and fades in the
-   first time it scrolls into view (data-shown), staggered 60ms a step in a
-   row. Nothing replays on scrolling back, and with reduced motion it is
-   simply there. */
-@media (prefers-reduced-motion: no-preference) {
-  .rise-in {
+/* A display headline's line is its own window: on arriving, its words rise
+   out from under its baseline. The padding leaves room for the italic's
+   overhang and its descenders, and the margin gives that room back. The
+   headline is a column, so the margins of two lines add up instead of
+   collapsing into one. */
+:has(> .headline-line) {
+  display: flex;
+  flex-direction: column;
+}
+.headline-line {
+  display: block;
+  overflow: hidden;
+  margin: -0.14em -0.16em -0.22em;
+  padding: 0.14em 0.16em 0.22em;
+}
+
+/* A card leans and lifts under the pointer, each a little differently. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tilt-card {
     transition:
-      opacity 400ms var(--ease-enter),
-      translate 400ms var(--ease-enter);
-    transition-delay: calc(var(--step, 0) * 60ms);
+      translate var(--dur-short) var(--ease-out),
+      rotate var(--dur-short) var(--ease-out),
+      border-color var(--dur-press) var(--ease-enter),
+      box-shadow var(--dur-short) var(--ease-out);
   }
-  .rise-in:not([data-shown]) {
-    opacity: 0;
-    translate: 0 12px;
+  .tilt-card:is(:hover, :focus-within) {
+    translate: 0 -5px;
+    rotate: -0.8deg;
+    box-shadow: var(--shadow-float);
   }
+  .tilt-card:nth-child(even):is(:hover, :focus-within) {
+    rotate: 0.6deg;
+  }
+  .tilt-card:nth-child(3n):is(:hover, :focus-within) {
+    rotate: 0.9deg;
+  }
+}
+
+/* Pixels that step into a card's corner while it is hovered or focused. */
+.pixel-corner {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  width: 33px;
+  height: 33px;
+  pointer-events: none;
+}
+.pixel-corner > i {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  background: var(--color-field);
+  transform: scale(0);
+  transition: transform var(--dur-press) var(--ease-in) calc((5 - var(--n)) * 18ms);
+}
+.pixel-corner > i:nth-child(1) {
+  top: 0;
+  right: 0;
+}
+.pixel-corner > i:nth-child(2) {
+  top: 0;
+  right: 11px;
+  opacity: 0.58;
+}
+.pixel-corner > i:nth-child(3) {
+  top: 11px;
+  right: 0;
+  opacity: 0.58;
+}
+.pixel-corner > i:nth-child(4) {
+  top: 0;
+  right: 22px;
+  opacity: 0.27;
+}
+.pixel-corner > i:nth-child(5) {
+  top: 11px;
+  right: 11px;
+  opacity: 0.27;
+}
+.pixel-corner > i:nth-child(6) {
+  top: 22px;
+  right: 0;
+  opacity: 0.27;
+}
+/* The same pixels stepping in from the bottom right instead. */
+.pixel-corner[data-corner="br"] {
+  top: auto;
+  bottom: 0;
+  transform: scaleY(-1);
+}
+.group:hover > .pixel-corner > i,
+.group:focus-within > .pixel-corner > i {
+  transform: scale(1);
+  transition: transform var(--dur-short) var(--ease-out) calc(var(--n) * 38ms);
 }
 
 /* The report's pages in a run: each an A4 page wide enough to read, and

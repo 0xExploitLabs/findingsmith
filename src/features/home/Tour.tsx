@@ -1,8 +1,9 @@
-import { type ReactNode, useEffect } from "react";
-import { Rise } from "../../ui/motion";
+import { type ReactNode, useEffect, useRef } from "react";
+import { PixelCorner } from "../../ui/motion";
 import { cx } from "../../ui/primitives";
 import { PAGE_PARTS } from "../projects/SiteShell";
 import { Closing, Comparison, Faq, Privacy } from "./Facts";
+import { reveal, useReveals } from "./motion";
 import { ReportRun } from "./ReportRun";
 import { ReportSheet } from "./ReportSheet";
 import { PAGE, SectionHead } from "./Section";
@@ -30,8 +31,10 @@ export default function Tour({ onNewProject }: { onNewProject: () => void }) {
     const id = location.hash.slice(1);
     if (PAGE_PARTS.some(([part]) => part === id)) document.getElementById(id)?.scrollIntoView();
   }, []);
+  const root = useRef<HTMLDivElement>(null);
+  useReveals(root);
   return (
-    <>
+    <div ref={root} className="contents">
       <HowItWorks />
       <Features />
       <ReportRun />
@@ -39,7 +42,7 @@ export default function Tour({ onNewProject }: { onNewProject: () => void }) {
       <Comparison />
       <Faq />
       <Closing onNewProject={onNewProject} />
-    </>
+    </div>
   );
 }
 
@@ -47,7 +50,7 @@ function HowItWorks() {
   return (
     <section aria-labelledby="how-title" className={`${PAGE} pt-24 sm:pt-32`}>
       <SectionHead id="how-title" title="From finding to PDF in three steps" />
-      <ol className="mt-12 grid gap-4 sm:mt-14 md:grid-cols-3">
+      <ol {...reveal("deal")} className="mt-12 grid gap-4 sm:mt-14 md:grid-cols-3">
         <Step
           n={1}
           title="Add a finding"
@@ -90,11 +93,8 @@ function Step({
   children: ReactNode;
 }) {
   return (
-    <Rise
-      as="li"
-      step={n - 1}
-      className="flex min-w-0 flex-col overflow-hidden rounded-dialog bg-surface-2"
-    >
+    <li className="tilt-card group relative flex min-w-0 flex-col overflow-hidden rounded-[14px] border border-line bg-surface-2">
+      <PixelCorner />
       {/* The picture is cropped to the same height in every step. */}
       <div className="step-shot relative h-[232px] overflow-hidden px-6 pt-6">{children}</div>
       <div className="flex-1 border-t border-line bg-surface-1 p-5">
@@ -104,7 +104,7 @@ function Step({
         </h3>
         <p className="mt-1 pl-[18px] text-[14.5px] leading-relaxed text-ink-muted">{text}</p>
       </div>
-    </Rise>
+    </li>
   );
 }
 
@@ -126,9 +126,16 @@ function FindingPage() {
   );
 }
 
-const FEATURES: { id?: string; title: string; text: string; shot: ReactNode }[] = [
+interface Feature {
+  title: string;
+  text: string;
+  shot: ReactNode;
+}
+
+/* What the editor does, in the order a report is written. The library has its
+   own place in the header, so it comes last and on its own. */
+const FEATURES: Feature[] = [
   {
-    id: "features",
     title: "Write like notes",
     text: "Markdown with a live preview, so headings, lists and code look right as you type. Type / for a table or a code block, and paste a screenshot straight into the finding.",
     shot: (
@@ -142,24 +149,10 @@ const FEATURES: { id?: string; title: string; text: string; shot: ReactNode }[] 
     ),
   },
   {
-    id: "library",
-    title: `A library of ${LIBRARY_COUNT} findings`,
-    text: "Web, API, network, Active Directory, cloud and mobile, each with a description, impact, remediation and a CVSS vector. Save your own write-ups beside them and reuse them in the next report.",
-    shot: (
-      <Shot width={560} max={1.1} alt="The library on its Web tab, with two findings ticked.">
-        <LibraryShot />
-      </Shot>
-    ),
-  },
-  {
     title: "Severity you can defend",
     text: "Score with CVSS 3.1 or 4.0 in the calculator, and the band follows the score. Rate a finding differently and the report prints your reason beside it.",
     shot: (
-      <Shot
-        width={560}
-        max={1.1}
-        alt="The CVSS calculator scoring the SQL injection 9.8, Critical."
-      >
+      <Shot width={400} alt="The CVSS calculator scoring the SQL injection 9.8, Critical.">
         <CvssShot />
       </Shot>
     ),
@@ -178,28 +171,52 @@ const FEATURES: { id?: string; title: string; text: string; shot: ReactNode }[] 
   },
 ];
 
+const LIBRARY: Feature = {
+  title: `A library of ${LIBRARY_COUNT} findings`,
+  text: "Web, API, network, Active Directory, cloud and mobile, each with a description, impact, remediation and a CVSS vector. Save your own write-ups beside them and reuse them in the next report.",
+  shot: (
+    <Shot width={560} max={1.1} alt="The library on its Web tab, with two findings ticked.">
+      <LibraryShot />
+    </Shot>
+  ),
+};
+
 function Features() {
   return (
     <div className={`${PAGE} pt-24 sm:pt-36`}>
-      {FEATURES.map(({ id, title, text, shot }, i) => (
-        <section
-          key={title}
-          id={id}
-          aria-labelledby={`feature-${i}`}
-          className="grid items-center gap-x-16 gap-y-10 py-12 sm:py-16 lg:grid-cols-2"
-        >
-          <SectionHead
-            id={`feature-${i}`}
-            title={title}
-            className={cx(i % 2 === 1 && "lg:order-last")}
-          >
-            {text}
-          </SectionHead>
-          <Rise step={1} className="min-w-0 rounded-[20px] bg-surface-2 p-5 sm:p-8">
-            {shot}
-          </Rise>
-        </section>
-      ))}
+      {/* The header's "Features" is these three; its "Library" is the one after them. */}
+      <div id="features" tabIndex={-1} className="outline-none">
+        {FEATURES.map((feature, i) => (
+          <FeatureRow key={feature.title} feature={feature} index={i} />
+        ))}
+      </div>
+      <FeatureRow id="library" feature={LIBRARY} index={FEATURES.length} />
     </div>
+  );
+}
+
+/** A feature: its words on one side and its picture on the other, the sides alternating down the page. */
+function FeatureRow({ id, feature, index }: { id?: string; feature: Feature; index: number }) {
+  return (
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      aria-labelledby={`feature-${index}`}
+      className="grid items-center gap-x-16 gap-y-10 py-12 outline-none sm:py-16 lg:grid-cols-2"
+    >
+      <SectionHead
+        id={`feature-${index}`}
+        title={feature.title}
+        className={cx(index % 2 === 1 && "lg:order-last")}
+      >
+        {feature.text}
+      </SectionHead>
+      <div
+        {...reveal("picture")}
+        className="min-w-0 rounded-[20px] border border-line bg-surface-2 p-5 sm:p-8"
+      >
+        {feature.shot}
+      </div>
+    </section>
   );
 }

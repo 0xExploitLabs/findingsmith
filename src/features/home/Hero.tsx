@@ -2,7 +2,8 @@ import { FileUp, Plus } from "lucide-react";
 import { useRef } from "react";
 import { PixelField } from "../../ui/PixelField";
 import { siteButton } from "../projects/SiteShell";
-import { PAGE } from "./Section";
+import { useHeroEntrance } from "./motion";
+import { Lines, PAGE } from "./Section";
 import { AppShot } from "./visuals/EditorShot";
 import { Shot } from "./visuals/Shot";
 
@@ -25,12 +26,18 @@ export function Hero({
   onNewProject: () => void;
   onImport: () => void;
 }) {
+  const root = useRef<HTMLElement>(null);
   const words = useRef<HTMLDivElement>(null);
+  useHeroEntrance(root);
   return (
-    <section aria-labelledby="hero-title" className="relative -mt-[68px] overflow-x-clip">
+    <section
+      ref={root}
+      aria-labelledby="hero-title"
+      className="relative -mt-[68px] overflow-x-clip"
+    >
       {/* The cloud ends behind the app, so the page below it starts on a clear ground. */}
       <div className="absolute inset-x-0 top-0 bottom-[28%] max-sm:bottom-[12%]">
-        <PixelField shape="cloud" clear={words} tail={CLOUD_TAIL} />
+        <PixelField shape="cloud" clear={words} tail={CLOUD_TAIL} gather />
       </div>
       <div
         ref={words}
@@ -40,15 +47,20 @@ export function Hero({
           id="hero-title"
           className="text-balance font-display text-[52px] italic leading-[1.02] tracking-[-0.03em] min-[360px]:text-[56px] sm:text-[84px] lg:text-[104px]"
         >
-          Pentest reports,
-          <br />
-          written like notes
+          <Lines lines={["Pentest reports,", "written like notes"]} />
         </h1>
-        <p className="mt-5 max-w-[46ch] text-pretty text-[16px] leading-relaxed text-ink sm:text-[17px]">
+        <p
+          data-hero="rise"
+          className="mt-5 max-w-[46ch] text-pretty text-[16px] leading-relaxed text-ink sm:text-[18px]"
+        >
           Write each finding in Markdown, start from a library of write-ups, and download a typeset
           PDF your client can read.
         </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-2.5">
+        {/* A phone stacks the two at one width; wider, they sit side by side. */}
+        <div
+          data-hero="rise"
+          className="mt-8 flex justify-center gap-3 max-sm:w-full max-sm:max-w-[300px] max-sm:flex-col"
+        >
           <button type="button" onClick={onNewProject} className={siteButton("solid")}>
             <Plus aria-hidden="true" />
             New project
@@ -58,16 +70,19 @@ export function Hero({
             Import project file
           </button>
         </div>
-        <ul className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[13px] text-ink-muted">
+        <ul
+          data-hero="rise"
+          className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-1.5 text-[13.5px] font-medium text-ink"
+        >
           {FACTS.map((fact) => (
             <li key={fact} className="flex items-center gap-2">
-              <span aria-hidden="true" className="size-1 bg-accent" />
+              <span aria-hidden="true" className="size-1.5 bg-accent" />
               {fact}
             </li>
           ))}
         </ul>
       </div>
-      <div className={`${PAGE} relative mt-12 sm:mt-14`}>
+      <div data-hero="app" className={`${PAGE} relative mt-12 sm:mt-14`}>
         <Shot width={1200} alt={ALT} className="mx-auto max-w-[1100px] max-sm:hidden">
           <AppShot />
         </Shot>

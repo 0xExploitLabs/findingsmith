@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Rise } from "../../ui/motion";
 import { cx } from "../../ui/primitives";
+import { reveal } from "./motion";
 
 /** The width every landing section is laid out in. */
 export const PAGE = "mx-auto w-full max-w-[1240px] px-6";
@@ -21,7 +21,10 @@ export function SectionHead({
   className?: string;
 }) {
   return (
-    <Rise className={cx("max-w-[680px]", center && "mx-auto text-center", className)}>
+    <div
+      {...reveal("head")}
+      className={cx("max-w-[680px]", center && "mx-auto text-center", className)}
+    >
       <h2
         id={id}
         className="text-balance text-[30px] font-medium leading-[1.1] tracking-[-0.025em] sm:text-[40px] lg:text-[46px]"
@@ -38,6 +41,18 @@ export function SectionHead({
           {children}
         </p>
       ) : null}
-    </Rise>
+    </div>
   );
+}
+
+/**
+ * A display headline set line by line. Each line is its own window, so on
+ * arriving it can rise out from under its baseline; at rest it is plain text.
+ */
+export function Lines({ lines }: { lines: string[] }) {
+  return lines.map((line) => (
+    <span key={line} data-line="" className="headline-line">
+      <span className="block">{line}</span>
+    </span>
+  ));
 }

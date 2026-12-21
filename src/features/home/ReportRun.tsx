@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useMemo, useRef, useState } from "react";
 import { reducedMotion } from "../../ui/motion";
 import { PixelField } from "../../ui/PixelField";
 import { cx } from "../../ui/primitives";
+import { reveal, useScrollRun } from "./motion";
 import { ReportFindingsTable, ReportProperties, ReportSummary } from "./ReportPages";
 import { ReportContents, ReportCover, ReportSheet } from "./ReportSheet";
 import {
@@ -57,6 +58,7 @@ export function ReportRun() {
   const pinned = usePinned();
   const section = useRef<HTMLElement>(null);
   const run = useRef<HTMLDivElement>(null);
+  const pages = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   /** How far the run travels sideways, and for how much scrolling it is held: both in pixels. */
   const [{ travel, hold }, setSpan] = useState({ travel: 0, hold: 0 });
@@ -66,15 +68,20 @@ export function ReportRun() {
     const el = run.current;
     if (!el) return;
     const measure = () => {
-      const pages = el.firstElementChild as HTMLElement | null;
-      const travel = Math.max(0, (pages?.scrollWidth ?? 0) - el.clientWidth);
+      // The room the pages show in: the run without its own padding.
+      const style = getComputedStyle(el);
+      const room =
+        el.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight);
+      const travel = Math.max(0, Math.round((pages.current?.scrollWidth ?? 0) - room));
       const hold = Math.min(travel, window.innerHeight);
       setSpan((old) => (old.travel === travel && old.hold === hold ? old : { travel, hold }));
     };
     measure();
     const resized = new ResizeObserver(measure);
     resized.observe(el);
-    if (el.firstElementChild) resized.observe(el.firstElementChild);
+    if (pages.current) resized.observe(pages.current);
     window.addEventListener("resize", measure);
     return () => {
       resized.disconnect();
@@ -83,30 +90,10 @@ export function ReportRun() {
   }, []);
 
   // Pinned: the section is a window taller than its screen, at most, and the
-  // scroll through it slides the pages along. Only a transform is written.
-  useEffect(() => {
-    const el = section.current;
-    const pages = run.current?.firstElementChild as HTMLElement | null | undefined;
-    const scroller = el?.closest<HTMLElement>("[data-scroller]");
-    if (!pinned || !el || !pages || !scroller || !hold) return;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const p = clamp(-el.getBoundingClientRect().top / hold);
-      pages.style.transform = `translate3d(${(-p * travel).toFixed(1)}px, 0, 0)`;
-      setCurrent(Math.round(p * (PARTS.length - 1)));
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    scroller.addEventListener("scroll", schedule, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      scroller.removeEventListener("scroll", schedule);
-      pages.style.removeProperty("transform");
-    };
-  }, [pinned, hold, travel]);
+  // scroll through it slides the pages along.
+  useScrollRun(section, pages, { travel, hold, on: pinned }, (progress) =>
+    setCurrent(Math.round(progress * (PARTS.length - 1))),
+  );
 
   // Scrolled sideways by hand: the part named is the page nearest the start.
   const onRunScroll = () => {
@@ -129,15 +116,18 @@ export function ReportRun() {
 
   return (
     <>
-      {/* The colour field arrives as loose pixels that close into a solid edge. */}
-      <div className="h-28 sm:h-36">
+      {/* The colour field arrives as loose pixels that close into a solid edge.
+          The field's edge laps a pixel under the section, so no line of the
+          page shows between them at any scroll position or zoom. */}
+      <div className="-mb-px h-28 sm:h-36">
         <PixelField shape="rise" />
       </div>
       <section
         ref={section}
         id="report"
+        tabIndex={-1}
         aria-labelledby="report-title"
-        className="relative bg-field text-on-field"
+        className="relative bg-field text-on-field outline-none"
         style={pinned && hold ? { height: `calc(100svh + ${hold}px)` } : undefined}
       >
         <div
@@ -148,7 +138,7 @@ export function ReportRun() {
         >
           {/* On a wide window the words stand beside the pages; on a narrow one the pages come between the heading and the list. */}
           <div className="mx-auto grid w-full max-w-[1240px] content-center gap-x-14 gap-y-8 px-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[auto_auto]">
-            <div className="lg:col-start-1 lg:row-start-1 lg:self-end">
+            <div {...reveal("head")} className="lg:col-start-1 lg:row-start-1 lg:self-end">
               <h2
                 id="report-title"
                 className="text-balance font-display text-[40px] italic leading-[1.02] tracking-[-0.02em] sm:text-[48px]"
@@ -156,7 +146,10 @@ export function ReportRun() {
                 Structured the way consultancies write them
               </h2>
             </div>
-            <ol className="grid gap-1 max-lg:order-last max-lg:grid-cols-2 max-sm:grid-cols-1 lg:col-start-1 lg:row-start-2 lg:self-start">
+            <ol
+              {...reveal("cascade")}
+              className="grid gap-1 max-lg:order-last max-lg:grid-cols-2 max-sm:grid-cols-1 lg:col-start-1 lg:row-start-2 lg:self-start"
+            >
               {PARTS.map(([name, text], i) => (
                 <li key={name}>
                   <button
@@ -194,16 +187,17 @@ export function ReportRun() {
               className={cx(
                 "report-run -my-16 py-16 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mr-[calc((min(100vw,1240px)-100vw)/2-24px)] lg:self-center",
                 pinned
-                  ? "overflow-hidden"
+                  ? // The soft edge the pages leave through lies in the gap beside the words, clear of the first page at rest.
+                    "overflow-hidden lg:-ml-10 lg:pl-10"
                   : "-mx-6 snap-x snap-mandatory overflow-x-auto scroll-px-6 px-6 [scrollbar-width:none] lg:ml-0",
               )}
             >
-              <Pages />
+              <Pages ref={pages} />
             </div>
           </div>
         </div>
       </section>
-      <div className="h-28 sm:h-36">
+      <div className="-mt-px h-28 sm:h-36">
         <PixelField shape="fall" />
       </div>
     </>
@@ -211,7 +205,7 @@ export function ReportRun() {
 }
 
 /** The six pages, each at the width the run gives a page. */
-function Pages() {
+function Pages({ ref }: { ref: Ref<HTMLDivElement> }) {
   const properties = useMemo(
     () => [
       {
@@ -225,7 +219,11 @@ function Pages() {
   const page = (node: ReactNode) => <div className="run-page shrink-0 snap-start">{node}</div>;
   return (
     // The padding at its end keeps the last page off the window's edge.
-    <div className="flex w-max gap-6 will-change-transform lg:gap-8 lg:pr-12">
+    <div
+      ref={ref}
+      {...reveal("deal")}
+      className="flex w-max gap-6 will-change-transform lg:gap-8 lg:pr-12"
+    >
       {page(
         <ReportCover
           parties={SAMPLE_PARTIES}

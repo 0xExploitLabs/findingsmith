@@ -1,15 +1,19 @@
 import { ArrowUpRight } from "lucide-react";
+import { useRef } from "react";
 import { href } from "../../state/router";
-import { Rise } from "../../ui/motion";
+import { PixelCorner } from "../../ui/motion";
 import { countSeverities, SeverityMix } from "../../ui/SeverityMix";
 import { type ProjectRow, relative } from "../projects/shared";
+import { reveal, useReveals } from "./motion";
 import { PAGE } from "./Section";
 
 /** The three projects edited last, for a visitor who already writes here. */
 export function Recent({ rows }: { rows: ProjectRow[] }) {
+  const root = useRef<HTMLElement>(null);
+  useReveals(root);
   return (
-    <section aria-labelledby="recent-title" className={`${PAGE} pt-24 sm:pt-32`}>
-      <Rise className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+    <section ref={root} aria-labelledby="recent-title" className={`${PAGE} pt-24 sm:pt-32`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2
           id="recent-title"
           className="text-[26px] font-medium leading-tight tracking-[-0.02em] sm:text-[32px]"
@@ -23,18 +27,17 @@ export function Recent({ rows }: { rows: ProjectRow[] }) {
           {rows.length === 1 ? "Your project" : `All ${rows.length} projects`}
           <ArrowUpRight aria-hidden="true" />
         </a>
-      </Rise>
-      <ul className="mt-6 grid gap-3 md:grid-cols-3">
-        {rows.slice(0, 3).map(({ project, findings }, i) => (
-          <Rise
-            as="li"
+      </div>
+      <ul {...reveal("deal")} className="mt-6 grid gap-3 md:grid-cols-3">
+        {rows.slice(0, 3).map(({ project, findings }) => (
+          <li
             key={project.id}
-            step={i}
-            className="relative rounded-dialog border border-line bg-surface-1 p-5 transition-[border-color,box-shadow] duration-(--dur-press) hover:border-line-hover hover:shadow-page"
+            className="tilt-card group relative overflow-hidden rounded-[14px] border border-line bg-surface-1 p-5 hover:border-line-hover"
           >
+            <PixelCorner />
             <a
               href={href({ name: "project", projectId: project.id, view: "overview" })}
-              className="line-clamp-2 rounded-sm text-[16px] font-semibold leading-snug tracking-[-0.01em] after:absolute after:inset-0 after:rounded-dialog"
+              className="line-clamp-2 rounded-sm text-[16px] font-semibold leading-snug tracking-[-0.01em] after:absolute after:inset-0 after:rounded-[14px]"
             >
               {project.name || "Untitled project"}
             </a>
@@ -49,7 +52,7 @@ export function Recent({ rows }: { rows: ProjectRow[] }) {
                 <SeverityMix counts={countSeverities(findings)} />
               )}
             </div>
-          </Rise>
+          </li>
         ))}
       </ul>
     </section>

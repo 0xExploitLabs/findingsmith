@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect } from "react";
 import { requestPersistence } from "./data/db";
-import { Home } from "./features/home/Home";
 import { Projects } from "./features/projects/Projects";
 import { useRoute } from "./state/router";
 import { Toaster } from "./ui/toast";
+
+// The landing page carries its motion (GSAP and Lenis): a project opens without it.
+const Home = lazy(() => import("./features/home/Home"));
 
 // The writing screens carry the Markdown editor: the landing page loads without them.
 const Workspace = lazy(() =>
@@ -18,7 +20,9 @@ export function App() {
   return (
     <>
       {route.name === "home" ? (
-        <Home />
+        <Suspense fallback={null}>
+          <Home />
+        </Suspense>
       ) : route.name === "projects" ? (
         <Projects />
       ) : (

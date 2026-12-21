@@ -1,9 +1,9 @@
 import { ArrowUpRight, Database, FileJson, Plus, ServerOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { REPO_URL } from "../../brand";
-import { Rise } from "../../ui/motion";
 import { siteButton } from "../projects/SiteShell";
-import { PAGE, SectionHead } from "./Section";
+import { reveal } from "./motion";
+import { Lines, PAGE, SectionHead } from "./Section";
 
 const PRIVACY: [ReactNode, string, string][] = [
   [
@@ -29,31 +29,35 @@ export function Privacy() {
       <SectionHead id="privacy-title" title="Your client's data never leaves this browser">
         The app makes no network request with report content. Read the source to check.
       </SectionHead>
-      <ul className="mt-12 grid gap-px overflow-hidden rounded-dialog border border-line bg-line sm:mt-14 md:grid-cols-3">
-        {PRIVACY.map(([icon, title, text], i) => (
-          <Rise as="li" key={title} step={i} className="bg-surface-1 p-6 sm:p-7">
-            <span
-              aria-hidden="true"
-              className="flex size-9 items-center justify-center rounded-card bg-surface-2 text-accent [&_svg]:size-[18px]"
-            >
+      {/* Three columns ruled off from each other on the page itself: facts, not cards. */}
+      <ul
+        {...reveal("cascade")}
+        className="mt-12 grid border-t border-line-strong sm:mt-14 md:grid-cols-3"
+      >
+        {PRIVACY.map(([icon, title, text]) => (
+          <li
+            key={title}
+            className="border-line py-7 max-md:border-b md:border-l md:px-7 md:first:border-l-0 md:first:pl-0 md:last:pr-0"
+          >
+            <span aria-hidden="true" className="block text-accent [&_svg]:size-5">
               {icon}
             </span>
-            <h3 className="mt-5 text-[16px] font-semibold tracking-[-0.01em]">{title}</h3>
-            <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink-muted">{text}</p>
-          </Rise>
+            <h3 className="mt-4 text-[16px] font-semibold tracking-[-0.01em]">{title}</h3>
+            <p className="mt-1.5 max-w-[38ch] text-[14.5px] leading-relaxed text-ink-muted">
+              {text}
+            </p>
+          </li>
         ))}
       </ul>
-      <Rise className="mt-6">
-        <a
-          href={REPO_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 rounded-sm text-[14.5px] font-medium text-accent hover:underline hover:underline-offset-4 [&_svg]:size-4"
-        >
-          Read the source on GitHub
-          <ArrowUpRight aria-hidden="true" />
-        </a>
-      </Rise>
+      <a
+        href={REPO_URL}
+        target="_blank"
+        rel="noreferrer"
+        className="mt-2 inline-flex items-center gap-1 rounded-sm text-[14.5px] font-medium text-accent underline decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-(--dur-press) hover:decoration-current md:mt-6 [&_svg]:size-4"
+      >
+        Read the source on GitHub
+        <ArrowUpRight aria-hidden="true" />
+      </a>
     </section>
   );
 }
@@ -74,7 +78,7 @@ export function Comparison() {
         PwnDoc, SysReptor, Ghostwriter and WriteHat are good tools for a team that runs a server.
         Findingsmith is for the tester who wants to start now.
       </SectionHead>
-      <Rise className="mt-12 overflow-x-auto rounded-dialog border border-line bg-surface-1 sm:mt-14">
+      <div className="mt-12 overflow-x-auto rounded-[14px] border border-line bg-surface-1 sm:mt-14">
         <table className="w-full min-w-[560px] border-collapse text-left text-[14.5px]">
           <thead>
             <tr className="border-b border-line text-[13px] text-ink-muted">
@@ -89,7 +93,7 @@ export function Comparison() {
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody {...reveal("cascade")}>
             {COMPARISON.map(([topic, ours, theirs]) => (
               <tr key={topic} className="border-b border-line last:border-b-0">
                 <th scope="row" className="px-5 py-3.5 font-normal text-ink-muted">
@@ -101,11 +105,11 @@ export function Comparison() {
             ))}
           </tbody>
         </table>
-      </Rise>
-      <Rise as="p" className="mt-5 max-w-[70ch] text-[14.5px] leading-relaxed text-ink-muted">
+      </div>
+      <p className="mt-5 max-w-[70ch] text-[14.5px] leading-relaxed text-ink-muted">
         If several people edit one report at the same time, a server-based tool fits better. If you
         work alone or cannot let client data leave your machine, this is quicker to start with.
-      </Rise>
+      </p>
     </section>
   );
 }
@@ -140,13 +144,14 @@ export function Faq() {
   return (
     <section
       id="faq"
+      tabIndex={-1}
       aria-labelledby="faq-title"
-      className={`${PAGE} grid gap-x-16 gap-y-10 pb-24 sm:pb-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
+      className={`${PAGE} grid outline-none gap-x-16 gap-y-10 pb-24 sm:pb-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
     >
       <SectionHead id="faq-title" title="Questions">
         What testers ask before they trust a tool with a client's findings.
       </SectionHead>
-      <Rise as="ul" className="border-t border-line">
+      <ul {...reveal("cascade")} className="border-t border-line">
         {FAQ.map(([question, answer]) => (
           <li key={question} className="border-b border-line">
             <details className="faq group">
@@ -163,7 +168,7 @@ export function Faq() {
             </details>
           </li>
         ))}
-      </Rise>
+      </ul>
     </section>
   );
 }
@@ -171,22 +176,20 @@ export function Faq() {
 export function Closing({ onNewProject }: { onNewProject: () => void }) {
   return (
     <section aria-labelledby="closing-title" className={`${PAGE} pb-8 text-center`}>
-      <Rise>
-        <h2
-          id="closing-title"
-          className="font-display text-[44px] italic leading-[1.02] tracking-[-0.02em] sm:text-[64px] lg:text-[76px]"
-        >
-          Pentest reports,
-          <br />
-          written like notes
-        </h2>
-        <div className="mt-8 flex justify-center">
-          <button type="button" onClick={onNewProject} className={siteButton("solid")}>
-            <Plus aria-hidden="true" />
-            New project
-          </button>
-        </div>
-      </Rise>
+      {/* The page ends as it began: the same words, arriving the same way. */}
+      <h2
+        id="closing-title"
+        {...reveal("lines")}
+        className="font-display text-[44px] italic leading-[1.02] tracking-[-0.02em] sm:text-[64px] lg:text-[76px]"
+      >
+        <Lines lines={["Pentest reports,", "written like notes"]} />
+      </h2>
+      <div {...reveal("head")} className="mt-8 flex justify-center">
+        <button type="button" onClick={onNewProject} className={siteButton("solid")}>
+          <Plus aria-hidden="true" />
+          New project
+        </button>
+      </div>
     </section>
   );
 }
