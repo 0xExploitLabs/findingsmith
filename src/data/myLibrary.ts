@@ -10,7 +10,7 @@ import {
   type LibraryEntry,
   type LibraryKind,
   libraryBody,
-} from "./library";
+} from "./libraryEntry";
 
 /**
  * A library entry of your own, kept in this browser for every project. It has

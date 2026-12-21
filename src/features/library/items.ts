@@ -4,7 +4,7 @@ import {
   type LibraryEntry,
   type LibraryKind,
   libraryBody,
-} from "../../data/library";
+} from "../../data/libraryEntry";
 import type { CustomEntry } from "../../data/myLibrary";
 import { type CvssScore, readCvss } from "../../domain/cvss";
 import type { Finding, Severity } from "../../domain/types";

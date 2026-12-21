@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { LIBRARY_CATEGORIES, LIBRARY_KINDS, type LibraryCategory } from "../../data/library";
+import { LIBRARY_CATEGORIES, LIBRARY_KINDS, type LibraryCategory } from "../../data/libraryEntry";
 import type { CustomEntry } from "../../data/myLibrary";
 import { formatScore, readCvss } from "../../domain/cvss";
 import { cx, Field, Menu, SEVERITY_CLASS, SelectButton, TextInput } from "../../ui/primitives";

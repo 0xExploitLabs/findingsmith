@@ -1,9 +1,9 @@
 import {
   BookOpen,
   CircleAlert,
-  CircleCheck,
   Copy,
   Download,
+  FileCheck,
   FileDown,
   FilePlus2,
   ListOrdered,
@@ -11,8 +11,8 @@ import {
   PencilLine,
   Trash2,
 } from "lucide-react";
-import { useMemo, useRef } from "react";
-import { LIBRARY, type LibraryEntry } from "../../data/library";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { LibraryEntry } from "../../data/libraryEntry";
 import { download, exportProject, safeFilename } from "../../data/transfer";
 import { listInWords } from "../../domain/completeness";
 import { formatScore, scoreVector } from "../../domain/cvss";
@@ -41,9 +41,7 @@ import { SHORTCUTS } from "./shortcuts";
 import type { Readiness } from "./useReadiness";
 
 /** The findings most engagements open with, offered by name on an empty project. */
-const STARTERS = ["sqli", "xss-stored", "idor", "csrf", "no-lockout", "security-headers"]
-  .map((id) => LIBRARY.find((e) => e.id === id))
-  .filter((e): e is LibraryEntry => !!e);
+const STARTERS = ["sqli", "xss-stored", "idor", "csrf", "no-lockout", "security-headers"];
 
 /** How many open checks the overview lists before it points to the preview for the rest. */
 const CHECKS_SHOWN = 6;
@@ -345,7 +343,7 @@ function ReadyMark({ gaps }: { gaps: string[] | undefined }) {
     </Tooltip>
   ) : (
     <Tooltip label="Ready for the report" className="relative z-[1] inline-flex align-middle">
-      <CircleCheck role="img" aria-label="Ready for the report" className="size-4 text-ink-faint" />
+      <FileCheck role="img" aria-label="Ready for the report" className="size-4 text-ok" />
     </Tooltip>
   );
 }
@@ -367,7 +365,7 @@ function ReportPanel({ projectId, readiness }: { projectId: string; readiness: R
         <p className="mt-1 text-ui text-ink-faint">Checking the report</p>
       ) : open.length === 0 ? (
         <p className="mt-1 flex items-center gap-1.5 text-ui text-ok">
-          <CircleCheck className="size-4 shrink-0" />
+          <FileCheck aria-hidden="true" className="size-4 shrink-0" />
           Ready to send
         </p>
       ) : (
@@ -412,13 +410,19 @@ function FirstFinding({
   onNewFinding: () => void;
   onOpenLibrary: (start?: LibraryStart) => void;
 }) {
+  const library = useLibrary();
+  // Shown whole once the library is here, so its count and starters never pop in.
+  if (!library) return null;
+  const starters = STARTERS.map((id) => library.find((e) => e.id === id)).filter(
+    (e): e is LibraryEntry => !!e,
+  );
   return (
     <section aria-labelledby="first-title">
       <h2 id="first-title" className="text-section">
         Add the first finding
       </h2>
       <p className="mt-1 max-w-[62ch] text-ui text-ink-muted">
-        The library holds {LIBRARY.length} written findings, each with its remediation and a CVSS
+        The library holds {library.length} written findings, each with its remediation and a CVSS
         vector. Start from one and change what differs on this engagement.
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -433,7 +437,7 @@ function FirstFinding({
 
       <h3 className="mt-10 text-small font-medium text-ink-faint">Where most reports begin</h3>
       <ul className="mt-2 border-t border-line" aria-label="Starter findings">
-        {STARTERS.map((entry) => {
+        {starters.map((entry) => {
           const score = scoreVector(entry.vector);
           return (
             <li key={entry.id} className="border-b border-line">
@@ -464,4 +468,19 @@ function FirstFinding({
       </ul>
     </section>
   );
+}
+
+/** The library's entries, loaded apart from the project; null until they arrive. */
+function useLibrary(): LibraryEntry[] | null {
+  const [entries, setEntries] = useState<LibraryEntry[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void import("../../data/library").then((m) => {
+      if (live) setEntries(m.LIBRARY);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return entries;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseVector } from "../domain/cvss";
-import { LIBRARY, LIBRARY_CATEGORIES, LIBRARY_KINDS } from "./library";
+import { LIBRARY } from "./library";
+import { LIBRARY_CATEGORIES, LIBRARY_KINDS } from "./libraryEntry";
 
 describe("finding library", () => {
   it("has unique ids", () => {
