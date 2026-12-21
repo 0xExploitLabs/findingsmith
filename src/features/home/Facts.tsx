@@ -78,17 +78,18 @@ export function Comparison() {
         PwnDoc, SysReptor, Ghostwriter and WriteHat are good tools for a team that runs a server.
         Findingsmith is for the tester who wants to start now.
       </SectionHead>
-      <div className="mt-12 overflow-x-auto rounded-[14px] border border-line bg-surface-1 sm:mt-14">
-        <table className="w-full min-w-[560px] border-collapse text-left text-[14.5px]">
+      {/* It scrolls sideways only: rows on their way in must not give it a height to scroll, or the keyboard would stop on it. */}
+      <div className="mt-12 overflow-x-auto overflow-y-hidden rounded-[14px] border border-line bg-surface-1 sm:mt-14">
+        <table className="w-full border-collapse text-left text-[14.5px] max-sm:text-[13.5px] [&_:is(td,th)]:align-top">
           <thead>
             <tr className="border-b border-line text-[13px] text-ink-muted">
-              <th scope="col" className="w-[28%] px-5 py-3.5 font-normal">
+              <th scope="col" className="w-[28%] px-5 py-3.5 max-sm:px-2.5 font-normal">
                 <span className="sr-only">Topic</span>
               </th>
-              <th scope="col" className="px-5 py-3.5 font-semibold text-ink">
+              <th scope="col" className="px-5 py-3.5 max-sm:px-2.5 font-semibold text-ink">
                 Findingsmith
               </th>
-              <th scope="col" className="px-5 py-3.5 font-medium">
+              <th scope="col" className="px-5 py-3.5 max-sm:px-2.5 font-medium">
                 Self-hosted report platforms
               </th>
             </tr>
@@ -96,11 +97,11 @@ export function Comparison() {
           <tbody {...reveal("cascade")}>
             {COMPARISON.map(([topic, ours, theirs]) => (
               <tr key={topic} className="border-b border-line last:border-b-0">
-                <th scope="row" className="px-5 py-3.5 font-normal text-ink-muted">
+                <th scope="row" className="px-5 py-3.5 max-sm:px-2.5 font-normal text-ink-muted">
                   {topic}
                 </th>
-                <td className="px-5 py-3.5 text-ink">{ours}</td>
-                <td className="px-5 py-3.5 text-ink-muted">{theirs}</td>
+                <td className="px-5 py-3.5 max-sm:px-2.5 text-ink">{ours}</td>
+                <td className="px-5 py-3.5 max-sm:px-2.5 text-ink-muted">{theirs}</td>
               </tr>
             ))}
           </tbody>
