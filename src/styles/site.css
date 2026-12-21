@@ -20,7 +20,7 @@
 }
 
 /* A card leans and lifts under the pointer, each a little differently. */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .tilt-card {
     transition:
       translate var(--dur-short) var(--ease-out),
@@ -55,9 +55,12 @@
   position: absolute;
   width: 11px;
   height: 11px;
-  background: var(--color-field);
-  transform: scale(0);
-  transition: transform var(--dur-press) var(--ease-in) calc((5 - var(--n)) * 18ms);
+  background: rgb(var(--brand-field) / var(--tone, 1));
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    transform var(--dur-press) var(--ease-out) calc((5 - var(--n)) * 12ms),
+    opacity var(--dur-press) var(--ease-out) calc((5 - var(--n)) * 12ms);
 }
 .pixel-corner > i:nth-child(1) {
   top: 0;
@@ -66,27 +69,27 @@
 .pixel-corner > i:nth-child(2) {
   top: 0;
   right: 11px;
-  opacity: 0.58;
+  --tone: 0.58;
 }
 .pixel-corner > i:nth-child(3) {
   top: 11px;
   right: 0;
-  opacity: 0.58;
+  --tone: 0.58;
 }
 .pixel-corner > i:nth-child(4) {
   top: 0;
   right: 22px;
-  opacity: 0.27;
+  --tone: 0.27;
 }
 .pixel-corner > i:nth-child(5) {
   top: 11px;
   right: 11px;
-  opacity: 0.27;
+  --tone: 0.27;
 }
 .pixel-corner > i:nth-child(6) {
   top: 22px;
   right: 0;
-  opacity: 0.27;
+  --tone: 0.27;
 }
 /* The same pixels stepping in from the bottom right instead. */
 .pixel-corner[data-corner="br"] {
@@ -96,8 +99,11 @@
 }
 .group:hover > .pixel-corner > i,
 .group:focus-within > .pixel-corner > i {
+  opacity: 1;
   transform: scale(1);
-  transition: transform var(--dur-short) var(--ease-out) calc(var(--n) * 38ms);
+  transition:
+    transform var(--dur-short) var(--ease-out) calc(var(--n) * 38ms),
+    opacity var(--dur-short) var(--ease-out) calc(var(--n) * 38ms);
 }
 
 /* The report's pages in a run: each an A4 page wide enough to read, and
