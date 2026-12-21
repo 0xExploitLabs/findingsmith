@@ -1,3 +1,4 @@
+import { isolateHistory } from "@codemirror/commands";
 import { syntaxTree } from "@codemirror/language";
 import { EditorState, type Extension, type Line, type TransactionSpec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
@@ -246,11 +247,13 @@ function isEmptyBlock(state: EditorState, block: Fenced): boolean {
   return lines === 0 || (lines === 1 && state.doc.line(block.open.number + 1).length === 0);
 }
 
-function removeBlock(view: EditorView, block: Fenced, userEvent: string): true {
+/** Takes a whole block out as an undo step of its own: one undo brings back the block and no more. */
+function remove(view: EditorView, block: Span, userEvent: string): true {
   view.dispatch({
     changes: { from: block.from, to: block.to },
     selection: { anchor: block.from },
     userEvent,
+    annotations: isolateHistory.of("full"),
   });
   return true;
 }
@@ -296,7 +299,7 @@ const backspaceAtFence: Command = (view) => {
     return true;
   }
   if (before?.role === "open") {
-    return isEmptyBlock(state, before) ? removeBlock(view, before, "delete.backward") : true;
+    return isEmptyBlock(state, before) ? remove(view, before, "delete.backward") : true;
   }
   if (here?.role === "close") return moveTo(view, above.to);
   if (here?.role === "open" && above.length > 0) return moveTo(view, above.to);
@@ -325,7 +328,7 @@ const deleteAtFence: Command = (view) => {
     return true;
   }
   if (after?.role === "close") {
-    return isEmptyBlock(state, after) ? removeBlock(view, after, "delete.forward") : true;
+    return isEmptyBlock(state, after) ? remove(view, after, "delete.forward") : true;
   }
   if (here?.role === "open") return true;
   if (here?.role === "close" && below.length > 0) return moveTo(view, below.from);
@@ -370,11 +373,7 @@ function removeLeaf(view: EditorView, forward: boolean): boolean {
     node = node.parent
   ) {
     if (node.name !== "Image" && node.name !== "HorizontalRule") continue;
-    view.dispatch({
-      changes: { from: node.from, to: node.to },
-      userEvent: forward ? "delete.forward" : "delete.backward",
-    });
-    return true;
+    return remove(view, node, forward ? "delete.forward" : "delete.backward");
   }
   return false;
 }
