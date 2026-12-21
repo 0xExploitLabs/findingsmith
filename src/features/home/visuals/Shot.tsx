@@ -38,7 +38,8 @@ export function Shot({
     return () => resized.disconnect();
   }, [width, max]);
   return (
-    <figure ref={box} className={cx("m-0 min-w-0", className)}>
+    // Its own width never widens its column: the picture is fitted to the column instead.
+    <figure ref={box} className={cx("m-0 min-w-0 [contain:inline-size]", className)}>
       <figcaption className="sr-only">{alt}</figcaption>
       <div
         inert

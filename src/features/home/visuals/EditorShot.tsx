@@ -431,10 +431,10 @@ export function AppShot({ compact = false }: { compact?: boolean }) {
             <Title>SQL injection in the login form</Title>
             {compact && first ? (
               <p className="mt-2 flex items-center gap-2 text-small text-ink-muted">
-                <SeverityLabel severity="Critical" />
+                <SeverityLabel severity="Critical" className="shrink-0" />
                 <span className="font-mono">9.8</span>
                 <span className="text-ink-faint">·</span>
-                <StatusLabel status="Open" />
+                <StatusLabel status="Open" className="shrink-0" />
                 <span className="text-ink-faint">·</span>
                 <span className="truncate font-mono">{first.asset}</span>
               </p>

@@ -5,8 +5,8 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 export async function newProject(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "New project" }).first().click();
-  // A name is all a new project asks for.
-  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveCount(1);
+  // A name, and the client if it is known.
+  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveCount(2);
   await page.getByLabel("Project name").fill("External web application test");
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue(

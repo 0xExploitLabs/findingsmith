@@ -29,7 +29,7 @@ export function Hero({
   return (
     <section aria-labelledby="hero-title" className="relative -mt-[68px] overflow-x-clip">
       {/* The cloud ends behind the app, so the page below it starts on a clear ground. */}
-      <div className="absolute inset-x-0 top-0 bottom-[28%]">
+      <div className="absolute inset-x-0 top-0 bottom-[28%] max-sm:bottom-[12%]">
         <PixelField shape="cloud" clear={words} tail={CLOUD_TAIL} />
       </div>
       <div
