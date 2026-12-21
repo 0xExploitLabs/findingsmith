@@ -261,7 +261,7 @@ function sync(wrap: HTMLElement, view: EditorView, source: string) {
   });
 }
 
-function tableAt(view: EditorView, pos: number): HTMLElement | null {
+function widgetAt(view: EditorView, pos: number): HTMLElement | null {
   for (const el of view.contentDOM.querySelectorAll<HTMLElement>(".cm-lp-table")) {
     if (view.posAtDOM(el) === pos) return el;
   }
@@ -314,7 +314,7 @@ function commit(
   select: "start" | "end" | "all" = "end",
 ) {
   const from = write(wrap, view, data);
-  const cell = cellAt(tableAt(view, from) ?? wrap, focus[0], focus[1]);
+  const cell = cellAt(widgetAt(view, from) ?? wrap, focus[0], focus[1]);
   if (cell) caretTo(cell, select);
 }
 
@@ -490,7 +490,7 @@ export function focusTable(
   cell: "first" | "last-row" | "last" | [row: number, column: number] = "first",
   select: "start" | "end" | "all" = "all",
 ): boolean {
-  const wrap = tableAt(view, pos);
+  const wrap = widgetAt(view, pos);
   const state = wrap ? mounted.get(wrap) : null;
   if (!wrap || !state) return false;
   const [row, column] =

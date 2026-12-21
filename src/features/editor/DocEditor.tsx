@@ -24,11 +24,12 @@ import { useEffect, useRef } from "react";
 import { storeImage } from "../../data/assets";
 import { headingLines } from "../../markdown/sections";
 import { toast } from "../../ui/toast";
-import { blockEdges, focusCellAt } from "./blockEdges";
+import { blockEdges } from "./blockEdges";
 import { CODE_LANGUAGES } from "./codeLang";
 import { livePreview, type SectionHints } from "./livePreview";
 import { htmlToMarkdown } from "./pasteHtml";
 import { focusTable } from "./table";
+import { focusCellAt } from "./tableEdges";
 
 /**
  * Colours for code inside fenced blocks, from the brand signal colours.
