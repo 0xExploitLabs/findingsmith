@@ -263,7 +263,7 @@ export function PropertyButton({
       aria-haspopup="menu"
       aria-expanded={open}
       {...rest}
-      className={cx(propertyValue, "truncate", open && "bg-hover", className)}
+      className={cx(propertyValue, "truncate active:bg-press", open && "bg-hover", className)}
     >
       {children}
     </button>
