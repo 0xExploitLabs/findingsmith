@@ -15,7 +15,7 @@ import { toast } from "../../ui/toast";
 import { useEvent } from "../../ui/useEvent";
 import { FindingEditor } from "../finding/FindingEditor";
 import { findingFrom, type LibraryItem } from "../library/items";
-import type { LibraryStart } from "../library/LibraryDialog";
+import { LibraryDialog, type LibraryStart } from "../library/LibraryDialog";
 import { duplicateProject } from "../projects/shared";
 import { ReportView } from "../report/ReportView";
 import { ProjectHome } from "./ProjectHome";
@@ -27,10 +27,7 @@ import { SHORTCUTS, type Shortcut } from "./shortcuts";
 import { type Shell, ShellContext, TopBar } from "./TopBar";
 import { useReadiness } from "./useReadiness";
 
-// The library's entries load when it first opens, not with the project.
-const LibraryDialog = lazy(() =>
-  import("../library/LibraryDialog").then((m) => ({ default: m.LibraryDialog })),
-);
+// Saving to the library compares with its entries, which load on first use.
 const SaveToLibrary = lazy(() =>
   import("../library/SaveToLibrary").then((m) => ({ default: m.SaveToLibrary })),
 );
@@ -366,20 +363,18 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
             onToggleSidebar={toggleSidebar}
           />
         ) : null}
-        <Suspense fallback={null}>
-          {library !== null ? (
-            <LibraryDialog
-              start={library}
-              inReport={titles}
-              onClose={() => setLibrary(null)}
-              onAdd={(items) => void addFromLibrary(items)}
-              onBlank={() => {
-                setLibrary(null);
-                void addBlank();
-              }}
-            />
-          ) : null}
-        </Suspense>
+        {library !== null ? (
+          <LibraryDialog
+            start={library}
+            inReport={titles}
+            onClose={() => setLibrary(null)}
+            onAdd={(items) => void addFromLibrary(items)}
+            onBlank={() => {
+              setLibrary(null);
+              void addBlank();
+            }}
+          />
+        ) : null}
         <Suspense fallback={null}>
           {saving ? (
             <SaveToLibrary
