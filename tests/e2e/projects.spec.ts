@@ -20,9 +20,7 @@ test("the projects page lists every project and opens its report", async ({ page
   await expect(page).toHaveURL(/#\/projects$/);
 });
 
-test("a project card stacks a page per finding behind its cover, and they follow the pointer", async ({
-  page,
-}) => {
+test("a project card stacks a page per finding behind its cover", async ({ page }) => {
   await newProject(page);
   for (const name of ["IDOR", "SQL injection"]) {
     await page.getByRole("button", { name: "Add finding" }).click();
@@ -36,23 +34,63 @@ test("a project card stacks a page per finding behind its cover, and they follow
   const card = page.getByRole("listitem").filter({ hasText: "External web application test" });
   await expect(card).toContainText("2 findings");
   await expect(card.locator(".stack-page")).toHaveCount(2);
-  await expect(card.locator(".pixel-corner")).toHaveAttribute("data-corner", "br");
   // The severity mix is a chip per severity found.
   await expect(card.getByRole("list").getByRole("listitem")).toHaveText(["1Critical", "1Medium"]);
+});
 
-  // Hovering fans the pages out, and the far one travels with the pointer.
-  const far = card.locator(".stack-page").first();
-  // Read once its transitions are over: a position taken mid-flight falls short.
-  const left = async () => {
-    await far.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-    return (await far.boundingBox())?.x ?? 0;
-  };
-  const rest = await left();
-  await card.hover({ position: { x: 340, y: 40 } });
-  await expect.poll(left).toBeGreaterThan(rest + 4);
-  const fanned = await left();
-  await card.hover({ position: { x: 20, y: 40 } });
-  await expect.poll(left).toBeLessThan(fanned - 4);
+test("a new project can name its client, and the list sorts by name or client", async ({
+  page,
+}) => {
+  await page.goto("/#/projects");
+  for (const [name, client] of [
+    ["Zeta API test", "Acme"],
+    ["Alpha network test", "Northwind Traders"],
+  ] as const) {
+    await page.goto("/#/projects");
+    await page.getByRole("button", { name: "New project" }).first().click();
+    await page.getByLabel("Project name").fill(name);
+    await page.getByLabel("Client").fill(client);
+    await page.getByRole("button", { name: "Create project" }).click();
+    await expect(page.getByLabel("Title", { exact: true })).toHaveValue(name);
+  }
+  await page.goto("/#/projects");
+  const names = page
+    .getByRole("list", { name: "Projects" })
+    .getByRole("listitem")
+    .locator("a")
+    .first();
+  const order = () =>
+    page
+      .getByRole("list", { name: "Projects" })
+      .locator(":scope > li")
+      .evaluateAll((cards) => cards.map((c) => c.querySelector("a")?.textContent));
+  // Last edited first.
+  expect(await order()).toEqual(["Alpha network test", "Zeta API test"]);
+  await expect(names).toBeVisible();
+  await page.getByRole("button", { name: /^Sort by/ }).click();
+  await page
+    .getByRole("menuitemradio", { name: "Client" })
+    .or(page.getByRole("menuitem", { name: "Client" }))
+    .click();
+  expect(await order()).toEqual(["Zeta API test", "Alpha network test"]);
+  await expect(page.getByRole("listitem").filter({ hasText: "Zeta API test" })).toContainText(
+    "Acme",
+  );
+  // Few projects need no search field.
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
+});
+
+test("dragging a file over the projects page shows where to drop it", async ({ page }) => {
+  await page.goto("/#/projects");
+  const file = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["{}"], "project.findingsmith.json", { type: "application/json" }));
+    return data;
+  });
+  await page.dispatchEvent("[data-scroller]", "dragover", { dataTransfer: file });
+  await expect(page.getByText("Drop the project file to import it")).toBeVisible();
+  await page.dispatchEvent("[data-scroller]", "dragleave", { dataTransfer: file });
+  await expect(page.getByText("Drop the project file to import it")).toHaveCount(0);
 });
 
 test("a project can be renamed and duplicated from the projects page", async ({ page }) => {

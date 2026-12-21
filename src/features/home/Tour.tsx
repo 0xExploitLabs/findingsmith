@@ -89,7 +89,7 @@ function Step({
     <Rise
       as="li"
       step={n - 1}
-      className="flex flex-col overflow-hidden rounded-dialog bg-surface-2"
+      className="flex min-w-0 flex-col overflow-hidden rounded-dialog bg-surface-2"
     >
       {/* The picture is cropped to the same height in every step. */}
       <div className="step-shot relative h-[232px] overflow-hidden px-6 pt-6">{children}</div>
@@ -196,7 +196,7 @@ function Features() {
           >
             {text}
           </SectionHead>
-          <Rise step={1} className="feature-shot rounded-[20px] bg-surface-2 p-5 sm:p-8">
+          <Rise step={1} className="min-w-0 rounded-[20px] bg-surface-2 p-5 sm:p-8">
             {shot}
           </Rise>
         </section>

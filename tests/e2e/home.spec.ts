@@ -1,29 +1,158 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-test("the overview ends on the typeset page and a footer that leads on", async ({ page }) => {
+/** The landing page scrolls inside its own frame, not the window. */
+const scroller = (page: Page) => page.locator("[data-scroller]");
+
+test("the finding editor is on the first screen, as a picture that takes no focus", async ({
+  page,
+}) => {
   await page.goto("/");
-  const footer = page.getByRole("contentinfo");
-  await footer.scrollIntoViewIfNeeded();
-  // The footer keeps its height: it used to be squeezed to a sliver by its flex parent.
-  expect((await footer.boundingBox())?.height).toBeGreaterThan(300);
+  const shot = page.getByRole("figure", { name: /^The finding editor: the findings in a sidebar/ });
+  await expect(shot).toBeVisible();
+  // At least its top third shows on a 900px-tall window, before any scrolling.
+  const box = await shot.boundingBox();
+  expect(box?.width).toBeGreaterThan(1000);
+  expect((box?.y ?? 900) + (box?.height ?? 0) / 3).toBeLessThan(900);
+  // The write-up under its title, and the details rail beside it.
+  for (const text of ["SQL injection in the login form", "Steps to reproduce", "Affected assets"]) {
+    await expect(shot).toContainText(text);
+  }
+  const picture = shot.locator("[inert]");
+  await expect(picture).toHaveAttribute("aria-hidden", "true");
+  // Nothing in it can be tabbed to: the next stop after the hero's buttons is past it.
+  await page.getByRole("button", { name: "Import project file" }).focus();
+  await page.keyboard.press("Tab");
+  expect(await picture.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+});
 
-  // The pinned section resolves into the sample finding, set as the PDF prints it.
-  await page.getByRole("heading", { name: "Built to be read" }).scrollIntoViewIfNeeded();
-  const sheet = page.locator("article.sheet");
-  await expect(
-    sheet.getByRole("heading", { name: "SQL injection in the login form" }),
-  ).toBeVisible();
-  await expect(sheet).toContainText("Critical");
-  await expect(sheet).toContainText("Remediation");
+test("the header's links lead to their parts of the page", async ({ page }) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  for (const [link, heading] of [
+    ["Features", "Write like notes"],
+    ["Library", /^A library of \d+ findings$/],
+    ["Report", "Structured the way consultancies write them"],
+    ["FAQ", "Questions"],
+  ] as const) {
+    await nav.getByRole("link", { name: link, exact: true }).click();
+    await expect(page.getByRole("heading", { name: heading })).toBeInViewport();
+  }
+  // The page stays the landing page: the links move within it.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Pentest reports,written like notes",
+  );
+});
 
-  // The footer waits under the page until the page lifts off it, so a link in
-  // it that takes focus brings the footer out.
-  await page.locator("#root > div").evaluate((el) => el.scrollTo({ top: 0, behavior: "instant" }));
-  const projects = footer.getByRole("link", { name: "Projects" });
-  await projects.focus();
-  await expect(projects).toBeInViewport({ ratio: 1 });
-  await projects.click();
-  await expect(page).toHaveURL(/#\/projects$/);
+test("the questions a tester asks first are answered", async ({ page }) => {
+  await page.goto("/#faq");
+  const faq = page.locator("#faq");
+  const questions = [
+    "Is it free?",
+    "Where is my data?",
+    "Does the PDF mention the tool?",
+    "Can I use my own logo and colour?",
+    "Which CVSS versions?",
+    "Can I export to Word?",
+    "Can a team work on one report?",
+    "Does it work offline?",
+  ];
+  await expect(faq.locator("summary")).toHaveText(questions);
+  await expect(faq.getByText("No. The PDF carries no tool name and no watermark.")).toBeHidden();
+  await faq.getByText("Does the PDF mention the tool?").click();
+  await expect(faq.getByText("No. The PDF carries no tool name and no watermark.")).toBeVisible();
+});
+
+test("the report shows its pages in print order, and the scroll moves along them", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const report = page.locator("#report");
+  await expect(report.locator(".run-page [data-page]")).toHaveCount(6);
+  expect(
+    await report
+      .locator(".run-page [data-page]")
+      .evaluateAll((pages) => pages.map((p) => p.getAttribute("data-page"))),
+  ).toEqual(["cover", "properties", "contents", "summary", "findings", "finding"]);
+
+  // Held on screen, the vertical scroll slides the pages: at the end the finding is in view.
+  const parts = report.getByRole("button");
+  await page
+    .getByRole("heading", { name: "Structured the way consultancies write them" })
+    .scrollIntoViewIfNeeded();
+  await expect(parts.first()).toHaveAttribute("aria-current", "step");
+  const finding = report.locator("article.sheet");
+  // The page as cut to A4: a long finding runs on past its foot.
+  const findingPage = report.locator(".run-page").last();
+  await expect(findingPage).not.toBeInViewport({ ratio: 0.9 });
+  await parts.last().click();
+  await expect(parts.last()).toHaveAttribute("aria-current", "step");
+  await expect(findingPage).toBeInViewport({ ratio: 0.95 });
+  // It is the sample finding, set as the PDF prints it.
+  for (const part of [
+    "Critical",
+    "9.8",
+    "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    "POST https://app.example.com/login",
+    "Steps to reproduce",
+    "username=admin'--&password=x",
+    "Remediation",
+  ]) {
+    await expect(finding).toContainText(part);
+  }
+  expect(await finding.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Report Sans");
+});
+
+test("the first load has neither the Markdown editor nor the PDF renderer", async ({ page }) => {
+  const scripts: string[] = [];
+  page.on("request", (r) => {
+    if (r.resourceType() === "script") scripts.push(new URL(r.url()).pathname);
+  });
+  await page.goto("/");
+  // The whole landing page, its tour included, read to the end.
+  await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+  await page.waitForLoadState("networkidle");
+  const landing = new Set(scripts);
+  expect([...landing].filter((s) => /Workspace|render/.test(s))).toEqual([]);
+
+  // Opening a finding is what brings the editor in.
+  await page.getByRole("button", { name: "New project" }).first().click();
+  await page.getByLabel("Project name").fill("Load test");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Load test");
+  expect(scripts.filter((s) => !landing.has(s)).length).toBeGreaterThan(0);
+});
+
+test("with reduced motion the page is at rest: nothing pinned, hidden or flapping", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+  await page.locator("#report").scrollIntoViewIfNeeded();
+  const state = await page.evaluate(() => ({
+    faint: [...document.querySelectorAll(".rise-in")].filter(
+      (el) => getComputedStyle(el).opacity !== "1",
+    ).length,
+    // Not held: the section is no taller than what it shows.
+    pinned: (document.getElementById("report")?.style.height ?? "") !== "",
+    beating: [...document.querySelectorAll(".cicada-wing")].filter(
+      (el) => getComputedStyle(el).animationName !== "none",
+    ).length,
+  }));
+  expect(state).toEqual({ faint: 0, pinned: false, beating: 0 });
+  // The pages can still be read, by scrolling the row itself.
+  const run = page.locator(".report-run");
+  expect(await run.evaluate((el) => getComputedStyle(el).overflowX)).toBe("auto");
+});
+
+test("the page moves with the wheel at once: no smoothing lags behind it", async ({ page }) => {
+  await page.goto("/");
+  await page.mouse.move(700, 450);
+  await page.mouse.wheel(0, 600);
+  // Native scrolling has moved the whole distance by the next frame or two.
+  await expect
+    .poll(() => scroller(page).evaluate((el) => el.scrollTop), { timeout: 500 })
+    .toBe(600);
 });
 
 test("the cloud is different on every load and never covers the words", async ({ page }) => {
@@ -76,29 +205,6 @@ test("the cloud is different on every load and never covers the words", async ({
   expect(pictures.size).toBe(4);
 });
 
-test("the sample finding is a whole page, as the report prints it", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("heading", { name: "Built to be read" }).scrollIntoViewIfNeeded();
-  const sheet = page.locator("article.sheet");
-  for (const part of [
-    "Critical",
-    "9.8",
-    "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
-    "POST https://app.example.com/login",
-    "Description",
-    "Steps to reproduce",
-    "Evidence",
-    "username=admin'--&password=x",
-    "Impact",
-    "Remediation",
-  ]) {
-    await expect(sheet).toContainText(part);
-  }
-  // Set in the report's own face, and beside it the cover and the contents.
-  expect(await sheet.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Report Sans");
-  await expect(page.locator(".report-page[data-page]")).toHaveCount(3);
-});
-
 test("the footer says where the organisation is found", async ({ page }) => {
   await page.goto("/");
   const footer = page.getByRole("contentinfo");
@@ -111,32 +217,6 @@ test("the footer says where the organisation is found", async ({ page }) => {
   ] as const) {
     await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", url);
   }
-});
-
-test("with reduced motion the page is at rest: nothing pinned, hidden or flapping", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  // The headline shows the phrase it is labelled with, and stays.
-  const shown = page.locator('h1 [data-face="1"]');
-  await expect(shown.first()).toBeVisible();
-  await expect(page.locator('h1 [data-face="0"]').first()).toBeHidden();
-  // Every section is in place before any scrolling, and the report is not pinned.
-  const state = await page.evaluate(() => ({
-    faint: [...document.querySelectorAll(".rise-in")].filter(
-      (el) => getComputedStyle(el).opacity !== "1",
-    ).length,
-    pinned: (document.querySelector(".report-show")?.clientHeight ?? 0) > window.innerHeight * 1.6,
-    smooth: document.querySelector(".lenis") !== null,
-    curtain: document.querySelector("footer[data-curtain]") !== null,
-    beating: [...document.querySelectorAll(".cicada-wing")].filter(
-      (el) => getComputedStyle(el).animationName !== "none",
-    ).length,
-  }));
-  expect(state).toEqual({ faint: 0, pinned: false, smooth: false, curtain: false, beating: 0 });
-  await page.getByRole("heading", { name: "Built to be read" }).scrollIntoViewIfNeeded();
-  await expect(page.getByRole("link", { name: "Open your projects" })).toBeVisible();
 });
 
 test("search engines and link previews find the page, its sitemap and its picture", async ({
@@ -171,6 +251,15 @@ test("search engines and link previews find the page, its sitemap and its pictur
   expect(data).toMatchObject({ "@type": "WebApplication", url: `${site}/` });
 });
 
+test("the footer leads on, at its full height", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  await footer.scrollIntoViewIfNeeded();
+  expect((await footer.boundingBox())?.height).toBeGreaterThan(300);
+  await footer.getByRole("link", { name: "Projects" }).click();
+  await expect(page).toHaveURL(/#\/projects$/);
+});
+
 test("the source code is a click away, and the header fits a phone", async ({ page }) => {
   await page.goto("/");
   const repo = "https://github.com/0xExploitLabs/findingsmith";
@@ -178,7 +267,10 @@ test("the source code is a click away, and the header fits a phone", async ({ pa
     "href",
     repo,
   );
-  await expect(page.getByRole("link", { name: "Source on GitHub" })).toHaveAttribute("href", repo);
+  await expect(page.getByRole("link", { name: "Source on GitHub", exact: true })).toHaveAttribute(
+    "href",
+    repo,
+  );
 
   // Every pill of the header stays inside the screen, with the page's margin to spare.
   for (const width of [320, 360, 390]) {

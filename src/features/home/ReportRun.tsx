@@ -148,48 +148,49 @@ export function ReportRun() {
             pinned ? "sticky top-0 flex h-svh items-center pt-[68px]" : "py-16 sm:py-20",
           )}
         >
-          <div className="mx-auto grid w-full max-w-[1240px] items-center gap-x-14 gap-y-10 px-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-            <div>
+          {/* On a wide window the words stand beside the pages; on a narrow one the pages come between the heading and the list. */}
+          <div className="mx-auto grid w-full max-w-[1240px] content-center gap-x-14 gap-y-8 px-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[auto_auto]">
+            <div className="lg:col-start-1 lg:row-start-1 lg:self-end">
               <h2
                 id="report-title"
                 className="text-balance font-display text-[40px] italic leading-[1.02] tracking-[-0.02em] sm:text-[48px]"
               >
                 Structured the way consultancies write them
               </h2>
-              <ol className="mt-7 grid gap-1 max-lg:grid-cols-2 max-sm:grid-cols-1">
-                {PARTS.map(([name, text], i) => (
-                  <li key={name}>
-                    <button
-                      type="button"
-                      onClick={() => go(i)}
-                      aria-current={i === current ? "step" : undefined}
-                      className={cx(
-                        "w-full rounded-card px-3 py-2 text-left transition-[background-color,opacity] duration-(--dur-menu)",
-                        i === current
-                          ? "bg-on-field/10"
-                          : "opacity-70 hover:bg-on-field/5 hover:opacity-100",
-                      )}
-                    >
-                      <span className="flex items-baseline gap-2.5 text-[15px] font-medium">
-                        <span className="w-4 font-mono text-[12px] tabular-nums opacity-70">
-                          {i + 1}
-                        </span>
-                        {name}
-                      </span>
-                      <span className="mt-0.5 block pl-[26px] text-[13.5px] leading-snug opacity-80">
-                        {text}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
             </div>
+            <ol className="grid gap-1 max-lg:order-last max-lg:grid-cols-2 max-sm:grid-cols-1 lg:col-start-1 lg:row-start-2 lg:self-start">
+              {PARTS.map(([name, text], i) => (
+                <li key={name}>
+                  <button
+                    type="button"
+                    onClick={() => go(i)}
+                    aria-current={i === current ? "step" : undefined}
+                    className={cx(
+                      "w-full rounded-card px-3 py-2 text-left transition-[background-color,opacity] duration-(--dur-menu)",
+                      i === current
+                        ? "bg-on-field/10"
+                        : "opacity-70 hover:bg-on-field/5 hover:opacity-100",
+                    )}
+                  >
+                    <span className="flex items-baseline gap-2.5 text-[15px] font-medium">
+                      <span className="w-4 font-mono text-[12px] tabular-nums opacity-70">
+                        {i + 1}
+                      </span>
+                      {name}
+                    </span>
+                    <span className="mt-0.5 block pl-[26px] text-[13.5px] leading-snug opacity-80">
+                      {text}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
             {/* The pages reach out to the window's right edge. */}
             <div
               ref={run}
               onScroll={onRunScroll}
               className={cx(
-                "report-run -my-10 py-10 lg:mr-[calc(50%-50vw)]",
+                "report-run -my-16 py-16 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mr-[calc((min(100vw,1240px)-100vw)/2-24px)] lg:self-center",
                 pinned
                   ? "overflow-hidden"
                   : "-mx-6 snap-x snap-mandatory overflow-x-auto scroll-px-6 px-6 [scrollbar-width:none] lg:ml-0",
