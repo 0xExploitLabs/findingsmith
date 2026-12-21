@@ -273,7 +273,7 @@ function hasHeading(markdown: string, title: string): boolean {
 }
 
 /** Where a finding's first missing piece is filled in. */
-function gapTarget(finding: Finding, need: string): FocusTarget {
+export function gapTarget(finding: Finding, need: string): FocusTarget {
   if (need === "a title") return { field: "title" };
   if (need === "affected assets") return { field: "assets" };
   if (need === "a CVSS score") return { field: "cvss" };
