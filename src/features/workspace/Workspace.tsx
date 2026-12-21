@@ -6,6 +6,7 @@ import { findingRef } from "../../domain/numbering";
 import { compareFindings } from "../../domain/severity";
 import type { Finding } from "../../domain/types";
 import { headingLines } from "../../markdown/sections";
+import { requestFocus } from "../../state/focus";
 import { href, navigate, type Route } from "../../state/router";
 import { useWorkspace } from "../../state/useWorkspace";
 import { useConfirm } from "../../ui/Confirm";
@@ -291,6 +292,10 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
               reference={refs.get(finding.id) ?? ""}
               onChange={(patch) => ws.updateFinding(finding.id, patch)}
               onSaveToLibrary={() => setSaving(finding)}
+              onPreview={() => {
+                requestFocus(`report:${route.projectId}`, { anchor: `f-${finding.id}` });
+                navigate({ name: "project", projectId: route.projectId, view: "report" });
+              }}
               onPrevious={previous ? () => open(previous) : undefined}
               onNext={next ? () => open(next) : undefined}
               onDuplicate={async () => {

@@ -55,7 +55,7 @@ describe("the report's checks", () => {
     expect(checks.every((c) => c.link === `#/p/${project.id}/details`)).toBe(true);
     expect(checks[0]?.focus).toEqual({ doc: `details:${project.id}`, target: { field: "client" } });
     expect(checks[3]?.focus?.target).toEqual({ section: "Executive summary" });
-    expect(checks[4]?.quote).toBe("| https://app.example.com | Production web application |");
+    expect(checks[4]?.quote).toBe("https://app.example.com | Production web application");
   });
 
   it("are all passed for a finished report, which then has nothing to review", () => {

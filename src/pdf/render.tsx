@@ -12,17 +12,29 @@ async function loadImage(id: string): Promise<PdfImage | null> {
   return { src: await blobToDataUrl(asset.blob), width: asset.width, height: asset.height };
 }
 
-async function collectInput(project: Project, findings: Finding[]): Promise<ReportInput> {
+async function collectInput(
+  project: Project,
+  findings: Finding[],
+): Promise<ReportInput & { referenced: string[] }> {
   const markdown = [project.body, ...findings.map((f) => f.body)].join("\n");
   const images = new Map<string, PdfImage>();
+  const referenced = [...new Set(assetIdsIn(markdown))];
   await Promise.all(
-    [...new Set(assetIdsIn(markdown))].map(async (id) => {
+    referenced.map(async (id) => {
       const img = await loadImage(id);
       if (img) images.set(id, img);
     }),
   );
   const logo = project.logoAssetId ? await loadImage(project.logoAssetId) : null;
-  return { project, findings, images, logo };
+  return { project, findings, images, logo, referenced };
+}
+
+export interface RenderedReport {
+  blob: Blob;
+  /** The page each section and finding starts on: "summary", "f-<finding id>". */
+  pages: PageMap;
+  /** Images the text refers to that could not be loaded, by asset id. */
+  missing: Set<string>;
 }
 
 /**
@@ -31,11 +43,15 @@ async function collectInput(project: Project, findings: Finding[]): Promise<Repo
  * contents. The contents page has the same lines in both passes, so the
  * numbers cannot shift between them.
  */
-export async function renderReport(project: Project, findings: Finding[]): Promise<Blob> {
+export async function renderReport(project: Project, findings: Finding[]): Promise<RenderedReport> {
   registerFonts();
   const input = await collectInput(project, findings);
   const firstPass: PageMap = {};
   await pdf(<ReportDocument input={input} pages={{}} collect={firstPass} />).toBlob();
-  const secondPass: PageMap = {};
-  return pdf(<ReportDocument input={input} pages={firstPass} collect={secondPass} />).toBlob();
+  const pages: PageMap = {};
+  const blob = await pdf(
+    <ReportDocument input={input} pages={firstPass} collect={pages} />,
+  ).toBlob();
+  const missing = new Set(input.referenced.filter((id) => !input.images.has(id)));
+  return { blob, pages, missing };
 }

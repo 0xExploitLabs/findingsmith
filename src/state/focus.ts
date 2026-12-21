@@ -5,7 +5,7 @@ import { useEvent } from "../ui/useEvent";
 export type FocusTarget =
   /** The field with the id `field-<name>`, in the page or its rail. */
   | { field: string }
-  /** The `## section` of the document on screen. */
+  /** Where the text of the `## section` of the document on screen goes. */
   | { section: string }
   /** The first place the document on screen holds this text. */
   | { text: string }
@@ -37,12 +37,16 @@ export function useFocusRequest(doc: string, apply: (target: FocusTarget) => voi
   useEffect(() => {
     let frame = 0;
     const take = () => {
-      if (pending?.doc !== doc) return;
-      const { target } = pending;
-      pending = null;
+      const request = pending;
+      if (request?.doc !== doc) return;
       cancelAnimationFrame(frame);
+      // Taken only when applied: a screen drawn twice on opening asks twice.
       frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => run(target));
+        frame = requestAnimationFrame(() => {
+          if (pending !== request) return;
+          pending = null;
+          run(request.target);
+        });
       });
     };
     take();

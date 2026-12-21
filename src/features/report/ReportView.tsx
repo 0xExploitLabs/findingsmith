@@ -1,16 +1,24 @@
-import { CircleAlert, CircleCheck, Download, LoaderCircle } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CircleAlert, Download, LoaderCircle } from "lucide-react";
+import { useMemo, useState } from "react";
 import { APP_NAME } from "../../brand";
 import { download, safeFilename } from "../../data/transfer";
 import type { Finding, Project } from "../../domain/types";
-import { SheetMark } from "../../ui/Plot";
+import { useFocusRequest } from "../../state/focus";
 import { Badge, Button } from "../../ui/primitives";
-import { Rail, RailSection } from "../../ui/Rail";
+import { Rail } from "../../ui/Rail";
+import { TabPanel, Tabs } from "../../ui/Tabs";
 import { toast } from "../../ui/toast";
 import { TopBar } from "../workspace/TopBar";
+import { ChecksPanel } from "./ChecksPanel";
 import { reportChecks } from "./checks";
+import { PdfPreview } from "./PdfPreview";
 import { ReportSettings } from "./ReportSettings";
+import { usePreview } from "./usePreview";
 
+/**
+ * Preview and export: the PDF page by page in the centre, the checks and the
+ * design in the rail, and the one primary action, Download PDF, in the top bar.
+ */
 export function ReportView({
   project,
   findings,
@@ -22,74 +30,39 @@ export function ReportView({
   refs: Map<string, string>;
   onChange: (patch: Partial<Project>) => void;
 }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [blob, setBlob] = useState<Blob | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [stale, setStale] = useState(false);
-  const generation = useRef(0);
-  const snapshot = useRef({ project, findings });
-  snapshot.current = { project, findings };
-
-  const build = useCallback(async () => {
-    const id = ++generation.current;
-    setBusy(true);
-    setError(null);
-    try {
-      const { renderReport } = await import("../../pdf/render");
-      const out = await renderReport(snapshot.current.project, snapshot.current.findings);
-      if (id !== generation.current) return null;
-      setBlob(out);
-      setUrl((old) => {
-        if (old) URL.revokeObjectURL(old);
-        return URL.createObjectURL(out);
-      });
-      setStale(false);
-      return out;
-    } catch (err) {
-      if (id === generation.current) {
-        const message = err instanceof Error ? err.message : String(err);
-        // A deploy replaced the lazily loaded PDF engine while this tab was open.
-        setError(
-          /dynamically imported module|Importing a module script failed/i.test(message)
-            ? "stale"
-            : message,
-        );
-      }
-      return null;
-    } finally {
-      if (id === generation.current) setBusy(false);
-    }
-  }, []);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: build once on open; later edits are handled below
-  useEffect(() => {
-    void build();
-  }, []);
-
-  // Edits made while the report is open (design settings) re-render it after a pause.
-  const first = useRef(true);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: any change to the inputs schedules a rebuild
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    setStale(true);
-    const timer = setTimeout(() => void build(), 700);
-    return () => clearTimeout(timer);
-  }, [project, findings]);
-
-  useEffect(
-    () => () => {
-      if (url) URL.revokeObjectURL(url);
-    },
-    [url],
+  const { render, busy, error, stale, build } = usePreview(project, findings);
+  const [tab, setTab] = useState<"checks" | "design">("checks");
+  const [downloading, setDownloading] = useState(false);
+  // A finding's "Preview" opens the page it starts on, once the pages are known.
+  const [anchor, setAnchor] = useState<{ id: string; n: number } | null>(null);
+  useFocusRequest(`report:${project.id}`, (target) => {
+    if ("anchor" in target) setAnchor((a) => ({ id: target.anchor, n: (a?.n ?? 0) + 1 }));
+  });
+  const anchorPage = anchor && render ? render.report.pages[anchor.id] : undefined;
+  const jump = useMemo(
+    () => (anchorPage && anchor ? { page: anchorPage, n: anchor.n } : null),
+    [anchorPage, anchor],
   );
 
   const filename = `${safeFilename([project.client, project.name].filter(Boolean).join(" ") || "report")}.pdf`;
-  const list = useMemo(() => reportChecks(project, findings, refs), [project, findings, refs]);
-  const issues = list.filter((c) => !c.ok).length;
+  const checks = useMemo(
+    () => reportChecks(project, findings, refs, render?.report.missing),
+    [project, findings, refs, render],
+  );
+  const issues = checks.filter((c) => !c.ok).length;
+
+  const onDownload = async () => {
+    setDownloading(true);
+    try {
+      const report = stale || !render ? await build() : render.report;
+      if (report) {
+        download(report.blob, filename);
+        toast("PDF downloaded");
+      }
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -105,15 +78,10 @@ export function ReportView({
               <Button
                 size="sm"
                 variant="primary"
-                icon={<Download />}
-                disabled={busy && !blob}
-                onClick={async () => {
-                  const out = stale || !blob ? await build() : blob;
-                  if (out) {
-                    download(out, filename);
-                    toast("PDF downloaded");
-                  }
-                }}
+                icon={downloading ? <LoaderCircle className="animate-spin" /> : <Download />}
+                disabled={downloading}
+                aria-busy={downloading}
+                onClick={onDownload}
               >
                 Download PDF
               </Button>
@@ -121,93 +89,116 @@ export function ReportView({
           }
         />
         <div className="relative min-h-0 flex-1 bg-surface-2">
-          {error ? (
-            <div className="m-auto flex h-full max-w-md flex-col items-center justify-center gap-3 text-center">
-              <CircleAlert className="size-6 text-danger" />
-              {error === "stale" ? (
-                <>
-                  <p className="text-[13.5px] text-ink-muted">
-                    {APP_NAME} was updated since this tab opened. Reload to load the new version.
-                    Your work is saved.
-                  </p>
-                  <Button size="sm" variant="primary" onClick={() => location.reload()}>
-                    Reload
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <p className="text-[13.5px] text-ink-muted">
-                    The report could not be rendered: {error}
-                  </p>
-                  <Button size="sm" onClick={() => void build()}>
-                    Try again
-                  </Button>
-                </>
-              )}
-            </div>
-          ) : url ? (
-            <iframe
-              title="Report preview"
-              src={`${url}#toolbar=0&navpanes=0&view=FitH`}
-              className="h-full w-full border-0"
-            />
-          ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-3 text-[13px] text-ink-muted">
-              <SheetMark loop className="size-20" />
-              Typesetting your report
+          {render ? (
+            <PdfPreview doc={render.pdf.doc} projectId={project.id} jump={jump} />
+          ) : error ? null : (
+            <div className="flex h-full items-start justify-center overflow-hidden px-6 pt-6">
+              <div
+                role="img"
+                aria-label="Typesetting the report"
+                className="aspect-[595/842] w-full max-w-[794px] bg-sheet shadow-page"
+              />
             </div>
           )}
-          {busy && url ? (
-            <div className="absolute right-4 top-4 flex items-center gap-2 rounded-lg border border-line-strong bg-surface-1 px-3 py-1.5 text-[12px] text-ink-muted shadow-pop">
-              <LoaderCircle className="size-3.5 animate-spin text-accent" /> Updating
-            </div>
+          {busy ? (
+            <div
+              role="progressbar"
+              aria-label="Typesetting the report"
+              className="progress-line absolute inset-x-0 top-0 h-0.5"
+            />
+          ) : null}
+          {error ? (
+            <RenderError
+              error={error}
+              onRetry={() => void build()}
+              over={!!render}
+              className={render ? "absolute inset-x-0 top-0" : "h-full"}
+            />
           ) : null}
         </div>
       </div>
 
-      <Rail label="Design and checks">
-        <RailSection title="Design">
-          <ReportSettings project={project} onChange={onChange} />
-        </RailSection>
-        <RailSection
-          title="Checks"
-          action={
-            <Badge tone={issues ? "warn" : "ok"}>{issues ? `${issues} to review` : "Ready"}</Badge>
-          }
-        >
-          <ul className="-mx-2 space-y-0.5">
-            {list.map((c) => {
-              const body = (
-                <>
-                  {c.ok ? (
-                    <CircleCheck className="mt-px size-4 shrink-0 text-ok" />
-                  ) : (
-                    <CircleAlert className="mt-px size-4 shrink-0 text-warn" />
-                  )}
-                  <span className={c.ok ? "text-ink-muted" : "text-ink"}>{c.label}</span>
-                </>
-              );
-              return (
-                <li key={c.label}>
-                  {c.link && !c.ok ? (
-                    <a
-                      href={c.link}
-                      className="flex gap-2 rounded-control px-2 py-1.5 text-ui transition-colors hover:bg-hover"
-                    >
-                      {body}
-                    </a>
-                  ) : (
-                    <div className="flex gap-2 px-2 py-1.5 text-ui">{body}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </RailSection>
-        <p className="px-4 py-3 text-small text-ink-faint">
-          The PDF is made in your browser. Private notes are never included.
-        </p>
+      <Rail
+        label="Checks and design"
+        header={
+          <Tabs
+            id="report-rail"
+            label="Checks and design"
+            value={tab}
+            onChange={setTab}
+            className="flex-1"
+            tabs={[
+              {
+                value: "checks",
+                label: "Checks",
+                badge: issues ? <Badge tone="warn">{issues}</Badge> : undefined,
+              },
+              { value: "design", label: "Design" },
+            ]}
+          />
+        }
+      >
+        <TabPanel id="report-rail" value="checks" current={tab}>
+          <ChecksPanel checks={checks} />
+        </TabPanel>
+        <TabPanel id="report-rail" value="design" current={tab}>
+          <div className="px-4 py-3">
+            <ReportSettings project={project} onChange={onChange} />
+          </div>
+          <p className="border-t border-line px-4 py-3 text-small text-ink-faint">
+            The PDF is made in this browser. Private notes are never included.
+          </p>
+        </TabPanel>
       </Rail>
+    </div>
+  );
+}
+
+/**
+ * A render that failed: over the last good one as a bar, or in its place when
+ * there is none yet.
+ */
+function RenderError({
+  error,
+  onRetry,
+  over,
+  className,
+}: {
+  error: string;
+  onRetry: () => void;
+  over: boolean;
+  className: string;
+}) {
+  const stale = error === "stale";
+  const message = stale
+    ? `${APP_NAME} was updated since this tab opened. Reload to load the new version. Your work is saved.`
+    : `The report could not be rendered: ${error}`;
+  const action = stale ? (
+    <Button size="sm" variant="primary" onClick={() => location.reload()}>
+      Reload
+    </Button>
+  ) : (
+    <Button size="sm" onClick={onRetry}>
+      Try again
+    </Button>
+  );
+  return over ? (
+    <div
+      role="alert"
+      className={`${className} flex items-center gap-3 border-b border-line bg-surface-1 px-4 py-2 text-ui text-ink-muted`}
+    >
+      <CircleAlert className="size-4 shrink-0 text-danger" />
+      <p className="min-w-0 flex-1">{message}</p>
+      {action}
+    </div>
+  ) : (
+    <div
+      role="alert"
+      className={`${className} mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-6 text-center`}
+    >
+      <CircleAlert className="size-6 text-danger" />
+      <p className="text-ui text-ink-muted">{message}</p>
+      {action}
     </div>
   );
 }
