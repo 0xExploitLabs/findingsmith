@@ -17,6 +17,9 @@ declare global {
   }
 }
 
+/** How long a cloud takes to gather when the page opens, in milliseconds. */
+const GATHER = 1100;
+
 /* Every load draws its own clouds: one seed for the page, read once. */
 let loadSeed: number | null = null;
 function pageSeed(): number {
@@ -144,7 +147,9 @@ const ALPHA = [0, 1, 1, 0.34, 0.62, 1];
  * loose single pixels where it thins out. It drifts on its own, re-dithers
  * now and then, slides a little as the page scrolls, and parts gently around
  * the pointer. As a "cloud" it is laid out afresh on every load, and whatever
- * `clear` holds is always left untouched.
+ * `clear` holds is always left untouched. A "fall" or a "rise" ends in a solid
+ * edge in the field's own colour, to meet a section of that colour without a
+ * line between them.
  */
 export function PixelField({
   shape,
@@ -154,6 +159,7 @@ export function PixelField({
   clear,
   tail = 0,
   plain = false,
+  gather = false,
   className,
 }: {
   shape: FieldShape;
@@ -169,10 +175,14 @@ export function PixelField({
   tail?: number;
   /** Three flat tones and nothing else: no dither, no blocks, the same on every load. */
   plain?: boolean;
+  /** The field starts as loose pixels and gathers into itself once, when it is first shown. */
+  gather?: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const scheme = useScheme();
+  /** When this field began to gather; a change of theme redraws it without gathering again. */
+  const born = useRef<number | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the colour is re-read when the scheme changes
   useEffect(() => {
@@ -311,8 +321,23 @@ export function PixelField({
     // The pointer as the field feels it: it trails the real one and fades in and out.
     const pointer = { x: 0, y: 0, tx: 0, ty: 0, power: 0, target: 0 };
 
+    // The rows that touch the solid edge of a "fall" or a "rise" are always
+    // whole and flat: whatever the noise does, the edge never opens or changes tone.
+    const anchored = (y: number) =>
+      !plain && (shape === "rise" ? y >= rows - 2 : shape === "fall" ? y === 0 : false);
+    /** How much of itself the field has gathered, 0 to 1. */
+    const gathered = (time: number) => {
+      if (!gather || frozen) return 1;
+      // Drawn before its first frame, it has not begun.
+      if (!time) return 0;
+      born.current ??= time;
+      const p = clamp((time - born.current) / GATHER);
+      return 1 - (1 - p) ** 3;
+    };
+
     const draw = (time: number) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const thin = (1 - gathered(time)) * 0.7;
       const t = time / 11000;
       const drift = top / 900;
       const blink = Math.floor(time / 720);
@@ -334,8 +359,13 @@ export function PixelField({
           const i = y * cols + x;
           const keep = room[i] ?? 1;
           if (keep === 0) continue;
+          if (anchored(y)) {
+            ctx.fillStyle = flat[SOLID];
+            ctx.fillRect(px(x), px(y), px(x + 1) - px(x), px(y + 1) - px(y));
+            continue;
+          }
           // A block speaks with one voice; the clearing is cut cell by cell.
-          let v = (value[from[i] ?? i] ?? 0) * keep - (1 - keep) * 0.3;
+          let v = (value[from[i] ?? i] ?? 0) * keep - (1 - keep) * 0.3 - thin;
           if (pointer.power > 0.01) {
             const d =
               Math.hypot((x + 0.5) * size - pointer.x, (y + 0.5) * size - pointer.y) / REACH;
@@ -415,7 +445,7 @@ export function PixelField({
       frame = requestAnimationFrame(tick);
       // The field changes a cell at a time, so a few frames a second carry its
       // drift; it only needs to be quick while it is following the pointer.
-      const busy = pointer.target > 0 || pointer.power > 0.02;
+      const busy = pointer.target > 0 || pointer.power > 0.02 || gathered(time) < 1;
       if (!visible || time - last < (busy ? 40 : 110)) return;
       last = time;
       top = canvas.getBoundingClientRect().top;
@@ -468,7 +498,7 @@ export function PixelField({
       window.removeEventListener("pointermove", onPointer);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
-  }, [shape, cell, tone, still, clear, tail, plain, scheme]);
+  }, [shape, cell, tone, still, clear, tail, plain, gather, scheme]);
 
   return (
     <div aria-hidden="true" className={cx("size-full", className)}>
