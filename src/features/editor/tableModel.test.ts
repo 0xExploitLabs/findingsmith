@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addColumn,
   addRow,
+  cellAtOffset,
   parseTable,
   removeColumn,
   removeRow,
@@ -76,5 +77,30 @@ describe("a table as data", () => {
     expect(removeRow(table, 2).rows).toHaveLength(2);
     const single = removeColumn(table, 0);
     expect(removeColumn(single, 0)).toBe(single);
+  });
+});
+
+describe("the cell at a place in a table's Markdown", () => {
+  const source = "| Target | Notes |\n| --- | --- |\n| app | a\\|b |\n| api | internal |";
+  const at = (text: string) => cellAtOffset(source, source.indexOf(text));
+
+  it("finds the row and the column, the heading row being the first", () => {
+    expect(at("Target")).toEqual([0, 0]);
+    expect(at("Notes")).toEqual([0, 1]);
+    expect(at("app")).toEqual([1, 0]);
+    expect(at("internal")).toEqual([2, 1]);
+  });
+
+  it("does not take an escaped bar for the end of a cell", () => {
+    expect(at("b |")).toEqual([1, 1]);
+  });
+
+  it("counts from the first cell when the rows have no bar in front", () => {
+    const bare = "Target | Notes\n--- | ---\napp | production";
+    expect(cellAtOffset(bare, bare.indexOf("production"))).toEqual([1, 1]);
+  });
+
+  it("puts the line of dashes with the heading row", () => {
+    expect(cellAtOffset(source, source.indexOf("---"))).toEqual([0, 0]);
   });
 });

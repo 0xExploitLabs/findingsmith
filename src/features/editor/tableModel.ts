@@ -22,6 +22,20 @@ function splitRow(line: string): string[] {
   return text.split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, "|"));
 }
 
+/**
+ * The row and column of the cell that holds the character at `offset` of a
+ * table's Markdown. The line of dashes counts as the heading row.
+ */
+export function cellAtOffset(source: string, offset: number): [row: number, column: number] {
+  const lines = source.split("\n");
+  const index = source.slice(0, offset).split("\n").length - 1;
+  const start = lines.slice(0, index).reduce((sum, line) => sum + line.length + 1, 0);
+  const line = lines[index] ?? "";
+  const bars = line.slice(0, offset - start).match(/(?<!\\)\|/g)?.length ?? 0;
+  // The heading row, the line of dashes under it, then one line a row.
+  return [Math.max(0, index - 1), Math.max(0, bars - (line.trimStart().startsWith("|") ? 1 : 0))];
+}
+
 function alignOf(cell: string): Align {
   const left = cell.startsWith(":");
   const right = cell.endsWith(":");

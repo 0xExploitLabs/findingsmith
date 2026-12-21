@@ -12,6 +12,7 @@ import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemir
 import type { SyntaxNode } from "@lezer/common";
 import { assetUrl } from "../../data/assets";
 import { LanguageWidget } from "./codeLang";
+import { gridSpan } from "./edges";
 import { TableWidget } from "./table";
 
 /**
@@ -379,15 +380,14 @@ function build(state: EditorState): DecorationSet {
           return false;
         }
         case "Table": {
-          const from = doc.lineAt(node.from).from;
-          const to = doc.lineAt(node.to).to;
           // Always a grid, edited in place; a table nested in a list or quote stays Markdown.
-          if (from === node.from) {
+          const grid = gridSpan(doc, node);
+          if (grid) {
             out.push(
               Decoration.replace({
-                widget: new TableWidget(doc.sliceString(from, to)),
+                widget: new TableWidget(doc.sliceString(grid.from, grid.to)),
                 block: true,
-              }).range(from, to),
+              }).range(grid.from, grid.to),
             );
           }
           return false;

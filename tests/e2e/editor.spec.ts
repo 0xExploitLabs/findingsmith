@@ -491,3 +491,20 @@ test("Enter on an empty list item or quote line ends it, and the text after is n
   const saved = expect.poll(() => storedBodies(page));
   await saved.toContain("- one\n- two\n\nAfter the list.\n> quoted\n\nAfter the quote.");
 });
+
+test("Replace all reaches the text in a table as well as the text around it", async ({ page }) => {
+  const editor = await writeUp(page, "Replace");
+  await page.keyboard.type("staging host");
+  await page.keyboard.press("Enter");
+  await slash(page, "table");
+  await page.keyboard.type("staging");
+  await page.keyboard.press("Escape");
+  await editor.locator(".cm-line", { hasText: "staging host" }).click();
+  await page.keyboard.press("Control+f");
+  const search = page.locator(".cm-search");
+  await search.locator("input[name=search]").fill("staging");
+  await search.locator("input[name=replace]").fill("production");
+  await search.locator("button[name=replaceAll]").click();
+  await expect(editor.locator(".cm-line", { hasText: "production host" })).toBeVisible();
+  await expect(page.getByLabel("Column 1 heading")).toHaveText("production");
+});
