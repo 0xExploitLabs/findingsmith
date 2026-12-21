@@ -238,7 +238,7 @@ export function LibraryDialog({
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-ink-faint">
                   <span>{selected.category}</span>
                   <span className="font-mono text-[12px]">{selected.cwe}</span>
-                  <span className="truncate">OWASP {selected.owasp}</span>
+                  {selected.owasp && <span className="truncate">OWASP {selected.owasp}</span>}
                 </div>
                 <h2 className="mt-1.5 text-[19px] font-semibold tracking-[-0.015em]">
                   {selected.title}
