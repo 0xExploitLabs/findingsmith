@@ -1,19 +1,22 @@
-import { Plus, X } from "lucide-react";
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
-import { cx } from "../../ui/primitives";
+import { Plus } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { Button, cx } from "../../ui/primitives";
 
-/** A large, borderless, auto-growing title, as in a document app. */
+/**
+ * The document's title, at the page-title size: borderless and growing with
+ * its text. Enter goes on to the write-up below it.
+ */
 export function Title({
   value,
   onChange,
+  onEnter,
   focusWhenEmpty,
   placeholder,
-  compact,
 }: {
   value: string;
   onChange: (value: string) => void;
-  /** At the page-title size, 24px, for a page that is not a document. */
-  compact?: boolean;
+  /** Enter in the title: the line break is not typed, this runs instead. */
+  onEnter?: () => void;
   /** Focus the title when a document with this id opens and has no title yet. */
   focusWhenEmpty?: string;
   placeholder: string;
@@ -22,7 +25,7 @@ export function Title({
   useAutoHeight(ref, value);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when a different document opens
   useEffect(() => {
-    if (!value) ref.current?.focus();
+    if (focusWhenEmpty !== undefined && !value) ref.current?.focus();
   }, [focusWhenEmpty]);
   return (
     <textarea
@@ -30,9 +33,9 @@ export function Title({
       value={value}
       onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))}
       onKeyDown={(e) => {
-        if (e.key === "Enter") {
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
           e.preventDefault();
-          document.querySelector<HTMLElement>("article .doc-editor .cm-content")?.focus();
+          onEnter?.();
         }
       }}
       placeholder={placeholder}
@@ -40,50 +43,21 @@ export function Title({
       spellCheck={false}
       autoCorrect="off"
       aria-label="Title"
-      className={cx(
-        "block w-full resize-none overflow-hidden bg-transparent text-pretty text-ink outline-none placeholder:text-ink-faint",
-        compact ? "text-title" : "text-[34px] font-semibold leading-[1.16] tracking-[-0.025em]",
-      )}
+      className="block w-full resize-none overflow-hidden bg-transparent text-title text-pretty text-ink outline-none placeholder:text-ink-faint"
     />
   );
 }
 
-/** One row of the properties list: an icon and a label, then the value. */
-export function Property({
-  icon,
-  label,
-  children,
-  onRemove,
-}: {
-  icon: ReactNode;
-  label: string;
-  children: ReactNode;
-  /** Shows a remove button on hover, for optional properties. */
-  onRemove?: () => void;
-}) {
-  return (
-    <div className="group/prop flex min-h-[34px] items-start gap-3 py-[3px]">
-      <dt className="flex h-7 w-[108px] shrink-0 sm:w-[128px] items-center gap-2 text-[13px] text-ink-faint [&_svg]:size-[15px]">
-        {icon}
-        {label}
-      </dt>
-      <dd className="flex min-h-7 min-w-0 flex-1 items-center">{children}</dd>
-      {onRemove ? (
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label={`Remove ${label}`}
-          title={`Remove ${label}`}
-          className="mt-1 flex size-6 shrink-0 items-center justify-center rounded-md text-ink-faint opacity-0 transition-opacity hover:bg-hover hover:text-ink focus-visible:opacity-100 group-hover/prop:opacity-100 [&_svg]:size-3.5"
-        >
-          <X />
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
 const proofing = { spellCheck: false, autoCorrect: "off", autoComplete: "off" } as const;
+
+/**
+ * The look of a value that is edited in place, as in the details rail: plain
+ * text until hovered, a field while focused.
+ */
+export const inlineField = cx(
+  "-mx-2 block min-h-row min-w-0 rounded-control bg-transparent px-2 py-1 text-ui text-ink outline-none transition-colors duration-(--dur-press)",
+  "placeholder:text-ink-faint hover:bg-hover focus:bg-surface-1 focus:outline-1 focus:-outline-offset-1 focus:outline-line-hover focus-visible:outline-2 focus-visible:outline-accent",
+);
 
 /** Text that reads as plain text until hovered or focused, like a property value. */
 export function InlineText({
@@ -93,50 +67,56 @@ export function InlineText({
   multiline,
   mono,
   label,
+  id,
   className,
   autoFocus,
   invalid,
-  fit,
+  onKeyDown,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
+  /** Wraps long text onto more lines instead of scrolling it. */
   multiline?: boolean;
   mono?: boolean;
   label: string;
+  id?: string;
   className?: string;
   autoFocus?: boolean;
   invalid?: boolean;
-  /** Size the field to its text, so something can sit right after it. */
-  fit?: boolean;
+  onKeyDown?: (e: React.KeyboardEvent) => void;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   useAutoHeight(area, value);
   const cls = cx(
-    "-mx-1.5 block min-w-0 rounded-md bg-transparent px-1.5 py-[3px] text-[14px] text-ink outline-none transition-colors placeholder:text-[13px] placeholder:text-ink-faint hover:bg-hover focus:bg-hover",
-    mono && "font-mono text-[12.5px] placeholder:font-sans placeholder:text-[13px]",
+    inlineField,
+    "w-[calc(100%+1rem)]",
+    mono && "font-mono text-[12px] placeholder:font-mono",
     invalid && "text-danger",
-    fit ? "w-auto max-w-full [field-sizing:content]" : "w-full",
     className,
   );
   return multiline ? (
     <textarea
       ref={area}
+      id={id}
       rows={1}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      onKeyDown={onKeyDown}
       placeholder={placeholder}
       aria-label={label}
       aria-invalid={invalid || undefined}
       // biome-ignore lint/a11y/noAutofocus: focuses a property the user just added
       autoFocus={autoFocus}
       {...proofing}
-      className={cx(cls, "resize-none overflow-hidden leading-relaxed")}
+      className={cx(cls, "resize-none overflow-hidden")}
     />
   ) : (
     <input
+      id={id}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      onKeyDown={onKeyDown}
       placeholder={placeholder}
       aria-label={label}
       aria-invalid={invalid || undefined}
@@ -144,6 +124,37 @@ export function InlineText({
       autoFocus={autoFocus}
       {...proofing}
       className={cls}
+    />
+  );
+}
+
+/**
+ * A date, edited in place: the browser's own date field, so each part can be
+ * typed or stepped with the arrow keys, and its picker opened from the icon.
+ */
+export function DateInput({
+  value,
+  onChange,
+  label,
+  id,
+  className,
+}: {
+  /** ISO date, "2026-03-20", or "" when not set. */
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  id?: string;
+  className?: string;
+}) {
+  return (
+    <input
+      type="date"
+      id={id}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={label}
+      data-empty={value ? undefined : ""}
+      className={cx(inlineField, "date-input tabular-nums", className)}
     />
   );
 }
@@ -175,18 +186,18 @@ export function AddSections({
   const missing = sections.filter((s) => !present.has(s.toLowerCase()));
   if (missing.length === 0) return null;
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-dashed border-line pt-4">
-      <span className="mr-1 text-[12px] text-ink-faint">Add section</span>
+    <div className="-ml-2.5 mt-6 flex flex-wrap items-center gap-1">
       {missing.map((title) => (
-        <button
+        <Button
           key={title}
-          type="button"
+          size="sm"
+          variant="ghost"
+          icon={<Plus />}
           onClick={() => onAdd(title)}
-          className="flex h-7 items-center gap-1 rounded-full border border-line-strong px-2.5 text-[12.5px] text-ink-muted transition-colors hover:border-accent hover:text-ink [&_svg]:size-3.5"
+          className="text-ink-faint"
         >
-          <Plus />
           {title}
-        </button>
+        </Button>
       ))}
     </div>
   );

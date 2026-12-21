@@ -14,11 +14,9 @@ export async function newProject(page: Page) {
   );
 }
 
-/** The client is optional: it is added to the project when the report states one. */
+/** The client is set in the report details rail. */
 export async function setClient(page: Page, client: string) {
   await page.locator("#project-nav").getByRole("link", { name: "Report details" }).click();
-  await page.getByRole("button", { name: "Add property" }).click();
-  await page.getByRole("menuitem", { name: /Client/ }).click();
   await page.getByLabel("Client", { exact: true }).fill(client);
 }
 

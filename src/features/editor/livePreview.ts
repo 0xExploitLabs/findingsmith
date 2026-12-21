@@ -169,6 +169,7 @@ const bullet = Decoration.replace({ widget: new BulletWidget() });
 const hint = Decoration.widget({ widget: new HintWidget(), side: 1 });
 const mark = (cls: string) => Decoration.mark({ class: cls });
 const line = (cls: string) => Decoration.line({ class: cls });
+const gap = line("cm-lp-gap");
 
 function activeLines(state: EditorState, focused: boolean): Set<number> {
   const lines = new Set<number>();
@@ -199,6 +200,8 @@ function build(state: EditorState): DecorationSet {
   const hints = state.facet(sectionHints);
   /** Lines that already carry a section's prompt. */
   const prompted = new Set<number>();
+  /** Blank lines beside a section heading, drawn as a small gap. */
+  const gaps = new Set<number>();
   const isActive = (pos: number) => active.has(doc.lineAt(pos).number);
   const hideMark = (node: SyntaxNode, trailingSpace = false) => {
     if (isActive(node.from)) return;
@@ -224,6 +227,15 @@ function build(state: EditorState): DecorationSet {
           out.push(
             Decoration.widget({ widget: new HintWidget(slot.lead + text), side: 1 }).range(slot.at),
           );
+        }
+        // The blank lines that set a section heading apart are a small gap, not a
+        // whole line, unless the section's prompt sits on one.
+        if (heading[1] === "1" || heading[1] === "2") {
+          for (const n of [ln.number - 1, ln.number + 1]) {
+            if (n < 1 || n > doc.lines || prompted.has(n)) continue;
+            if (slot && doc.lineAt(slot.at).number === n) continue;
+            if (doc.line(n).length === 0) gaps.add(n);
+          }
         }
         return;
       }
@@ -387,9 +399,12 @@ function build(state: EditorState): DecorationSet {
     const ln = doc.lineAt(head);
     if (ln.length === 0 && state.selection.main.empty && doc.length > 0) {
       const tree = syntaxTree(state).resolveInner(head, 1);
-      if (!/Code/.test(tree.name) && !prompted.has(ln.number)) out.push(hint.range(head));
+      if (!/Code/.test(tree.name) && !prompted.has(ln.number) && !gaps.has(ln.number)) {
+        out.push(hint.range(head));
+      }
     }
   }
+  for (const n of gaps) out.push(gap.range(doc.line(n).from));
 
   return Decoration.set(out, true);
 }

@@ -484,6 +484,10 @@ export interface DocController {
   addSection: (title: string, text?: string) => void;
   /** Scrolls the `## title` section to the top and puts the cursor at the end of its heading. */
   revealSection: (title: string) => void;
+  /** Puts the cursor where the first section's text goes, as Enter in a title does. */
+  focusFirstSection: () => void;
+  /** Each `##` heading and where its line starts, in pixels from the top of the window. */
+  outline: () => { title: string; top: number }[];
 }
 
 export function DocEditor({
@@ -621,6 +625,29 @@ export function DocEditor({
             effects: EditorView.scrollIntoView(line.from, { y: "start", yMargin: 24 }),
           });
           v.contentDOM.focus({ preventScroll: true });
+        },
+        focusFirstSection() {
+          const { doc } = v.state;
+          const first = headingLines(doc.toString())[0];
+          // The heading, the blank line under it, then the line its text starts on.
+          const at = first ? first.line + 3 : 1;
+          const line = at <= doc.lines ? doc.line(at) : null;
+          // An empty line or a list not begun takes the cursor at its end, written text at its start.
+          const anchor =
+            !line || /^#{1,6}\s/.test(line.text)
+              ? 0
+              : /^\s*(\d+\.|[-*])?\s*$/.test(line.text)
+                ? line.to
+                : line.from;
+          v.dispatch({ selection: { anchor }, scrollIntoView: true });
+          v.focus();
+        },
+        outline() {
+          const { doc } = v.state;
+          return headingLines(doc.toString()).map((h) => ({
+            title: h.title,
+            top: v.documentTop + v.lineBlockAt(doc.line(h.line + 1).from).top,
+          }));
         },
       };
     }
