@@ -24,6 +24,7 @@ import { useConfirm } from "../../ui/Confirm";
 import { SheetMark } from "../../ui/Plot";
 import {
   Button,
+  cx,
   Dialog,
   Field,
   IconButton,
@@ -115,7 +116,8 @@ export function Projects() {
               One project per report, stored in this browser.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5">
+          {/* With no projects yet, the empty state below carries these. */}
+          <div className={cx("flex flex-wrap gap-2.5", rows?.length === 0 && "hidden")}>
             <button type="button" onClick={actions.create} className={siteButton("solid")}>
               <Plus aria-hidden="true" />
               New project

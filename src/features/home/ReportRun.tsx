@@ -1,9 +1,9 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { readCvss } from "../../domain/cvss";
 import { splitSections } from "../../markdown/sections";
+import { reducedMotion } from "../../ui/motion";
 import { PixelField } from "../../ui/PixelField";
 import { cx } from "../../ui/primitives";
-import { reducedMotion } from "../../ui/scroll";
 import { ReportFindingsTable, ReportProperties, ReportSummary } from "./ReportPages";
 import { ReportContents, ReportCover, ReportSheet } from "./ReportSheet";
 import {

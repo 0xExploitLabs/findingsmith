@@ -1,6 +1,9 @@
 import { type CSSProperties, type ElementType, type ReactNode, useEffect, useRef } from "react";
 import { cx } from "./primitives";
 
+/** Whether the visitor asked for less motion. Read it when needed: it can change while the page is open. */
+export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /* One watcher for every rising element on the page. An element is shown the
    first time it comes into view and then forgotten, so nothing replays when
    the page scrolls back. */
@@ -29,13 +32,11 @@ function watch(el: Element): () => void {
 export function Rise({
   as: Tag = "div",
   step = 0,
-  id,
   className,
   children,
 }: {
   as?: ElementType;
   step?: number;
-  id?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -47,7 +48,6 @@ export function Rise({
   return (
     <Tag
       ref={ref}
-      id={id}
       className={cx("rise-in", className)}
       style={step ? ({ "--step": step } as CSSProperties) : undefined}
     >

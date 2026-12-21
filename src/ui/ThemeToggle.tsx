@@ -1,8 +1,8 @@
 import { Moon, Sun } from "lucide-react";
 import { flushSync } from "react-dom";
 import { setScheme, useScheme } from "../state/scheme";
+import { reducedMotion } from "./motion";
 import { IconButton } from "./primitives";
-import { reducedMotion } from "./scroll";
 
 export function ThemeToggle() {
   const scheme = useScheme();
