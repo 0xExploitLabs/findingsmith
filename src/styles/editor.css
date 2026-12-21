@@ -284,13 +284,14 @@
 /* A table is a grid edited in place; its Markdown is never on screen. */
 .doc-editor .cm-lp-table {
   position: relative;
-  padding: 10px 0;
+  /* The strip of the add-row button is the room under the table. */
+  padding: 10px 0 0;
   overflow-x: auto;
 }
 .doc-editor .cm-lp-table-grid {
   display: inline-grid;
   grid-template-columns: auto 22px;
-  grid-template-rows: auto 26px;
+  grid-template-rows: auto 22px;
 }
 .doc-editor .cm-lp-table table {
   border-collapse: separate;

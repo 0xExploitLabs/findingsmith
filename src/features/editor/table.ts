@@ -290,15 +290,8 @@ function typing(cell: HTMLElement | null, inputType: string | undefined): Step {
   };
 }
 
-/** Writes the table back as Markdown, then puts the caret in the given cell. */
-function commit(
-  wrap: HTMLElement,
-  view: EditorView,
-  data: TableData,
-  focus?: [number, number],
-  select: "start" | "end" | "all" = "end",
-  step = STRUCTURE,
-) {
+/** Writes the table back as Markdown, and returns where the table starts. */
+function write(wrap: HTMLElement, view: EditorView, data: TableData, step = STRUCTURE): number {
   const state = current(wrap);
   const from = view.posAtDOM(wrap);
   const next = serializeTable(data);
@@ -309,7 +302,18 @@ function commit(
       annotations: step.isolate ? isolateHistory.of(step.isolate) : undefined,
     });
   }
-  if (!focus) return;
+  return from;
+}
+
+/** Writes a table whose rows or columns changed, then puts the caret in the given cell. */
+function commit(
+  wrap: HTMLElement,
+  view: EditorView,
+  data: TableData,
+  focus: [row: number, column: number],
+  select: "start" | "end" | "all" = "end",
+) {
+  const from = write(wrap, view, data);
   const cell = cellAt(tableAt(view, from) ?? wrap, focus[0], focus[1]);
   if (cell) caretTo(cell, select);
 }
@@ -409,7 +413,7 @@ function onKey(e: KeyboardEvent, wrap: HTMLElement, view: EditorView) {
     const index = r * columns + c + 1;
     if (index >= rows * columns) leave(wrap, view, "after");
     else go(Math.floor(index / columns), index % columns, "start");
-  } else if ((e.key === "Backspace" || e.key === "Delete") && !(cell.textContent ?? "")) {
+  } else if ((e.key === "Backspace" || e.key === "Delete") && !cell.textContent) {
     // In an empty cell there is nothing to delete but the row, when all of it is
     // empty, or the table, when all of that is. The header row never goes alone.
     const live = readCells(wrap, state.data);
@@ -443,7 +447,7 @@ export class TableWidget extends WidgetType {
       const { inputType, isComposing } = e as InputEvent;
       const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-r]");
       const { data } = current(wrap);
-      commit(wrap, view, readCells(wrap, data), undefined, "end", typing(cell, inputType));
+      write(wrap, view, readCells(wrap, data), typing(cell, inputType));
       // Typed Markdown takes its look at once; not mid-composition, which owns the DOM.
       if (!cell || isComposing) return;
       const selection = selectionIn(cell);
