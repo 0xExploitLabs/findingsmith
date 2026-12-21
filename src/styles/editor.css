@@ -1,0 +1,482 @@
+/* ── Document editor: live preview, Obsidian style ─────────────── */
+.doc-editor .cm-editor {
+  background: transparent;
+  font-size: 15.5px;
+}
+.doc-editor .cm-editor.cm-focused {
+  outline: none;
+}
+.doc-editor .cm-scroller {
+  font-family: var(--font-sans);
+  line-height: 1.72;
+  overflow: visible;
+}
+.doc-editor .cm-content {
+  padding: 4px 0 40vh;
+  caret-color: var(--color-accent);
+}
+.doc-editor .cm-line {
+  padding: 0;
+}
+.notes-editor .doc-editor .cm-editor {
+  font-size: 14px;
+}
+.notes-editor .doc-editor .cm-content {
+  padding-bottom: 96px;
+}
+.doc-editor .cm-cursor {
+  border-left: 2px solid var(--color-accent);
+}
+.doc-editor .cm-placeholder {
+  color: var(--color-ink-faint);
+}
+.doc-editor .cm-lp-h1,
+.doc-editor .cm-lp-h2 {
+  font-size: 1.32em;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  padding-top: 1.15em;
+  padding-bottom: 0.2em;
+}
+.doc-editor .cm-lp-h1 {
+  font-size: 1.55em;
+}
+.doc-editor .cm-lp-h3 {
+  font-size: 1.12em;
+  font-weight: 650;
+  padding-top: 0.8em;
+}
+.doc-editor .cm-lp-h4,
+.doc-editor .cm-lp-h5,
+.doc-editor .cm-lp-h6 {
+  font-weight: 650;
+  padding-top: 0.5em;
+}
+.doc-editor .cm-line:first-child.cm-lp-h1,
+.doc-editor .cm-line:first-child.cm-lp-h2 {
+  padding-top: 0;
+}
+.doc-editor .cm-lp-strong {
+  font-weight: 650;
+}
+.doc-editor .cm-lp-em {
+  font-style: italic;
+}
+.doc-editor .cm-lp-strike {
+  text-decoration: line-through;
+  color: var(--color-ink-muted);
+}
+.doc-editor .cm-lp-code {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  font-size: 0.84em;
+  background: var(--color-code-wash);
+  border: 1px solid var(--color-line);
+  border-radius: 5px;
+  padding: 0.05em 0.3em;
+}
+.doc-editor .cm-lp-link {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--brand-accent) / 0.4);
+  text-underline-offset: 3px;
+}
+.doc-editor .cm-lp-bullet {
+  display: inline-block;
+  width: 0.7em;
+  color: var(--color-accent);
+  font-weight: 700;
+}
+.doc-editor .cm-lp-num {
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.doc-editor .cm-lp-check {
+  width: 15px;
+  height: 15px;
+  margin: 0 0.45em 0 0;
+  vertical-align: -2px;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+.doc-editor .cm-lp-quote {
+  border-left: 3px solid rgb(var(--brand-accent) / 0.5);
+  padding-left: 16px;
+  color: var(--color-ink-muted);
+}
+.doc-editor .cm-lp-hr {
+  display: inline-block;
+  width: 100%;
+  vertical-align: middle;
+  border-top: 1px solid var(--color-line-strong);
+}
+.doc-editor .cm-lp-codeline {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  font-size: 13px;
+  line-height: 1.65;
+  background: var(--color-code-wash);
+  padding: 0 16px;
+  border-left: 1px solid var(--color-line);
+  border-right: 1px solid var(--color-line);
+}
+.doc-editor .cm-lp-open {
+  position: relative;
+  border-top: 1px solid var(--color-line);
+  border-radius: 10px 10px 0 0;
+  /* The opening fence is the block's header: it carries the language. */
+  min-height: 36px;
+  padding-top: 8px;
+  padding-right: 132px;
+  color: var(--color-ink-faint);
+}
+.doc-editor .cm-lp-close {
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 0 0 10px 10px;
+  padding-bottom: 12px;
+  color: var(--color-ink-faint);
+}
+.doc-editor .cm-lp-open.cm-lp-close {
+  border-radius: 10px;
+}
+.doc-editor .cm-lp-indented {
+  min-height: 0;
+  padding-top: 12px;
+  padding-right: 16px;
+  color: inherit;
+}
+/* A closing fence with nothing to show shrinks to padding. */
+.doc-editor .cm-lp-collapsed {
+  font-size: 0;
+  line-height: 0;
+}
+.doc-editor .cm-lp-close.cm-lp-collapsed {
+  padding-bottom: 12px;
+}
+/* The language of a code block: its name, and the way to change it. */
+.doc-editor .cm-lp-lang {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  max-width: 120px;
+  padding: 0 6px 0 8px;
+  border-radius: 6px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-micro),
+    color var(--dur-micro);
+}
+.doc-editor .cm-lp-lang > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-editor .cm-lp-lang.is-plain {
+  color: var(--color-ink-faint);
+}
+.doc-editor .cm-lp-lang svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  opacity: 0.7;
+}
+.doc-editor .cm-lp-lang:hover,
+.doc-editor .cm-lp-lang[aria-expanded="true"] {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.cm-lang-menu {
+  position: fixed;
+  z-index: 200;
+  width: 208px;
+  padding: 4px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 12px;
+  background: var(--color-surface-2);
+  box-shadow: var(--shadow-pop);
+  font-size: 13px;
+  animation: var(--animate-in);
+}
+.cm-lang-search {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-ink);
+  outline: none;
+}
+.cm-lang-search::placeholder {
+  color: var(--color-ink-faint);
+}
+.cm-lang-list {
+  overflow-y: auto;
+}
+.cm-lang-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.cm-lang-option[aria-selected="true"] {
+  background: var(--color-hover);
+}
+.cm-lang-check {
+  display: flex;
+  color: var(--color-accent);
+}
+.cm-lang-menu .cm-lang-check > svg {
+  width: 14px;
+  height: 14px;
+}
+.cm-lang-none {
+  color: var(--color-ink-faint);
+  cursor: default;
+}
+.doc-editor .cm-lp-image {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 100%;
+  padding: 8px 0;
+  vertical-align: top;
+}
+.doc-editor .cm-lp-image img {
+  max-width: 100%;
+  max-height: 520px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+}
+.doc-editor .cm-lp-image.is-missing::before {
+  content: "Image not found";
+  font-size: 13px;
+  color: var(--color-danger);
+}
+.doc-editor .cm-lp-caption {
+  font-size: 12.5px;
+  color: var(--color-ink-muted);
+}
+/* A table is a grid edited in place; its Markdown is never on screen. */
+.doc-editor .cm-lp-table {
+  position: relative;
+  padding: 10px 0;
+  overflow-x: auto;
+}
+.doc-editor .cm-lp-table-grid {
+  display: inline-grid;
+  grid-template-columns: auto 22px;
+  grid-template-rows: auto 26px;
+}
+.doc-editor .cm-lp-table table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.doc-editor .cm-lp-table th,
+.doc-editor .cm-lp-table td {
+  min-width: 96px;
+  max-width: 420px;
+  height: 38px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-line);
+  border-right: 1px solid var(--color-line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+  outline: none;
+  cursor: text;
+}
+.doc-editor .cm-lp-table tr > :last-child {
+  border-right: 0;
+}
+.doc-editor .cm-lp-table tr:last-child > * {
+  border-bottom: 0;
+}
+.doc-editor .cm-lp-table th {
+  background: var(--color-surface-2);
+  font-weight: 600;
+}
+.doc-editor .cm-lp-table th:first-child {
+  border-top-left-radius: 9px;
+}
+.doc-editor .cm-lp-table th:last-child {
+  border-top-right-radius: 9px;
+}
+.doc-editor .cm-lp-table tr:last-child > :first-child {
+  border-bottom-left-radius: 9px;
+}
+.doc-editor .cm-lp-table tr:last-child > :last-child {
+  border-bottom-right-radius: 9px;
+}
+.doc-editor .cm-lp-table :is(th, td):focus {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+/* A cell shows its Markdown as the live preview does; the one with the caret shows its marks too. */
+.doc-editor .cm-lp-table .cm-lp-tmark {
+  display: none;
+}
+.doc-editor .cm-lp-table :focus .cm-lp-tmark {
+  display: inline;
+}
+.doc-editor .cm-lp-table :is(th, td):empty::before {
+  /* An empty cell still holds a line, so the caret has its full height. */
+  content: "\200b";
+}
+.doc-editor .cm-lp-table-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-faint);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-micro),
+    color var(--dur-micro),
+    opacity var(--dur-micro);
+}
+.doc-editor .cm-lp-table-btn > svg {
+  width: 14px;
+  height: 14px;
+}
+.doc-editor .cm-lp-table-btn:hover {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.doc-editor .cm-lp-table-add {
+  border-radius: 6px;
+  opacity: 0;
+}
+.doc-editor .cm-lp-table-add-col {
+  margin-left: 4px;
+}
+.doc-editor .cm-lp-table-foot {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+  min-width: 0;
+}
+.doc-editor .cm-lp-table-foot > .cm-lp-table-add {
+  flex: 1;
+}
+.doc-editor .cm-lp-table:is(:hover, :focus-within) .cm-lp-table-add,
+.doc-editor .cm-lp-table-add:focus-visible {
+  opacity: 1;
+}
+.doc-editor .cm-lp-table-tools {
+  display: none;
+  gap: 2px;
+}
+.doc-editor .cm-lp-table:focus-within .cm-lp-table-tools {
+  display: flex;
+}
+.doc-editor .cm-lp-table-tools > .cm-lp-table-btn {
+  width: 24px;
+  border-radius: 6px;
+}
+.doc-editor .cm-lp-hint {
+  color: var(--color-ink-faint);
+  pointer-events: none;
+  font-size: 14px;
+}
+.doc-editor .cm-panels {
+  background: var(--color-surface-2);
+  color: var(--color-ink);
+  border-color: var(--color-line);
+  border-radius: 10px;
+}
+.doc-editor .cm-searchMatch {
+  background: rgb(var(--brand-signal-warn) / 0.25);
+}
+.doc-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line-strong);
+  border-radius: 12px;
+  padding: 4px;
+  box-shadow: var(--shadow-pop);
+}
+.doc-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul {
+  font-family: var(--font-sans);
+  max-height: 440px;
+  min-width: 250px;
+}
+.doc-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: var(--color-ink);
+}
+.doc-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--color-surface-3);
+  color: var(--color-ink);
+}
+.doc-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 6px 10px;
+}
+.doc-editor .cm-tooltip-autocomplete .cm-completionLabel {
+  flex: 1;
+}
+/* The group a run of entries belongs to, as in "Code blocks". */
+.doc-editor .cm-tooltip-autocomplete completion-section {
+  display: block;
+  padding: 8px 10px 4px;
+  border-bottom: 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--color-ink-faint);
+}
+.doc-editor .cm-tooltip-autocomplete completion-section:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid var(--color-line);
+}
+.doc-editor .cm-slash-icon {
+  display: flex;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-ink-muted);
+}
+.doc-editor .cm-slash-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.doc-editor li[aria-selected] .cm-slash-icon {
+  color: var(--color-accent);
+}
+.doc-editor .cm-tooltip-autocomplete .cm-completionDetail {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-style: normal;
+  color: var(--color-ink-faint);
+}
+.doc-editor .cm-completionMatchedText {
+  text-decoration: none;
+  color: var(--color-accent);
+}
+.doc-editor .cm-lp-close + .cm-line:not(.cm-lp-codeline) {
+  padding-top: 8px;
+}
