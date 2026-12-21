@@ -11,9 +11,37 @@ export interface Readiness {
   issues: number;
 }
 
+/**
+ * Whether a check is the one that lists what a finding lacks. `reportChecks`
+ * names those after their finding, and the overview folds them into one line.
+ */
+export function isGapCheck(check: Check): boolean {
+  return check.id.startsWith("gaps-");
+}
+
 const PAUSE = 400;
 /** Longest stretch of parsing before the browser gets a frame. */
 const SLICE = 12;
+
+/**
+ * Works out what each of `findings` lacks, a slice at a time so the browser
+ * keeps its frames, then calls `done`. Returns a way to call it off.
+ */
+export function afterGaps(findings: Finding[], done: () => void, delay = 0): () => void {
+  let timer: ReturnType<typeof setTimeout>;
+  const pending = findings.filter((f) => !hasGapsCached(f));
+  const step = () => {
+    const start = performance.now();
+    while (pending.length > 0 && performance.now() - start < SLICE) {
+      const next = pending.pop();
+      if (next) gapsOf(next);
+    }
+    if (pending.length > 0) timer = setTimeout(step, 0);
+    else done();
+  };
+  timer = setTimeout(step, delay);
+  return () => clearTimeout(timer);
+}
 
 /**
  * Where the report stands, for the sidebar and the overview. Worked out after
@@ -31,29 +59,21 @@ export function useReadiness(
 
   useEffect(() => {
     if (!project) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const pending = findings.filter((f) => !hasGapsCached(f));
-    const step = () => {
-      const start = performance.now();
-      while (pending.length > 0 && performance.now() - start < SLICE) {
-        const next = pending.pop();
-        if (next) gapsOf(next);
-      }
-      if (pending.length > 0) {
-        timer = setTimeout(step, 0);
-        return;
-      }
-      const checks = reportChecks(project, findings, refs);
-      const gaps = new Map(findings.map((f) => [f.id, gapsOf(f)]));
-      setReadiness((before) =>
-        before && sameGaps(before.gaps, gaps) && sameChecks(before.checks, checks)
-          ? before
-          : { gaps, checks, issues: checks.filter((c) => !c.ok).length },
-      );
-    };
-    timer = setTimeout(step, first.current ? 0 : PAUSE);
+    const delay = first.current ? 0 : PAUSE;
     first.current = false;
-    return () => clearTimeout(timer);
+    return afterGaps(
+      findings,
+      () => {
+        const checks = reportChecks(project, findings, refs);
+        const gaps = new Map(findings.map((f) => [f.id, gapsOf(f)]));
+        setReadiness((before) =>
+          before && sameGaps(before.gaps, gaps) && sameChecks(before.checks, checks)
+            ? before
+            : { gaps, checks, issues: checks.filter((c) => !c.ok).length },
+        );
+      },
+      delay,
+    );
   }, [project, findings, refs]);
 
   return readiness;

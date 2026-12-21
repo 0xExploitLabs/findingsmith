@@ -16,7 +16,7 @@ import { useEvent } from "../../ui/useEvent";
 import { FindingEditor } from "../finding/FindingEditor";
 import { findingFrom, type LibraryItem } from "../library/items";
 import { LibraryDialog, type LibraryStart } from "../library/LibraryDialog";
-import { duplicateProject } from "../projects/shared";
+import { duplicateProject, plural } from "../projects/shared";
 import { ReportView } from "../report/ReportView";
 import { ProjectHome } from "./ProjectHome";
 import { ProjectPage } from "./ProjectPage";
@@ -24,7 +24,7 @@ import { QuickSwitcher, SWITCHER_ICONS, type SwitcherAction } from "./QuickSwitc
 import { SaveState } from "./SaveState";
 import { Sidebar } from "./Sidebar";
 import { SHORTCUTS, type Shortcut } from "./shortcuts";
-import { type Shell, ShellContext, TopBar } from "./TopBar";
+import { type Shell, ShellContext } from "./TopBar";
 import { useReadiness } from "./useReadiness";
 
 // Saving to the library compares with its entries, which load on first use.
@@ -127,6 +127,15 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
     if (!onDetails) setReveal(null);
   }, [here]);
 
+  // The drawer belongs to a narrow window: widened, the sidebar is back in the page.
+  useEffect(() => {
+    if (!navOpen) return;
+    const wide = window.matchMedia("(min-width: 768px)");
+    const onChange = () => wide.matches && setNavOpen(false);
+    wide.addEventListener("change", onChange);
+    return () => wide.removeEventListener("change", onChange);
+  }, [navOpen]);
+
   useEffect(() => {
     document.title = project ? `${project.name || "Untitled project"} - ${APP_NAME}` : APP_NAME;
   }, [project]);
@@ -196,7 +205,10 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
     [route.projectId, projectName, navOpen, openNav, saveState, retrySave],
   );
 
-  if (ws.status === "loading") {
+  // The overview opens whole: which columns it has depends on what the findings
+  // lack, so it waits for the first pass over them instead of redrawing after it.
+  const overview = route.name === "project" && route.view === "overview";
+  if (ws.status === "loading" || (overview && project && !readiness)) {
     return (
       <div className="flex h-full items-center justify-center">
         <LoaderCircle className="size-5 animate-spin text-accent" />
@@ -217,7 +229,7 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
   const deleteProject = () =>
     confirm({
       title: "Delete this project?",
-      body: `“${project.name || "Untitled project"}”, its ${findings.length} findings and all screenshots will be removed from this browser. Export it first if you may need it again.`,
+      body: `“${project.name || "Untitled project"}”, its ${plural(findings.length, "finding")} and all screenshots will be removed from this browser. Export it first if you may need it again.`,
       action: "Delete project",
       onConfirm: async () => {
         await db.deleteProject(project.id);
@@ -282,7 +294,7 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
             className="fixed inset-0 z-30 cursor-default animate-scrim bg-scrim md:hidden"
           />
         ) : null}
-        <main className="flex min-w-0 flex-1">
+        <main inert={navOpen} className="flex min-w-0 flex-1">
           {route.name === "project" && route.view === "report" ? (
             <ReportView
               project={project}
@@ -326,25 +338,20 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
             />
           ) : onDetails ? (
             <ProjectPage project={project} onChange={ws.updateProject} reveal={reveal} />
-          ) : (
-            <div className="flex min-w-0 flex-1 flex-col">
-              <TopBar page="Overview" />
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                <ProjectHome
-                  project={project}
-                  findings={findings}
-                  refs={refs}
-                  readiness={readiness}
-                  onChange={ws.updateProject}
-                  onRenumber={renumberFindings}
-                  onNewFinding={addBlank}
-                  onOpenLibrary={(start) => setLibrary(start ?? {})}
-                  onDuplicate={() => void copyProject()}
-                  onDelete={deleteProject}
-                />
-              </div>
-            </div>
-          )}
+          ) : readiness ? (
+            <ProjectHome
+              project={project}
+              findings={findings}
+              refs={refs}
+              readiness={readiness}
+              onChange={ws.updateProject}
+              onRenumber={renumberFindings}
+              onNewFinding={addBlank}
+              onOpenLibrary={(start) => setLibrary(start ?? {})}
+              onDuplicate={() => void copyProject()}
+              onDelete={deleteProject}
+            />
+          ) : null}
         </main>
         {switcherOpen ? (
           <Palette

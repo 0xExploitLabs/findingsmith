@@ -70,9 +70,3 @@
     animation-name: wing-idle-right;
   }
 }
-
-/* A project card's pages: the cover, and behind it a page per finding, at rest
-   in a neat stack. */
-.stack-page {
-  translate: calc(var(--k) * 9px) calc(var(--k) * -6px);
-}

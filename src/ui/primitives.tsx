@@ -534,10 +534,12 @@ export function Menu<T extends string>({
   };
 
   const choose = (v: T) => {
+    // Focus goes back to the trigger first, so an entry may move it on.
+    if (!values) {
+      setOpen(false);
+      anchor.current?.focus();
+    }
     onSelect(v);
-    if (values) return;
-    setOpen(false);
-    anchor.current?.focus();
   };
   const checked = (v: T) => (values ? values.includes(v) : value === v);
 

@@ -1,8 +1,9 @@
 import {
-  ArrowUpRight,
+  ArrowDown,
+  ArrowUp,
   Copy,
   Download,
-  FileText,
+  FileDown,
   FileUp,
   FolderOpen,
   MoreHorizontal,
@@ -11,14 +12,11 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { APP_NAME } from "../../brand";
 import * as db from "../../data/db";
 import { download, exportProject, safeFilename } from "../../data/transfer";
-import { findingRef } from "../../domain/numbering";
-import { compareFindings, rate, SEVERITY_HEX } from "../../domain/severity";
-import type { Project } from "../../domain/types";
-import { isHexColor, onColor } from "../../pdf/palette";
+import { type Project, SEVERITIES } from "../../domain/types";
 import { href, navigate } from "../../state/router";
 import { useConfirm } from "../../ui/Confirm";
 import { SheetMark } from "../../ui/Plot";
@@ -29,41 +27,58 @@ import {
   Field,
   IconButton,
   Menu,
-  SelectButton,
+  SEVERITY_CLASS,
   TextInput,
 } from "../../ui/primitives";
-import { countSeverities, SeverityMix } from "../../ui/SeverityMix";
+import { countSeverities } from "../../ui/SeverityMix";
 import { toast } from "../../ui/toast";
 import { SiteShell, siteButton } from "./SiteShell";
 import {
   duplicateProject,
   type ProjectRow,
+  plural,
   relative,
   useProjectActions,
   useProjects,
 } from "./shared";
+import { useOpenChecks } from "./useOpenChecks";
 
-const SORTS = [
-  { value: "edited", label: "Last edited" },
-  { value: "name", label: "Name" },
-  { value: "client", label: "Client" },
-] as const;
-type Sort = (typeof SORTS)[number]["value"];
+type SortKey = "name" | "client" | "edited";
+type Direction = "ascending" | "descending";
+
+/** The way each column sorts when it is first picked: text from A, dates from the newest. */
+const FIRST: Record<SortKey, Direction> = {
+  name: "ascending",
+  client: "ascending",
+  edited: "descending",
+};
 
 /** The search field shows once there are more projects than fit on a screen. */
 const SEARCH_FROM = 9;
 
-const byText = (a: string, b: string) =>
-  // Empty last, then in the reader's alphabetical order.
-  !a !== !b ? (a ? -1 : 1) : a.localeCompare(b, undefined, { sensitivity: "base" });
+/** In the reader's alphabetical order either way, with the empty ones always last. */
+function byText(a: string, b: string, direction: Direction): number {
+  if (!a !== !b) return a ? -1 : 1;
+  const order = a.localeCompare(b, undefined, { sensitivity: "base" });
+  return direction === "ascending" ? order : -order;
+}
 
-/** Every project in this browser: open one to write, or go straight to its report. */
+/**
+ * Every project in this browser, one to a row: a tester with many engagements
+ * finds one by its name, its client, how much it holds, what it still needs
+ * and when it was last touched, and each of those is a column to run an eye
+ * down or sort by.
+ */
 export function Projects() {
   const { rows, reload } = useProjects();
+  const open = useOpenChecks(rows);
   const actions = useProjectActions();
   const { confirm, dialog } = useConfirm();
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<Sort>("edited");
+  const [sort, setSort] = useState<{ key: SortKey; direction: Direction }>({
+    key: "edited",
+    direction: "descending",
+  });
   const [renaming, setRenaming] = useState<Project | null>(null);
 
   useEffect(() => {
@@ -71,21 +86,28 @@ export function Projects() {
   }, []);
 
   const shown = useMemo(() => {
-    if (!rows) return rows;
+    if (!rows) return [];
     const q = query.trim().toLowerCase();
     const found = q
       ? rows.filter(({ project }) => `${project.name} ${project.client}`.toLowerCase().includes(q))
       : [...rows];
-    // The rows come newest first, which is "Last edited"; a stable sort keeps that as the tie-break.
-    if (sort === "name") found.sort((a, b) => byText(a.project.name, b.project.name));
-    if (sort === "client") found.sort((a, b) => byText(a.project.client, b.project.client));
-    return found;
+    // The rows come newest first; a stable sort keeps that as the tie-break.
+    const { key, direction } = sort;
+    if (key === "edited") return direction === "descending" ? found : found.reverse();
+    return found.sort((a, b) => byText(a.project[key], b.project[key], direction));
   }, [rows, query, sort]);
+
+  const sortBy = (key: SortKey) =>
+    setSort((s) =>
+      s.key === key
+        ? { key, direction: s.direction === "ascending" ? "descending" : "ascending" }
+        : { key, direction: FIRST[key] },
+    );
 
   const remove = ({ project, findings }: ProjectRow) =>
     confirm({
       title: "Delete this project?",
-      body: `“${project.name || "Untitled project"}”, its ${findings.length} findings and all screenshots will be removed from this browser.`,
+      body: `“${project.name || "Untitled project"}”, its ${plural(findings.length, "finding")} and all screenshots will be removed from this browser.`,
       action: "Delete project",
       onConfirm: async () => {
         await db.deleteProject(project.id);
@@ -104,15 +126,41 @@ export function Projects() {
     }
   };
 
+  const heading = (key: SortKey, label: string, className?: string) => (
+    <th
+      scope="col"
+      aria-sort={sort.key === key ? sort.direction : undefined}
+      className={cx("p-0", className)}
+    >
+      <button
+        type="button"
+        onClick={() => sortBy(key)}
+        className={cx(
+          "flex h-9 w-full items-center gap-1 px-4 text-left transition-colors duration-(--dur-press) hover:text-ink focus-visible:-outline-offset-2",
+          sort.key === key && "text-ink",
+        )}
+      >
+        {label}
+        {sort.key === key ? (
+          sort.direction === "ascending" ? (
+            <ArrowUp aria-hidden="true" className="size-3.5" />
+          ) : (
+            <ArrowDown aria-hidden="true" className="size-3.5" />
+          )
+        ) : null}
+      </button>
+    </th>
+  );
+
   return (
     <SiteShell current="projects" projectCount={rows?.length ?? null} onNewProject={actions.create}>
-      <section className="mx-auto max-w-[1240px] px-6 pb-24 pt-8 sm:pt-12">
+      <section className="mx-auto max-w-[1240px] px-6 pb-24 pt-8 sm:pt-10">
         <div className="flex flex-wrap items-end gap-x-6 gap-y-5">
           <div className="min-w-[16rem] flex-1">
-            <h1 className="font-display text-[56px] italic leading-none tracking-[-0.02em] sm:text-[72px]">
+            <h1 className="font-display text-[48px] italic leading-none tracking-[-0.02em] sm:text-[56px]">
               Projects
             </h1>
-            <p className="mt-3 text-[14.5px] text-ink-muted">
+            <p className="mt-2 text-[14.5px] text-ink-muted">
               One project per report, stored in this browser.
             </p>
           </div>
@@ -130,7 +178,7 @@ export function Projects() {
         </div>
 
         {rows === null ? null : rows.length === 0 ? (
-          <div className="mt-10 flex flex-col items-center rounded-dialog border border-line bg-surface-1 px-6 py-16 text-center">
+          <div className="mt-8 flex flex-col items-center rounded-dialog border border-line bg-surface-1 px-6 py-16 text-center">
             <SheetMark className="size-16" />
             <h2 className="mt-4 text-[16px] font-semibold">No projects yet</h2>
             <p className="mt-1 max-w-[44ch] text-[14px] text-ink-muted">
@@ -148,73 +196,71 @@ export function Projects() {
             </div>
           </div>
         ) : (
-          <>
-            <div className="mt-10 flex flex-wrap items-center gap-2 border-b border-line pb-3">
-              {rows.length >= SEARCH_FROM ? (
-                <label className="flex h-control w-full max-w-[320px] items-center gap-2 rounded-control border border-line-strong bg-surface-1 px-2.5 text-ink-faint transition-colors duration-(--dur-press) hover:border-line-hover focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-accent">
+          <div className="mt-8 overflow-hidden rounded-dialog border border-line bg-surface-1">
+            {rows.length >= SEARCH_FROM ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
+                <label className="flex h-control min-w-[200px] max-w-[320px] flex-1 items-center gap-2 rounded-control border border-line-strong bg-surface-1 px-2.5 text-ink-faint transition-colors duration-(--dur-press) hover:border-line-hover focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-accent">
                   <Search aria-hidden="true" className="size-4 shrink-0" />
                   <span className="sr-only">Search projects</span>
                   <input
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search by name or client"
+                    placeholder="Name or client"
                     spellCheck={false}
                     autoComplete="off"
-                    className="min-w-0 flex-1 bg-transparent text-ui text-ink outline-none placeholder:text-ink-faint"
+                    className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-faint sm:text-ui"
                   />
                 </label>
-              ) : null}
-              <p className="text-ui text-ink-muted">
-                {rows.length} {rows.length === 1 ? "project" : "projects"}
-              </p>
-              <Menu
-                align="end"
-                width={180}
-                value={sort}
-                heading="Sort by"
-                items={[...SORTS]}
-                onSelect={setSort}
-                trigger={({ toggle, ref, open }) => (
-                  <SelectButton
-                    ref={ref}
-                    open={open}
-                    onClick={toggle}
-                    aria-label={`Sort by: ${SORTS.find((s) => s.value === sort)?.label}`}
-                    className="ml-auto"
-                    label={
-                      <span>
-                        <span className="text-ink-muted">Sort by:</span>{" "}
-                        {SORTS.find((s) => s.value === sort)?.label}
-                      </span>
-                    }
+                <p aria-live="polite" className="ml-auto whitespace-nowrap text-ui text-ink-muted">
+                  {query.trim() ? `${shown.length} of ${rows.length}` : `${rows.length} projects`}
+                </p>
+              </div>
+            ) : null}
+            <table
+              aria-label="Projects"
+              className="w-full table-fixed border-collapse text-[13.5px]"
+            >
+              <thead>
+                <tr className="border-b border-line text-left text-small font-medium text-ink-faint [&>th]:font-medium">
+                  {heading("name", "Name")}
+                  {heading("client", "Client", "w-[21%] max-md:hidden")}
+                  <th scope="col" className="w-[88px] px-4 max-sm:hidden lg:w-[296px]">
+                    Findings
+                  </th>
+                  <th scope="col" className="w-[136px] px-4 max-xl:hidden">
+                    Before sending
+                  </th>
+                  {heading("edited", "Edited", "w-[128px] max-sm:hidden")}
+                  <td className="w-12" />
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((row) => (
+                  <Row
+                    key={row.project.id}
+                    row={row}
+                    open={open.get(row.project.id)}
+                    onRename={() => setRenaming(row.project)}
+                    onDuplicate={() => void duplicate(row.project)}
+                    onDelete={() => remove(row)}
+                    onExport={async () => {
+                      download(
+                        await exportProject(row.project),
+                        `${safeFilename(row.project.name)}.findingsmith.json`,
+                      );
+                      toast("Project exported");
+                    }}
                   />
-                )}
-              />
-            </div>
-            <ul aria-label="Projects" className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {shown?.map((row) => (
-                <Card
-                  key={row.project.id}
-                  row={row}
-                  onRename={() => setRenaming(row.project)}
-                  onDuplicate={() => void duplicate(row.project)}
-                  onDelete={() => remove(row)}
-                  onExport={async () =>
-                    download(
-                      await exportProject(row.project),
-                      `${safeFilename(row.project.name)}.findingsmith.json`,
-                    )
-                  }
-                />
-              ))}
-            </ul>
-            {shown?.length === 0 ? (
-              <p className="py-10 text-[14px] text-ink-faint">
+                ))}
+              </tbody>
+            </table>
+            {shown.length === 0 ? (
+              <p className="px-4 py-10 text-center text-[14px] text-ink-muted">
                 No project matches “{query.trim()}”.
               </p>
             ) : null}
-          </>
+          </div>
         )}
       </section>
       {actions.parts}
@@ -224,160 +270,117 @@ export function Projects() {
   );
 }
 
-/** How many finding pages show behind a cover, however many findings there are. */
-const STACK = 3;
-
 /**
- * One project as the report it will become: its cover in miniature with a
- * page behind it for each of its gravest findings, then its name, what it
- * holds and the way to its PDF.
+ * One project on one line, the whole of it a link into the project. On a
+ * phone the columns fold into a second line under the name.
  */
-function Card({
+function Row({
   row: { project, findings },
+  open,
   onRename,
   onDuplicate,
   onExport,
   onDelete,
 }: {
   row: ProjectRow;
+  /** Checks still open on its report; undefined until they have been counted. */
+  open: number | undefined;
   onRename: () => void;
   onDuplicate: () => void;
   onExport: () => void;
   onDelete: () => void;
 }) {
   const name = project.name || "Untitled project";
-  const accent = isHexColor(project.accent) ? project.accent : "#036877";
-  const pages = useMemo(() => [...findings].sort(compareFindings).slice(0, STACK), [findings]);
+  const counts = useMemo(() => countSeverities(findings), [findings]);
+  const edited = <time dateTime={project.updatedAt}>{relative(project.updatedAt)}</time>;
   return (
-    <li className="group relative flex flex-col overflow-hidden rounded-dialog border border-line bg-surface-1 transition-[border-color,box-shadow] duration-(--dur-press) hover:border-line-hover hover:shadow-page">
-      <div
-        aria-hidden="true"
-        data-pages={pages.length}
-        className="relative h-[164px] overflow-hidden bg-surface-2"
-      >
-        {[...pages].reverse().map((finding, i) => {
-          const depth = pages.length - i;
-          const severity = rate(finding).severity;
-          return (
-            <div
-              key={finding.id}
-              className="stack-page sheet absolute left-7 top-7 h-[240px] overflow-hidden bg-sheet shadow-page"
-              style={{ "--k": depth, right: 28 + pages.length * 10 } as CSSProperties}
-            >
-              <span
-                className="absolute inset-x-0 top-0 h-[3px]"
-                style={{ background: SEVERITY_HEX[severity] }}
-              />
-              <p className="flex items-center justify-end gap-1.5 pr-2.5 pt-3 font-mono text-[7px] font-bold leading-none text-sheet-muted">
-                {severity}
-                <span style={{ color: SEVERITY_HEX[severity] }}>
-                  {findingRef(project.idPrefix, finding.number)}
-                </span>
-              </p>
-              <div className="ml-auto mt-3 w-2/5 space-y-[5px] pr-2.5">
-                {[100, 82, 94, 60].map((width) => (
-                  <span
-                    key={width}
-                    className="ml-auto block h-[3px] rounded-full bg-sheet-rule"
-                    style={{ width: `${width}%` }}
-                  />
-                ))}
-              </div>
-            </div>
-          );
-        })}
-        <div
-          className="stack-cover sheet absolute left-7 top-7 h-[240px] overflow-hidden bg-sheet shadow-page"
-          style={{ right: 28 + pages.length * 10 }}
-        >
-          {/* The cover in miniature: a white head, then the block of colour with the title. */}
-          <div className="flex h-[22px] items-center justify-between px-4">
-            <span className="h-[3px] w-10 rounded-full bg-sheet-rule" />
-            <span className="h-[7px] w-9 rounded-[2px] border" style={{ borderColor: accent }} />
-          </div>
-          <div className="h-full px-4 pt-7" style={{ background: accent, color: onColor(accent) }}>
-            <p className="font-report text-[6.5px] font-bold uppercase leading-none tracking-[1.4px] opacity-80">
-              Penetration test report
-            </p>
-            <p className="mt-2 line-clamp-2 font-report text-[15px] font-extrabold leading-[1.15]">
-              {name}
-            </p>
-            {project.client ? (
-              <p className="mt-1.5 truncate font-report text-[8.5px] opacity-85">
-                {project.client}
-              </p>
-            ) : null}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-1 flex-col p-5">
+    <tr className="relative border-b border-line last:border-b-0 hover:bg-hover [&>td]:h-12">
+      <td className="px-4 max-sm:py-2.5">
         <a
           href={href({ name: "project", projectId: project.id, view: "overview" })}
-          className="flex items-start gap-1.5 rounded-sm text-[16px] font-semibold leading-snug tracking-[-0.01em] text-ink after:absolute after:inset-0 after:rounded-dialog"
+          className="block truncate font-medium text-ink outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
         >
-          <span className="line-clamp-2">{name}</span>
-          <ArrowUpRight className="mt-[3px] size-4 shrink-0 -translate-x-1 text-ink-faint opacity-0 transition-[opacity,translate] duration-(--dur-short) ease-(--ease-out) group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:opacity-100" />
+          {name}
         </a>
-        <p className="mt-0.5 truncate text-[13px] text-ink-faint">
+        <p className="truncate text-small text-ink-muted sm:hidden">
           {project.client ? `${project.client} · ` : ""}
-          {findings.length === 0
-            ? "No findings yet"
-            : `${findings.length} finding${findings.length === 1 ? "" : "s"}`}
-          {" · edited "}
-          <time dateTime={project.updatedAt}>{relative(project.updatedAt)}</time>
+          {plural(findings.length, "finding")} · {edited}
         </p>
-        <div className="mt-4 min-h-9 flex-1">
-          {findings.length === 0 ? (
-            <span className="text-[13px] text-ink-faint">
-              Open it to add the first from the library.
-            </span>
-          ) : (
-            <SeverityMix counts={countSeverities(findings)} />
-          )}
-        </div>
-        <div className="relative z-[1] mt-4 flex items-center justify-between gap-2">
-          <a
-            href={href({ name: "project", projectId: project.id, view: "report" })}
-            aria-label={`Report for ${name}`}
-            className="btn btn-raised flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-line-strong bg-surface-1 px-2.5 text-[13px] text-ink hover:border-line-hover [&_svg]:size-4"
-          >
-            <FileText />
-            Report
-          </a>
-          <Menu
-            align="end"
-            width={190}
-            items={[
-              { value: "open", label: "Open", icon: <FolderOpen /> },
-              { value: "rename", label: "Rename", icon: <PencilLine /> },
-              { value: "duplicate", label: "Duplicate", icon: <Copy /> },
-              { value: "export", label: "Export file", icon: <Download /> },
-              { value: "delete", label: "Delete", icon: <Trash2 />, danger: true },
-            ]}
-            onSelect={(v) =>
-              ({
-                open: () => navigate({ name: "project", projectId: project.id, view: "overview" }),
-                rename: onRename,
-                duplicate: onDuplicate,
-                export: onExport,
-                delete: onDelete,
-              })[v]()
-            }
-            trigger={({ toggle, ref, open }) => (
-              <IconButton
-                ref={ref}
-                label={`Actions for ${name}`}
-                aria-expanded={open}
-                onClick={toggle}
-              >
-                <MoreHorizontal />
-              </IconButton>
+        {project.client ? (
+          <p className="truncate text-small text-ink-muted max-sm:hidden md:hidden">
+            {project.client}
+          </p>
+        ) : null}
+      </td>
+      <td className="truncate px-4 text-ink-muted max-md:hidden">{project.client}</td>
+      <td className="px-4 max-sm:hidden">
+        <span className="flex items-center gap-3">
+          <span
+            className={cx(
+              "w-6 shrink-0 tabular-nums",
+              findings.length ? "text-ink" : "text-ink-faint",
             )}
-          />
-        </div>
-      </div>
-    </li>
+          >
+            {findings.length}
+          </span>
+          {/* Each severity that is present, most severe first: its dot, its count and its initial, never the colour alone. */}
+          <span className="flex min-w-0 items-center gap-2.5 overflow-hidden text-small text-ink-muted max-lg:hidden">
+            {SEVERITIES.filter((s) => counts[s] > 0).map((s) => (
+              <span key={s} title={`${counts[s]} ${s}`} className="flex items-center gap-1">
+                <span
+                  aria-hidden="true"
+                  className={cx("size-2 rounded-full", SEVERITY_CLASS[s].dot)}
+                />
+                <span className="tabular-nums">{counts[s]}</span>
+                <span aria-hidden="true" className="text-ink-faint">
+                  {s[0]}
+                </span>
+                <span className="sr-only">{s}</span>
+              </span>
+            ))}
+          </span>
+        </span>
+      </td>
+      <td className="truncate px-4 text-ink-muted max-xl:hidden">
+        {open ? `${open} to review` : null}
+      </td>
+      <td className="truncate px-4 text-ink-muted max-sm:hidden">{edited}</td>
+      <td className="pr-2 text-right">
+        <Menu
+          align="end"
+          width={200}
+          items={[
+            { value: "open", label: "Open", icon: <FolderOpen /> },
+            { value: "preview", label: "Preview and export", icon: <FileDown /> },
+            { value: "rename", label: "Rename", icon: <PencilLine /> },
+            { value: "duplicate", label: "Duplicate", icon: <Copy /> },
+            { value: "export", label: "Export project file", icon: <Download /> },
+            { value: "delete", label: "Delete", icon: <Trash2 />, danger: true },
+          ]}
+          onSelect={(v) =>
+            ({
+              open: () => navigate({ name: "project", projectId: project.id, view: "overview" }),
+              preview: () => navigate({ name: "project", projectId: project.id, view: "report" }),
+              rename: onRename,
+              duplicate: onDuplicate,
+              export: onExport,
+              delete: onDelete,
+            })[v]()
+          }
+          trigger={({ toggle, ref, open: shown }) => (
+            <IconButton
+              ref={ref}
+              label={`Actions for ${name}`}
+              aria-expanded={shown}
+              onClick={toggle}
+              className="relative z-[1]"
+            >
+              <MoreHorizontal />
+            </IconButton>
+          )}
+        />
+      </td>
+    </tr>
   );
 }
 
