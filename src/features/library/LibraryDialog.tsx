@@ -1,32 +1,22 @@
 import { Check, Download, MoreHorizontal, Plus, Search, Upload, X } from "lucide-react";
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { APP_NAME } from "../../brand";
-import { LIBRARY, LIBRARY_KINDS, type LibraryCategory } from "../../data/library";
+import { LIBRARY, type LibraryCategory } from "../../data/library";
 import {
   type CustomEntry,
   copyBuiltIn,
   copyCustom,
   createCustomEntry,
+  entryProblem,
   libraryFile,
 } from "../../data/myLibrary";
 import { download } from "../../data/transfer";
-import { formatScore } from "../../domain/cvss";
-import { SEVERITIES } from "../../domain/types";
-import {
-  Badge,
-  Button,
-  cx,
-  Dialog,
-  EmptyState,
-  IconButton,
-  Menu,
-  SEVERITY_CLASS,
-  SelectButton,
-} from "../../ui/primitives";
-import { TabPanel, Tabs } from "../../ui/Tabs";
+import { Button, cx, Dialog, EmptyState, IconButton, Menu } from "../../ui/primitives";
+import { TabPanel } from "../../ui/Tabs";
 import { toast } from "../../ui/toast";
-import { EntryForm, entryProblem } from "./EntryForm";
+import { EntryForm } from "./EntryForm";
 import { EntryPreview } from "./EntryPreview";
+import { FilterBar } from "./FilterBar";
 import {
   builtInItem,
   bySeverity,
@@ -37,9 +27,9 @@ import {
   kindCounts,
   type LibraryItem,
   NO_FILTERS,
-  SOURCES,
   type Source,
 } from "./items";
+import { Row } from "./LibraryRow";
 import { useMyLibrary } from "./useMyLibrary";
 
 /** Where the library opens: at one entry, in one category or source, or on everything. */
@@ -106,7 +96,6 @@ export function LibraryDialog({
   const ownCount = mine.entries?.length ?? 0;
 
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
-  const clearFilters = () => set(NO_FILTERS);
 
   const scrollTo = (id: string, block: ScrollLogicalPosition = "nearest") =>
     requestAnimationFrame(() =>
@@ -128,7 +117,7 @@ export function LibraryDialog({
     scrollTo(next.id);
   };
 
-  const toggle = (id: string) =>
+  const toggleTick = (id: string) =>
     setTicked((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]));
 
   const add = () => {
@@ -217,7 +206,7 @@ export function LibraryDialog({
       onAdd([highlighted]);
     } else if (!fromSearch && e.key === " " && highlighted) {
       e.preventDefault();
-      toggle(highlighted.id);
+      toggleTick(highlighted.id);
     }
   };
 
@@ -262,12 +251,12 @@ export function LibraryDialog({
                 <Menu
                   align="end"
                   width={200}
-                  trigger={({ toggle: open, ref, open: isOpen }) => (
+                  trigger={({ toggle, ref, open }) => (
                     <IconButton
                       ref={ref}
                       label="Import or export"
-                      onClick={open}
-                      aria-expanded={isOpen}
+                      onClick={toggle}
+                      aria-expanded={open}
                     >
                       <MoreHorizontal />
                     </IconButton>
@@ -314,88 +303,15 @@ export function LibraryDialog({
             editing && "opacity-50",
           )}
         >
-          <div className="h-10 overflow-x-auto border-b border-line px-4 [scrollbar-width:none]">
-            <Tabs
-              id="library-kind"
-              label="Kind of test"
-              value={filters.kind}
-              onChange={(kind) => {
-                set({ kind });
-                setHighlightId(null);
-              }}
-              tabs={(["All", ...LIBRARY_KINDS] as const).map((k) => ({
-                value: k,
-                label: k,
-                badge: (
-                  <span className="text-small font-normal tabular-nums text-ink-faint">
-                    {counts.get(k) ?? 0}
-                  </span>
-                ),
-              }))}
-              className="w-max"
-            />
-          </div>
-          <div className="flex h-10 items-center gap-0.5 overflow-x-auto border-b border-line px-2.5 [scrollbar-width:none]">
-            <Menu
-              value={filters.severity}
-              items={(["Any", ...SEVERITIES] as const).map((s) => ({ value: s, label: s }))}
-              onSelect={(severity) => set({ severity })}
-              trigger={({ toggle: open, ref, open: isOpen }) => (
-                <SelectButton
-                  ref={ref}
-                  open={isOpen}
-                  onClick={open}
-                  label={<FilterLabel name="Severity" value={filters.severity} />}
-                />
-              )}
-            />
-            <Menu
-              value={filters.category}
-              width={240}
-              items={(["Any", ...categories] as const).map((c) => ({ value: c, label: c }))}
-              onSelect={(category) => set({ category })}
-              trigger={({ toggle: open, ref, open: isOpen }) => (
-                <SelectButton
-                  ref={ref}
-                  open={isOpen}
-                  onClick={open}
-                  label={<FilterLabel name="Category" value={filters.category} />}
-                />
-              )}
-            />
-            <Menu
-              value={filters.source}
-              items={SOURCES.map((s) => ({
-                value: s,
-                label: s,
-                detail: s === "Mine" ? String(ownCount) : undefined,
-              }))}
-              onSelect={(source) => set({ source })}
-              trigger={({ toggle: open, ref, open: isOpen }) => (
-                <SelectButton
-                  ref={ref}
-                  open={isOpen}
-                  onClick={open}
-                  label={<FilterLabel name="Source" value={filters.source} />}
-                />
-              )}
-            />
-            {hasFilters(filters) ? (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="h-control-sm shrink-0 rounded-control px-2 text-ui text-accent transition-colors duration-(--dur-press) hover:bg-hover"
-              >
-                Clear filters
-              </button>
-            ) : null}
-            <p
-              className="ml-auto shrink-0 pl-3 pr-1.5 text-small tabular-nums text-ink-faint"
-              aria-live="polite"
-            >
-              {results.length} of {items.length}
-            </p>
-          </div>
+          <FilterBar
+            filters={filters}
+            onChange={set}
+            counts={counts}
+            categories={categories}
+            ownCount={ownCount}
+            shown={results.length}
+            total={items.length}
+          />
         </div>
 
         <div className="flex min-h-0 flex-1">
@@ -484,7 +400,7 @@ export function LibraryDialog({
                         setHighlightId(item.id);
                         setReading(true);
                       }}
-                      onToggle={() => toggle(item.id)}
+                      onToggle={() => toggleTick(item.id)}
                       onAdd={() => onAdd([item])}
                     />
                   ))}
@@ -527,12 +443,9 @@ export function LibraryDialog({
                 item={highlighted}
                 inReport={inReport.has(highlighted.title.trim().toLowerCase())}
                 onBack={() => setReading(false)}
-                onEdit={() =>
-                  highlighted.source === "mine" &&
-                  setEditing({ draft: highlighted.entry, isNew: false })
-                }
+                onEdit={(entry) => setEditing({ draft: entry, isNew: false })}
                 onDuplicate={() => void duplicate(highlighted)}
-                onDelete={() => highlighted.source === "mine" && void remove(highlighted.entry)}
+                onDelete={(entry) => void remove(entry)}
               />
             ) : null}
           </section>
@@ -592,91 +505,5 @@ export function LibraryDialog({
         </footer>
       </div>
     </Dialog>
-  );
-}
-
-function FilterLabel({ name, value }: { name: string; value: string }) {
-  const set = value !== "Any" && value !== "All";
-  return (
-    <span className="whitespace-nowrap">
-      <span className="text-ink-muted">{name}:</span>{" "}
-      <span className={cx(set && "font-medium text-accent")}>{value}</span>
-    </span>
-  );
-}
-
-/** One entry in the list: a box to tick it, its title and place, and its score. */
-function Row({
-  item,
-  highlighted,
-  ticked,
-  inReport,
-  onHighlight,
-  onToggle,
-  onAdd,
-}: {
-  item: LibraryItem;
-  highlighted: boolean;
-  ticked: boolean;
-  inReport: boolean;
-  onHighlight: () => void;
-  onToggle: () => void;
-  onAdd: () => void;
-}) {
-  return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the listbox around it takes the keys
-    <div
-      id={`library-option-${item.id}`}
-      data-id={item.id}
-      role="option"
-      aria-selected={ticked}
-      // The listbox holds the focus and points at the highlighted option.
-      tabIndex={-1}
-      onClick={onHighlight}
-      onDoubleClick={onAdd}
-      className={cx(
-        "group flex cursor-default items-start gap-2 rounded-control px-1.5 py-1.5 transition-colors duration-(--dur-press)",
-        highlighted ? "bg-press" : "hover:bg-hover",
-      )}
-    >
-      {/* A pointer shortcut for Space on the option. */}
-      <span
-        aria-hidden="true"
-        data-tick
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggle();
-        }}
-        onDoubleClick={(e) => e.stopPropagation()}
-        className="flex size-5 shrink-0 cursor-pointer items-center justify-center"
-      >
-        <span
-          className={cx(
-            "flex size-4 items-center justify-center rounded-[4px] border transition-colors duration-(--dur-press)",
-            ticked
-              ? "border-accent bg-accent text-ink-inverse"
-              : "border-line-strong bg-surface-1 group-hover:border-line-hover",
-          )}
-        >
-          {ticked ? <Check className="size-3" strokeWidth={3} /> : null}
-        </span>
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-ui text-ink">{item.title || "Untitled entry"}</span>
-        <span className="flex min-w-0 items-center gap-1.5 text-small text-ink-faint">
-          <span className="truncate">{[item.kind, item.category].filter(Boolean).join(" · ")}</span>
-          {item.source === "mine" ? <Badge>Mine</Badge> : null}
-          {inReport ? <Badge>In report</Badge> : null}
-        </span>
-      </span>
-      <span
-        className={cx(
-          "mt-0.5 shrink-0 font-mono text-small font-semibold tabular-nums",
-          item.score && SEVERITY_CLASS[item.score.severity].text,
-        )}
-      >
-        {item.score ? formatScore(item.score.score) : ""}
-      </span>
-    </div>
   );
 }

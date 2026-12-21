@@ -77,7 +77,11 @@ export function Toaster() {
           {t.action ? (
             <button
               type="button"
-              onClick={t.action.run}
+              onClick={() => {
+                t.action?.run();
+                toasts = toasts.filter((x) => x.id !== t.id);
+                emit();
+              }}
               className="pointer-events-auto -my-1 -mr-2 ml-1 h-control-sm shrink-0 rounded-control px-2 font-medium text-accent transition-colors duration-(--dur-press) hover:bg-hover"
             >
               {t.action.label}

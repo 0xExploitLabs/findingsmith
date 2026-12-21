@@ -2,10 +2,10 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import * as db from "../../data/db";
 import { LIBRARY } from "../../data/library";
-import { type CustomEntry, entryFromFinding, originOf } from "../../data/myLibrary";
+import { type CustomEntry, entryFromFinding, entryProblem, originOf } from "../../data/myLibrary";
 import type { Finding } from "../../domain/types";
 import { Button, Dialog } from "../../ui/primitives";
-import { EntryForm, entryProblem } from "./EntryForm";
+import { EntryForm } from "./EntryForm";
 
 /**
  * A finding about to become a library entry of your own, every field editable.
