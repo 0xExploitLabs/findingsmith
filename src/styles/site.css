@@ -37,6 +37,11 @@
   box-shadow: var(--shadow-page);
 }
 
+/* Held in place, the run's pages leave through a soft edge beside the words. */
+.report-run.overflow-hidden {
+  mask-image: linear-gradient(to right, transparent, #000 40px);
+}
+
 /* How it works: each step's picture is cropped at the foot of its box, fading out. */
 .step-shot {
   mask-image: linear-gradient(to bottom, #000 70%, transparent);

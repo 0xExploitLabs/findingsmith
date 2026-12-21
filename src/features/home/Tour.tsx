@@ -93,7 +93,7 @@ function Step({
     >
       {/* The picture is cropped to the same height in every step. */}
       <div className="step-shot relative h-[232px] overflow-hidden px-6 pt-6">{children}</div>
-      <div className="border-t border-line bg-surface-1 p-5">
+      <div className="flex-1 border-t border-line bg-surface-1 p-5">
         <h3 className="flex items-baseline gap-2.5 text-[16px] font-semibold tracking-[-0.01em]">
           <span className="font-mono text-[12px] font-medium text-ink-faint">{n}</span>
           {title}
@@ -112,7 +112,8 @@ function FindingPage() {
   }, []);
   const sections = useMemo(() => splitSections(SAMPLE_BODY), []);
   return (
-    <div aria-hidden="true" className="mx-auto max-w-[360px]">
+    // Large enough to read, so only its top left shows.
+    <div aria-hidden="true" className="w-[460px]">
       <ReportSheet
         title={SAMPLE_TITLE}
         score={score}
@@ -170,7 +171,6 @@ const FEATURES: { id?: string; title: string; text: string; shot: ReactNode }[] 
     shot: (
       <Shot
         width={360}
-        max={1.2}
         alt="The checks: three to review, including a missing remediation and a leftover TODO."
       >
         <ChecksShot />
