@@ -24,7 +24,7 @@ import { useEffect, useRef } from "react";
 import { storeImage } from "../../data/assets";
 import { headingLines } from "../../markdown/sections";
 import { toast } from "../../ui/toast";
-import { blockEdges } from "./blockEdges";
+import { blockEdges, focusCellAt } from "./blockEdges";
 import { CODE_LANGUAGES } from "./codeLang";
 import { livePreview, type SectionHints } from "./livePreview";
 import { htmlToMarkdown } from "./pasteHtml";
@@ -644,7 +644,7 @@ export function DocEditor({
         },
         revealText(text) {
           const from = v.state.doc.toString().indexOf(text);
-          if (from < 0) return;
+          if (from < 0 || focusCellAt(v, from)) return;
           v.dispatch({
             selection: { anchor: from, head: from + text.length },
             effects: EditorView.scrollIntoView(from, { y: "center" }),
