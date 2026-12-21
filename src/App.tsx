@@ -1,10 +1,14 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { requestPersistence } from "./data/db";
 import { Home } from "./features/home/Home";
 import { Projects } from "./features/projects/Projects";
-import { Workspace } from "./features/workspace/Workspace";
 import { useRoute } from "./state/router";
 import { Toaster } from "./ui/toast";
+
+// The writing screens carry the Markdown editor: the landing page loads without them.
+const Workspace = lazy(() =>
+  import("./features/workspace/Workspace").then((m) => ({ default: m.Workspace })),
+);
 
 export function App() {
   const route = useRoute();
@@ -18,7 +22,9 @@ export function App() {
       ) : route.name === "projects" ? (
         <Projects />
       ) : (
-        <Workspace key={route.projectId} route={route} />
+        <Suspense fallback={null}>
+          <Workspace key={route.projectId} route={route} />
+        </Suspense>
       )}
       <Toaster />
     </>

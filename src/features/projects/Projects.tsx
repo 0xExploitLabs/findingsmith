@@ -3,8 +3,11 @@ import {
   Copy,
   Download,
   FileText,
+  FileUp,
+  FolderOpen,
   MoreHorizontal,
   PencilLine,
+  Plus,
   Search,
   Trash2,
 } from "lucide-react";
@@ -16,21 +19,42 @@ import { findingRef } from "../../domain/numbering";
 import { compareFindings, rate, SEVERITY_HEX } from "../../domain/severity";
 import type { Project } from "../../domain/types";
 import { isHexColor, onColor } from "../../pdf/palette";
-import { href } from "../../state/router";
+import { href, navigate } from "../../state/router";
 import { useConfirm } from "../../ui/Confirm";
-import { PixelCorner } from "../../ui/motion";
 import { SheetMark } from "../../ui/Plot";
-import { Button, Dialog, Field, IconButton, Menu, TextInput } from "../../ui/primitives";
+import {
+  Button,
+  Dialog,
+  Field,
+  IconButton,
+  Menu,
+  SelectButton,
+  TextInput,
+} from "../../ui/primitives";
 import { countSeverities, SeverityMix } from "../../ui/SeverityMix";
 import { toast } from "../../ui/toast";
+import { SiteShell, siteButton } from "./SiteShell";
 import {
   duplicateProject,
   type ProjectRow,
   relative,
-  SiteShell,
   useProjectActions,
   useProjects,
 } from "./shared";
+
+const SORTS = [
+  { value: "edited", label: "Last edited" },
+  { value: "name", label: "Name" },
+  { value: "client", label: "Client" },
+] as const;
+type Sort = (typeof SORTS)[number]["value"];
+
+/** The search field shows once there are more projects than fit on a screen. */
+const SEARCH_FROM = 9;
+
+const byText = (a: string, b: string) =>
+  // Empty last, then in the reader's alphabetical order.
+  !a !== !b ? (a ? -1 : 1) : a.localeCompare(b, undefined, { sensitivity: "base" });
 
 /** Every project in this browser: open one to write, or go straight to its report. */
 export function Projects() {
@@ -38,6 +62,7 @@ export function Projects() {
   const actions = useProjectActions();
   const { confirm, dialog } = useConfirm();
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("edited");
   const [renaming, setRenaming] = useState<Project | null>(null);
 
   useEffect(() => {
@@ -45,12 +70,16 @@ export function Projects() {
   }, []);
 
   const shown = useMemo(() => {
+    if (!rows) return rows;
     const q = query.trim().toLowerCase();
-    if (!rows || !q) return rows;
-    return rows.filter(({ project }) =>
-      `${project.name} ${project.client}`.toLowerCase().includes(q),
-    );
-  }, [rows, query]);
+    const found = q
+      ? rows.filter(({ project }) => `${project.name} ${project.client}`.toLowerCase().includes(q))
+      : [...rows];
+    // The rows come newest first, which is "Last edited"; a stable sort keeps that as the tie-break.
+    if (sort === "name") found.sort((a, b) => byText(a.project.name, b.project.name));
+    if (sort === "client") found.sort((a, b) => byText(a.project.client, b.project.client));
+    return found;
+  }, [rows, query, sort]);
 
   const remove = ({ project, findings }: ProjectRow) =>
     confirm({
@@ -76,49 +105,92 @@ export function Projects() {
 
   return (
     <SiteShell current="projects" projectCount={rows?.length ?? null} onNewProject={actions.create}>
-      <section className="mx-auto max-w-[1240px] animate-rise px-6 pb-24 pt-8 sm:pt-12">
-        <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
+      <section className="mx-auto max-w-[1240px] px-6 pb-24 pt-8 sm:pt-12">
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-5">
           <div className="min-w-[16rem] flex-1">
             <h1 className="font-display text-[56px] italic leading-none tracking-[-0.02em] sm:text-[72px]">
               Projects
             </h1>
             <p className="mt-3 text-[14.5px] text-ink-muted">
-              One project per report. Open one to write, or go straight to its PDF.
+              One project per report, stored in this browser.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
-            {actions.newButton}
-            {actions.importButton}
+            <button type="button" onClick={actions.create} className={siteButton("solid")}>
+              <Plus aria-hidden="true" />
+              New project
+            </button>
+            <button type="button" onClick={actions.pickFile} className={siteButton("soft")}>
+              <FileUp aria-hidden="true" />
+              Import project file
+            </button>
           </div>
         </div>
 
         {rows === null ? null : rows.length === 0 ? (
-          <div className="mt-10 flex flex-col items-center rounded-2xl bg-surface-1 px-6 py-16 text-center">
-            <SheetMark className="size-20" />
+          <div className="mt-10 flex flex-col items-center rounded-dialog border border-line bg-surface-1 px-6 py-16 text-center">
+            <SheetMark className="size-16" />
             <h2 className="mt-4 text-[16px] font-semibold">No projects yet</h2>
-            <p className="mt-1 max-w-[44ch] text-[13.5px] text-ink-muted">
-              A project holds one engagement: its scope, its findings and the report. Create one, or
-              drop a project file anywhere on this page.
+            <p className="mt-1 max-w-[44ch] text-[14px] text-ink-muted">
+              Start a report, or drop a project file anywhere on this page.
             </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-2.5">{actions.newButton}</div>
+            <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+              <button type="button" onClick={actions.create} className={siteButton("solid")}>
+                <Plus aria-hidden="true" />
+                New project
+              </button>
+              <button type="button" onClick={actions.pickFile} className={siteButton("soft")}>
+                <FileUp aria-hidden="true" />
+                Import project file
+              </button>
+            </div>
           </div>
         ) : (
           <>
-            {rows.length > 4 ? (
-              <label className="mt-8 flex h-9 max-w-[320px] items-center gap-2 rounded-lg border border-line-strong bg-surface-1 px-3 text-ink-faint focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-accent">
-                <Search className="size-4 shrink-0" />
-                <span className="sr-only">Filter projects</span>
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Filter by name or client"
-                  spellCheck={false}
-                  autoComplete="off"
-                  className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-faint"
-                />
-              </label>
-            ) : null}
-            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-10 flex flex-wrap items-center gap-2 border-b border-line pb-3">
+              {rows.length >= SEARCH_FROM ? (
+                <label className="flex h-control w-full max-w-[320px] items-center gap-2 rounded-control border border-line-strong bg-surface-1 px-2.5 text-ink-faint transition-colors duration-(--dur-press) hover:border-line-hover focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-accent">
+                  <Search aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="sr-only">Search projects</span>
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search by name or client"
+                    spellCheck={false}
+                    autoComplete="off"
+                    className="min-w-0 flex-1 bg-transparent text-ui text-ink outline-none placeholder:text-ink-faint"
+                  />
+                </label>
+              ) : null}
+              <p className="text-ui text-ink-muted">
+                {rows.length} {rows.length === 1 ? "project" : "projects"}
+              </p>
+              <Menu
+                align="end"
+                width={180}
+                value={sort}
+                heading="Sort by"
+                items={[...SORTS]}
+                onSelect={setSort}
+                trigger={({ toggle, ref, open }) => (
+                  <SelectButton
+                    ref={ref}
+                    open={open}
+                    onClick={toggle}
+                    aria-label={`Sort by: ${SORTS.find((s) => s.value === sort)?.label}`}
+                    className="ml-auto"
+                    label={
+                      <span>
+                        <span className="text-ink-muted">Sort by:</span>{" "}
+                        {SORTS.find((s) => s.value === sort)?.label}
+                      </span>
+                    }
+                  />
+                )}
+              />
+            </div>
+            <ul aria-label="Projects" className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {shown?.map((row) => (
                 <Card
                   key={row.project.id}
@@ -136,14 +208,14 @@ export function Projects() {
               ))}
             </ul>
             {shown?.length === 0 ? (
-              <p className="py-10 text-[13.5px] text-ink-faint">
+              <p className="py-10 text-[14px] text-ink-faint">
                 No project matches “{query.trim()}”.
               </p>
             ) : null}
           </>
         )}
       </section>
-      {actions.dialog}
+      {actions.parts}
       {dialog}
       <RenameDialog project={renaming} onClose={() => setRenaming(null)} onDone={reload} />
     </SiteShell>
@@ -156,8 +228,7 @@ const STACK = 3;
 /**
  * One project as the report it will become: its cover in miniature with a
  * page behind it for each of its gravest findings, then its name, what it
- * holds and the way to its PDF. The pages fan out under the pointer and shift
- * with it, the far ones most.
+ * holds and the way to its PDF.
  */
 function Card({
   row: { project, findings },
@@ -176,21 +247,7 @@ function Card({
   const accent = isHexColor(project.accent) ? project.accent : "#036877";
   const pages = useMemo(() => [...findings].sort(compareFindings).slice(0, STACK), [findings]);
   return (
-    <li
-      className="group relative flex flex-col overflow-hidden rounded-2xl bg-surface-1 transition-[translate,box-shadow] duration-(--dur-medium) ease-(--ease-out) hover:-translate-y-1 hover:shadow-page"
-      onPointerMove={(e) => {
-        if (e.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches)
-          return;
-        const box = e.currentTarget.getBoundingClientRect();
-        const style = e.currentTarget.style;
-        style.setProperty("--mx", (((e.clientX - box.left) / box.width) * 2 - 1).toFixed(3));
-        style.setProperty("--my", (((e.clientY - box.top) / box.height) * 2 - 1).toFixed(3));
-      }}
-      onPointerLeave={(e) => {
-        e.currentTarget.style.removeProperty("--mx");
-        e.currentTarget.style.removeProperty("--my");
-      }}
-    >
+    <li className="group relative flex flex-col overflow-hidden rounded-dialog border border-line bg-surface-1 transition-[border-color,box-shadow] duration-(--dur-press) hover:border-line-hover hover:shadow-page">
       <div
         aria-hidden="true"
         data-pages={pages.length}
@@ -251,12 +308,11 @@ function Card({
           </div>
         </div>
       </div>
-      <PixelCorner corner="br" />
 
       <div className="flex flex-1 flex-col p-5">
         <a
           href={href({ name: "project", projectId: project.id, view: "overview" })}
-          className="flex items-start gap-1.5 rounded-sm text-[16px] font-semibold leading-snug tracking-[-0.01em] text-ink after:absolute after:inset-0 after:rounded-2xl"
+          className="flex items-start gap-1.5 rounded-sm text-[16px] font-semibold leading-snug tracking-[-0.01em] text-ink after:absolute after:inset-0 after:rounded-dialog"
         >
           <span className="line-clamp-2">{name}</span>
           <ArrowUpRight className="mt-[3px] size-4 shrink-0 -translate-x-1 text-ink-faint opacity-0 transition-[opacity,translate] duration-(--dur-short) ease-(--ease-out) group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:opacity-100" />
@@ -291,19 +347,20 @@ function Card({
             align="end"
             width={190}
             items={[
+              { value: "open", label: "Open", icon: <FolderOpen /> },
               { value: "rename", label: "Rename", icon: <PencilLine /> },
               { value: "duplicate", label: "Duplicate", icon: <Copy /> },
               { value: "export", label: "Export file", icon: <Download /> },
               { value: "delete", label: "Delete", icon: <Trash2 />, danger: true },
             ]}
             onSelect={(v) =>
-              v === "rename"
-                ? onRename()
-                : v === "duplicate"
-                  ? onDuplicate()
-                  : v === "export"
-                    ? onExport()
-                    : onDelete()
+              ({
+                open: () => navigate({ name: "project", projectId: project.id, view: "overview" }),
+                rename: onRename,
+                duplicate: onDuplicate,
+                export: onExport,
+                delete: onDelete,
+              })[v]()
             }
             trigger={({ toggle, ref, open }) => (
               <IconButton

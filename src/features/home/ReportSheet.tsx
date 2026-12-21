@@ -13,11 +13,12 @@ import { Preview } from "../editor/Preview";
    the same type, because A4 at phone width would be too small to read. */
 const A4 = { width: 595.28, height: 841.89, margin: 56 };
 const NARROW = { width: 330, height: 467, margin: 22 };
-type PageSize = typeof A4;
+export type PageSize = typeof A4;
 
 /* Small labels print in a fainter grey; on screen they take the muted one, which
    reads at this size. */
-const LABEL = "text-[6.8px] font-bold uppercase leading-[1.2] tracking-[0.9px] text-ink-muted";
+export const LABEL =
+  "text-[6.8px] font-bold uppercase leading-[1.2] tracking-[0.9px] text-ink-muted";
 
 /** Who the sample report is for and by: the same on every page of it. */
 export interface ReportParties {
@@ -27,14 +28,14 @@ export interface ReportParties {
   classification: string;
 }
 
-type Fit = "fit" | "a4";
+export type Fit = "fit" | "a4";
 
 /**
  * A sheet of the report at the width it is given: paper white, set in the
  * report's own faces, and at least one page tall. "fit" narrows the page on a
  * small screen; "a4" always keeps the full page.
  */
-function Sheet({
+export function Sheet({
   as: Tag = "div",
   size = "fit",
   name,
@@ -94,7 +95,7 @@ function Sheet({
 }
 
 /** The running head and the folio every page after the cover carries. */
-function Chrome({
+export function Chrome({
   page,
   parties,
   folio,
@@ -127,18 +128,27 @@ function Chrome({
   );
 }
 
-function Pill({ severity }: { severity: Severity }) {
+/** The severity badge. `small` is the size the PDF uses inside a table row. */
+export function Pill({ severity, small }: { severity: Severity; small?: boolean }) {
   const color = SEVERITY_HEX[severity];
   return (
     <span
       key={severity}
-      className="animate-in flex items-center gap-[4.5px] rounded-[2.5px] px-[7px] py-[3px] text-[7.8px] font-bold uppercase leading-[1.2] tracking-[0.4px]"
+      className={cx(
+        "animate-in flex items-center rounded-[2.5px] font-bold uppercase leading-[1.2] tracking-[0.4px]",
+        small
+          ? "gap-[3.5px] px-[5px] py-[2px] text-[7px]"
+          : "gap-[4.5px] px-[7px] py-[3px] text-[7.8px]",
+      )}
       style={{
         backgroundColor: tint(color, 0.86),
         color: severity === "Medium" ? MEDIUM_TEXT : color,
       }}
     >
-      <span className="size-[5.5px] rounded-[1px]" style={{ backgroundColor: color }} />
+      <span
+        className={cx("rounded-[1px]", small ? "size-[4.5px]" : "size-[5.5px]")}
+        style={{ backgroundColor: color }}
+      />
       {severity}
     </span>
   );
@@ -402,7 +412,7 @@ export interface ContentsEntry {
 export function ReportContents({
   parties,
   entries,
-  folio = "2 / 12",
+  folio = "3 / 12",
   page,
   size = "fit",
   className,
