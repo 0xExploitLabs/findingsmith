@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useRef } from "react";
 import { useScheme } from "../state/scheme";
+import { reducedMotion } from "./motion";
 import { cx } from "./primitives";
-import { reducedMotion } from "./scroll";
 
 /**
  * Where the field is dense: "cloud" gathers in uneven masses around whatever
