@@ -241,9 +241,18 @@ function inCode(state: EditorState, pos: number): boolean {
   return false;
 }
 
-async function insertImages(view: EditorView, projectId: string, files: File[], pos?: number) {
+async function insertImages(
+  view: EditorView,
+  projectId: string | null,
+  files: File[],
+  pos?: number,
+) {
   const images = files.filter((f) => f.type.startsWith("image/"));
   if (images.length === 0) return;
+  if (!projectId) {
+    toast("A library entry holds text only. Add images to the finding.", "error");
+    return;
+  }
   try {
     const refs: string[] = [];
     for (const file of images) {
@@ -489,7 +498,8 @@ export function DocEditor({
 }: {
   value: string;
   onChange: (value: string) => void;
-  projectId: string;
+  /** Where pasted images are stored; null where text only is kept, as in a library entry. */
+  projectId: string | null;
   placeholder?: string;
   label: string;
   autoFocus?: boolean;

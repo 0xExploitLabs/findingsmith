@@ -628,17 +628,26 @@ export function Menu<T extends string>({
 export function SelectButton({
   label,
   open,
+  field,
   className,
   ...rest
-}: ComponentProps<"button"> & { label: ReactNode; open: boolean }) {
+}: ComponentProps<"button"> & {
+  label: ReactNode;
+  open: boolean;
+  /** Bordered and full width, as a form field beside a `TextInput`. */
+  field?: boolean;
+}) {
   return (
     <button
       type="button"
       aria-expanded={open}
       {...rest}
       className={cx(
-        "inline-flex h-control-sm items-center gap-1 rounded-control px-2 text-ui text-ink transition-colors duration-(--dur-press) hover:bg-hover",
-        open && "bg-hover",
+        "inline-flex items-center gap-1 rounded-control text-ui text-ink transition-colors duration-(--dur-press)",
+        field
+          ? "h-control w-full justify-between border border-line-strong bg-surface-1 px-2.5 hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent"
+          : "h-control-sm px-2 hover:bg-hover",
+        open && (field ? "border-line-hover" : "bg-hover"),
         className,
       )}
     >

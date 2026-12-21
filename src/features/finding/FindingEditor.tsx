@@ -1,4 +1,5 @@
 import {
+  BookPlus,
   Bug,
   CircleCheck,
   CircleDot,
@@ -109,12 +110,14 @@ export function FindingEditor({
   onChange,
   onDuplicate,
   onDelete,
+  onSaveToLibrary,
 }: {
   finding: Finding;
   reference: string;
   onChange: (patch: Partial<Finding>) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onSaveToLibrary: () => void;
 }) {
   const [notesOpen, setNotesOpen] = useState(!!finding.notes.trim());
   const editor = useRef<DocController | null>(null);
@@ -123,6 +126,7 @@ export function FindingEditor({
   const change = useEvent(onChange);
   const duplicate = useEvent(onDuplicate);
   const remove = useEvent(onDelete);
+  const saveToLibrary = useEvent(onSaveToLibrary);
   const toggleNotes = useCallback(() => setNotesOpen((o) => !o), []);
 
   // What the finding still needs is read from the write-up, which means
@@ -158,6 +162,7 @@ export function FindingEditor({
           onChange={change}
           onDuplicate={duplicate}
           onDelete={remove}
+          onSaveToLibrary={saveToLibrary}
         />
 
         <div className="mt-6 border-t border-line pt-7">
@@ -214,6 +219,7 @@ interface HeadProps {
   onChange: (patch: Partial<Finding>) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onSaveToLibrary: () => void;
 }
 
 /** A finding above its write-up: its number, title and properties. */
@@ -227,6 +233,7 @@ const Head = memo(
     onChange,
     onDuplicate,
     onDelete,
+    onSaveToLibrary,
   }: HeadProps) {
     const [override, setOverride] = useState<Severity | null>(null);
     const [justAdded, setJustAdded] = useState<PropertyKey | null>(null);
@@ -313,9 +320,12 @@ const Head = memo(
             )}
             items={[
               { value: "duplicate", label: "Duplicate", icon: <Copy /> },
+              { value: "library", label: "Save to library", icon: <BookPlus /> },
               { value: "delete", label: "Delete finding", icon: <Trash2 />, danger: true },
             ]}
-            onSelect={(v) => (v === "duplicate" ? onDuplicate() : onDelete())}
+            onSelect={(v) =>
+              v === "duplicate" ? onDuplicate() : v === "library" ? onSaveToLibrary() : onDelete()
+            }
           />
         </div>
 

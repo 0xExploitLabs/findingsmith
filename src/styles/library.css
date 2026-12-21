@@ -133,3 +133,22 @@
 .prose-md img[data-missing] {
   display: none;
 }
+
+/* A write-up read in the library preview, set as the finding it becomes: body and section heading tokens. */
+.prose-md.prose-doc {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+}
+.prose-md.prose-doc h2 {
+  font-size: var(--text-section);
+  line-height: var(--text-section--line-height);
+  font-weight: var(--text-section--font-weight);
+  letter-spacing: -0.01em;
+  margin-top: 28px;
+}
+.prose-md.prose-doc h2 + * {
+  margin-top: 6px;
+}
+.prose-md.prose-doc > h2:first-child {
+  margin-top: 0;
+}
