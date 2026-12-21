@@ -4,7 +4,7 @@ import { rate } from "../../domain/severity";
 import { isRetest } from "../../domain/status";
 import type { Finding, Project } from "../../domain/types";
 import { findSection, proseLines, splitSections } from "../../markdown/sections";
-import { type FocusTarget, requestFocus } from "../../state/focus";
+import { type FieldName, type FocusTarget, requestFocus } from "../../state/focus";
 import { href } from "../../state/router";
 
 export interface Check {
@@ -119,7 +119,7 @@ export function reportChecks(
   });
   const nameOf = (f: Finding) => refs.get(f.id) || f.title || "A finding";
 
-  const field = (id: string, label: string, value: string) =>
+  const field = (id: FieldName, label: string, value: string) =>
     list.push({ id, ok: !!value.trim(), label, ...toDetails({ field: id }) });
   field("client", "Client is set", project.client);
   field("preparedBy", "Prepared by is set", project.preparedBy);

@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { APPROACHES, CLASSIFICATIONS, type Project, type VersionEntry } from "../../domain/types";
 import { addVersion } from "../../domain/versions";
-import { fieldId } from "../../state/focus";
+import { type FieldName, fieldId } from "../../state/focus";
 import { IconButton, Menu, PropertyRow, SelectButton } from "../../ui/primitives";
 import { RailSection } from "../../ui/Rail";
 import { AddButton, DateInput, InlineText } from "./DocParts";
@@ -159,7 +159,7 @@ function Row({
   children,
 }: {
   label: string;
-  field?: string;
+  field?: FieldName;
   children: (id: string) => ReactNode;
 }) {
   const generated = useId();
