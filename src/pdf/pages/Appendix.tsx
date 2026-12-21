@@ -2,7 +2,7 @@ import { Text, View } from "@react-pdf/renderer";
 import { RATING_SCALE } from "../../domain/cvss";
 import type { Severity } from "../../domain/types";
 import { Flow } from "../markdown";
-import { INK, MONO, MUTED } from "../theme";
+import { INK, MONO, MUTED, TYPE } from "../theme";
 import { Grid, SectionTitle, SeverityPill } from "./parts";
 
 const GUIDANCE: Record<Severity, string> = {
@@ -30,10 +30,10 @@ export function Appendix({ accent }: { accent: string }) {
           head={["Severity", "CVSS score", "Guidance"]}
           rows={RATING_SCALE.map((r) => [
             <SeverityPill key="s" severity={r.severity} />,
-            <Text key="r" style={{ fontFamily: MONO, fontSize: 8.6 }}>
+            <Text key="r" style={{ fontFamily: MONO, fontSize: TYPE.code }}>
               {r.range}
             </Text>,
-            <Text key="e" style={{ fontSize: 8.4, color: MUTED, lineHeight: 1.45 }}>
+            <Text key="e" style={{ fontSize: TYPE.small, color: MUTED, lineHeight: 1.45 }}>
               {GUIDANCE[r.severity]}
             </Text>,
           ])}

@@ -12,6 +12,9 @@ export const Marked = View as unknown as ComponentType<
   ComponentProps<typeof View> & { bookmark?: string }
 >;
 
+/** The least height of a table row, in points: a line of a cell and its padding. */
+const GRID_ROW = 24;
+
 export const PAGE = { width: 595.28, height: 841.89, marginX: 56, top: 70, bottom: 64 };
 export const COLUMN = PAGE.width - PAGE.marginX * 2;
 
@@ -92,7 +95,7 @@ export function PageChrome({ project, accent }: { project: Project; accent: stri
         <Text style={{ fontSize: 7.4, color: MUTED }}>{project.preparedBy}</Text>
         <Text
           style={{ fontSize: 7.4, color: MUTED }}
-          render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`}
+          render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`}
         />
       </View>
     </>
@@ -200,6 +203,11 @@ export function Prose({
   );
 }
 
+/**
+ * A table of the report's own: a ruled head, repeated at the top of every
+ * page the table runs onto and kept with at least its first two rows, and
+ * rows that never break, their cells centred on one line.
+ */
 export function Grid({
   widths,
   head,
@@ -210,10 +218,14 @@ export function Grid({
   rows: ReactNode[][];
 }) {
   return (
-    <View style={{ borderTopWidth: 1.2, borderTopColor: INK }}>
+    <View>
       <View
+        fixed
+        minPresenceAhead={GRID_ROW * 2}
         style={{
           flexDirection: "row",
+          borderTopWidth: 1.2,
+          borderTopColor: INK,
           backgroundColor: WASH,
           borderBottomWidth: 0.75,
           borderBottomColor: RULE,
@@ -259,7 +271,9 @@ export function Grid({
               key={c}
               style={{
                 width: `${(widths[c] ?? 0) * 100}%`,
-                paddingVertical: 6.5,
+                minHeight: GRID_ROW,
+                justifyContent: "center",
+                paddingVertical: 5,
                 paddingRight: 8,
                 paddingLeft: c === 0 ? 6 : 0,
               }}
@@ -269,6 +283,56 @@ export function Grid({
           ))}
         </View>
       ))}
+    </View>
+  );
+}
+
+/** The width of the label column of a property table, in points: "Affected assets" fits. */
+const LABEL_COLUMN = 96;
+
+/**
+ * A table of properties, each a label in its own column and a value beside
+ * it, ruled like the report's other tables: the document properties and the
+ * rows under a finding's score.
+ */
+export function PropertyTable({ children }: { children: ReactNode }) {
+  return <View style={{ borderTopWidth: 1.2, borderTopColor: INK }}>{children}</View>;
+}
+
+export function PropertyRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View
+      wrap={false}
+      style={{
+        flexDirection: "row",
+        paddingVertical: 6,
+        borderBottomWidth: 0.75,
+        borderBottomColor: RULE,
+      }}
+    >
+      <Text
+        style={{
+          width: LABEL_COLUMN,
+          flexShrink: 0,
+          paddingLeft: 6,
+          paddingRight: 8,
+          paddingTop: 1.6,
+          fontSize: TYPE.label,
+          color: MUTED,
+          fontWeight: 700,
+          letterSpacing: 0.8,
+          textTransform: "uppercase",
+        }}
+      >
+        {label}
+      </Text>
+      <View style={{ flex: 1 }}>
+        {typeof children === "string" ? (
+          <Text style={{ fontSize: TYPE.small, color: INK }}>{children}</Text>
+        ) : (
+          children
+        )}
+      </View>
     </View>
   );
 }

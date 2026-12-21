@@ -1,7 +1,8 @@
 import { Link, Page, Text, View } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
-import { INK, MONO, MUTED, RULE, SANS } from "../theme";
-import { COLUMN, pageStyle, SectionTitle } from "./parts";
+import type { Severity } from "../../domain/types";
+import { INK, MONO, MUTED, RULE, SANS, TYPE } from "../theme";
+import { COLUMN, pageStyle, SectionTitle, SeverityPill } from "./parts";
 
 /** A line of the contents: a numbered section, or a finding under "Detailed findings". */
 export interface ContentsEntry {
@@ -9,6 +10,8 @@ export interface ContentsEntry {
   label: string;
   num: string;
   level: 0 | 1;
+  /** A finding's severity, printed beside it. */
+  severity?: Severity;
 }
 
 /** The contents, each line linked to its section, with the page numbers of the first pass. */
@@ -35,6 +38,7 @@ export function Contents({
             style={{ textDecoration: "none", color: INK }}
           >
             <View
+              wrap={false}
               style={{
                 flexDirection: "row",
                 alignItems: "flex-end",
@@ -75,8 +79,19 @@ export function Contents({
                   marginBottom: 3,
                 }}
               />
+              {entry.severity ? (
+                <View style={{ width: 62, marginBottom: -0.5 }}>
+                  <SeverityPill severity={entry.severity} small />
+                </View>
+              ) : null}
               <Text
-                style={{ fontFamily: SANS, fontSize: entry.level === 0 ? 10 : 8.6, color: MUTED }}
+                style={{
+                  width: 24,
+                  textAlign: "right",
+                  fontFamily: SANS,
+                  fontSize: entry.level === 0 ? 10 : TYPE.small,
+                  color: MUTED,
+                }}
               >
                 {pages[entry.id] ?? " "}
               </Text>

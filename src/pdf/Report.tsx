@@ -144,6 +144,7 @@ export function ReportDocument({
         label: item.finding.title || "Untitled finding",
         num: item.ref,
         level: 1,
+        severity: item.rating.severity,
       });
     }
   }
