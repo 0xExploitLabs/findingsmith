@@ -18,6 +18,7 @@ import {
   TextArea,
 } from "../../ui/primitives";
 import { PropertyButton, propertyValue, RailSection } from "../../ui/Rail";
+import { toast } from "../../ui/toast";
 import { InlineText } from "../doc/DocParts";
 import { AssetList } from "./AssetList";
 import { CvssCalculator } from "./CvssCalculator";
@@ -118,7 +119,7 @@ function SeverityRow({ finding, onChange }: Props) {
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-label={`Severity: ${rating.severity}`}
-                className="shrink-0 rounded-control transition-[opacity,scale] duration-(--dur-press) ease-(--ease-enter) hover:opacity-80 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+                className="shrink-0 rounded-control transition-[opacity,scale] duration-(--dur-press) ease-(--ease-enter) hover:opacity-80 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
               >
                 <SeverityBadge severity={rating.severity} />
               </button>
@@ -177,8 +178,8 @@ function SeverityRow({ finding, onChange }: Props) {
  */
 function CvssRow({ finding, onChange, anchor }: Props & { anchor: RefObject<HTMLElement | null> }) {
   const [calculating, setCalculating] = useState(false);
-  // The field takes the focus when CVSS has just been added back.
-  const [added, setAdded] = useState(false);
+  // The field takes the focus when CVSS has just been added back, to this finding.
+  const [addedTo, setAddedTo] = useState<string | null>(null);
   const id = fieldId("cvss");
   const scored = finding.properties.includes("cvss");
   const read = finding.cvss.trim() ? readCvss(finding.cvss) : null;
@@ -192,7 +193,7 @@ function CvssRow({ finding, onChange, anchor }: Props & { anchor: RefObject<HTML
           aria-label="Add CVSS"
           onClick={() => {
             onChange({ properties: [...finding.properties, "cvss"] });
-            setAdded(true);
+            setAddedTo(finding.id);
           }}
           className={cx(propertyValue, "text-ink-faint")}
         >
@@ -209,11 +210,12 @@ function CvssRow({ finding, onChange, anchor }: Props & { anchor: RefObject<HTML
           value={finding.cvss}
           onChange={(cvss) => onChange({ cvss })}
           invalid={read?.ok === false}
-          autoFocus={added}
+          describedBy={read?.ok === false ? `${id}-error` : undefined}
+          autoFocus={addedTo === finding.id}
         />
         {read && !read.ok ? (
-          <p className="text-small text-danger" title={read.error}>
-            Not a valid vector or score
+          <p id={`${id}-error`} className="pb-1 text-small text-danger">
+            {read.error}
           </p>
         ) : null}
         <div className="flex items-center justify-between">
@@ -230,15 +232,22 @@ function CvssRow({ finding, onChange, anchor }: Props & { anchor: RefObject<HTML
             size="sm"
             variant="ghost"
             aria-label="Remove CVSS"
-            onClick={() =>
+            onClick={() => {
+              const { properties, cvss, override, manualSeverity } = finding;
               // The finding keeps the severity it has, now rated by hand.
               onChange({
-                properties: finding.properties.filter((k) => k !== "cvss"),
+                properties: properties.filter((k) => k !== "cvss"),
                 cvss: "",
                 override: null,
                 manualSeverity: rate(finding).severity,
-              })
-            }
+              });
+              if (cvss.trim()) {
+                toast("CVSS removed", "ok", {
+                  label: "Undo",
+                  run: () => onChange({ properties, cvss, override, manualSeverity }),
+                });
+              }
+            }}
             className="-mr-2.5 text-ink-faint"
           >
             Remove
@@ -272,12 +281,15 @@ function VectorField({
   value,
   onChange,
   invalid,
+  describedBy,
   autoFocus,
 }: {
   id: string;
   value: string;
   onChange: (cvss: string) => void;
   invalid: boolean;
+  /** The id of the line that says what is wrong with the vector. */
+  describedBy: string | undefined;
   autoFocus: boolean;
 }) {
   const metrics = value.split("/");
@@ -310,6 +322,7 @@ function VectorField({
         onChange={(e) => onChange(e.target.value.replace(/\s+/g, ""))}
         aria-label="CVSS vector or score"
         aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         placeholder={VECTOR_EXAMPLE}
         // biome-ignore lint/a11y/noAutofocus: focuses CVSS when it has just been added back
         autoFocus={autoFocus}

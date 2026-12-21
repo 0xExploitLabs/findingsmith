@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { fieldId } from "../../state/focus";
 import { cx } from "../../ui/primitives";
 import { propertyValue } from "../../ui/Rail";
-import { AddButton } from "../doc/DocParts";
+import { AddButton, fitHeight } from "../doc/DocParts";
 
 // Short enough to stand on one line of the rail.
 const EXAMPLES = ["https://app.example.com", "10.0.4.12:445", "Password reset"];
@@ -27,11 +27,7 @@ export function AssetList({
   // A long URL wraps rather than hide its end: each line is as tall as its text.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure whenever the lines change
   useLayoutEffect(() => {
-    for (const el of inputs.current) {
-      if (!el) continue;
-      el.style.height = "0px";
-      el.style.height = `${el.scrollHeight}px`;
-    }
+    for (const el of inputs.current) if (el) fitHeight(el);
   }, [assets]);
 
   useLayoutEffect(() => {

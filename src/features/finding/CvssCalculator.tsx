@@ -144,9 +144,9 @@ export function CvssCalculator({
     <div className="space-y-3">
       {METRICS.map((m) => (
         <fieldset key={m.key} className="min-w-0">
-          <legend className="mb-1 flex w-full items-baseline justify-between gap-3">
+          <legend className="mb-1 flex w-full flex-wrap items-baseline justify-between gap-x-3">
             <span className="shrink-0 text-ui font-medium text-ink">{m.name}</span>
-            <span className="truncate text-small text-ink-faint">{m.hint}</span>
+            <span className="text-small text-ink-faint">{m.hint}</span>
           </legend>
           <div className="flex rounded-control border border-line-strong bg-surface-2 p-0.5">
             {m.values.map(([value, label]) => (

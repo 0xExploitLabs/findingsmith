@@ -9,7 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { findingGaps } from "../../domain/completeness";
+import { type FindingCheck, findingChecks } from "../../domain/completeness";
 import { formatScore, readCvss } from "../../domain/cvss";
 import { rate } from "../../domain/severity";
 import type { Finding } from "../../domain/types";
@@ -110,7 +110,6 @@ export function FindingEditor({
       rail
       after={
         <>
-          <Gaps finding={finding} gaps={gaps} />
           <div className="ml-1 flex items-center">
             <IconButton
               label="Previous finding"
@@ -129,6 +128,8 @@ export function FindingEditor({
               <ChevronDown />
             </IconButton>
           </div>
+          {/* After the arrows, so that they stay put when the finding is complete. */}
+          <Gaps finding={finding} gaps={gaps} />
         </>
       }
       actions={
@@ -243,16 +244,17 @@ export function FindingEditor({
  * write-up means parsing it, so that waits for a pause in the typing; another
  * finding is read at once.
  */
-function useGaps(finding: Finding): string[] {
+function useGaps(finding: Finding): FindingCheck[] {
   const { id, title, body, cvss, manualSeverity, properties, assets } = finding;
-  const [state, setState] = useState(() => ({ id, gaps: findingGaps(finding) }));
-  if (state.id !== id) setState({ id, gaps: findingGaps(finding) });
+  const [state, setState] = useState(() => ({ id, gaps: openChecks(finding) }));
+  if (state.id !== id) setState({ id, gaps: openChecks(finding) });
   useEffect(() => {
     const timer = setTimeout(
       () =>
         setState((before) => {
-          const gaps = findingGaps({ title, body, cvss, manualSeverity, properties, assets });
-          return before.id === id && gaps.join() === before.gaps.join() ? before : { id, gaps };
+          const gaps = openChecks({ title, body, cvss, manualSeverity, properties, assets });
+          const same = gaps.map((g) => g.need).join() === before.gaps.map((g) => g.need).join();
+          return before.id === id && same ? before : { id, gaps };
         }),
       350,
     );
@@ -261,28 +263,33 @@ function useGaps(finding: Finding): string[] {
   return state.gaps;
 }
 
-/** "a CVSS score" as a menu names it: "CVSS score". */
-function gapLabel(need: string): string {
-  const name = need.replace(/^an? /, "");
-  return name.charAt(0).toUpperCase() + name.slice(1);
+function openChecks(finding: Parameters<typeof findingChecks>[0]): FindingCheck[] {
+  return findingChecks(finding).filter((check) => !check.done);
 }
 
 const gapButton =
-  "flex h-control-sm shrink-0 items-center whitespace-nowrap rounded-control px-1.5 text-small text-ink-muted transition-colors duration-(--dur-press) hover:bg-hover hover:text-ink active:bg-press focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
+  "ml-1 flex h-control-sm shrink-0 items-center whitespace-nowrap rounded-control px-1.5 text-small text-ink-muted transition-colors duration-(--dur-press) hover:bg-hover hover:text-ink active:bg-press focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
 
 /**
  * What the finding still lacks, beside its ID. One thing is named, and the
  * button goes to where it is filled in; several open a list that does the
  * same for each. A complete finding shows nothing here.
  */
-function Gaps({ finding, gaps }: { finding: Finding; gaps: string[] }) {
+function Gaps({ finding, gaps }: { finding: Finding; gaps: FindingCheck[] }) {
   const [only] = gaps;
   if (!only) return null;
   const fill = (need: string) => requestFocus(finding.id, gapTarget(finding, need));
   if (gaps.length === 1) {
     return (
-      <button type="button" onClick={() => fill(only)} className={gapButton}>
-        Needs {only}
+      <button
+        type="button"
+        onClick={() => fill(only.need)}
+        aria-label={`Needs ${only.need}`}
+        className={gapButton}
+      >
+        {/* A phone's top bar has room for the count alone. */}
+        <span className="max-sm:hidden">Needs {only.need}</span>
+        <span className="sm:hidden">Needs 1</span>
       </button>
     );
   }
@@ -290,7 +297,7 @@ function Gaps({ finding, gaps }: { finding: Finding; gaps: string[] }) {
     <Menu
       heading="The report needs"
       width={208}
-      items={gaps.map((need) => ({ value: need, label: gapLabel(need) }))}
+      items={gaps.map((gap) => ({ value: gap.need, label: gap.label }))}
       onSelect={fill}
       trigger={({ toggle, ref, open }) => (
         <button

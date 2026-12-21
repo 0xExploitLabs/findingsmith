@@ -67,9 +67,6 @@ export function InlineText({
   mono,
   label,
   id,
-  className,
-  autoFocus,
-  invalid,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -79,9 +76,6 @@ export function InlineText({
   mono?: boolean;
   label: string;
   id?: string;
-  className?: string;
-  autoFocus?: boolean;
-  invalid?: boolean;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   useAutoHeight(area, value);
@@ -99,16 +93,11 @@ export function InlineText({
       }}
       placeholder={placeholder}
       aria-label={label}
-      aria-invalid={invalid || undefined}
-      // biome-ignore lint/a11y/noAutofocus: focuses a property the user just added
-      autoFocus={autoFocus}
       {...proofing}
       className={cx(
         propertyValue,
         "resize-none overflow-hidden [overflow-wrap:anywhere]",
         mono && "font-mono text-[12px] placeholder:font-mono",
-        invalid && "text-danger",
-        className,
       )}
     />
   );
@@ -143,14 +132,33 @@ export function DateInput({
   );
 }
 
+/** Makes a textarea as tall as its text. */
+export function fitHeight(el: HTMLTextAreaElement) {
+  el.style.height = "0px";
+  el.style.height = `${el.scrollHeight}px`;
+}
+
+/**
+ * Keeps a textarea as tall as its text: when the text changes, and when its
+ * width does, as the window or the rail beside it changes the wrapping.
+ */
 function useAutoHeight(ref: React.RefObject<HTMLTextAreaElement | null>, value: string) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure whenever the text changes
   useLayoutEffect(() => {
+    if (ref.current) fitHeight(ref.current);
+  }, [value]);
+  useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = "0px";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fitHeight(el);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
 }
 
 /** A quiet "+ thing" button that adds what it names, aligned with the text above it. */
