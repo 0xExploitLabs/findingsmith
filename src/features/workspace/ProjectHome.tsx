@@ -93,7 +93,6 @@ export function ProjectHome({
             value={project.name}
             onChange={(name) => onChange({ name })}
             placeholder="Untitled project"
-            compact
           />
           <p className="mt-1 text-ui text-ink-muted">{meta.join(" · ")}</p>
         </div>

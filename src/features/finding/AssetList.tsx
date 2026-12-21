@@ -1,5 +1,7 @@
+import { Plus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { cx } from "../../ui/primitives";
+import { Button, cx } from "../../ui/primitives";
+import { inlineField } from "../doc/DocParts";
 
 const EXAMPLES = ["https://app.example.com/login", "10.0.4.12:445", "Password reset"];
 
@@ -42,58 +44,74 @@ export function AssetList({
     onChange([...lines.slice(0, index), ...inserted, ...lines.slice(index + removed)]);
 
   return (
-    <ul className="min-w-0 flex-1">
-      {lines.map((line, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: lines are free text and may repeat; focus is moved by index
-        <li key={i}>
-          <textarea
-            rows={1}
-            ref={(el) => {
-              inputs.current[i] = el;
-            }}
-            value={line}
-            aria-label={`Affected asset ${i + 1}`}
-            placeholder={EXAMPLES[Math.min(i, EXAMPLES.length - 1)]}
-            spellCheck={false}
-            autoCorrect="off"
-            autoComplete="off"
-            onChange={(e) => replace(i, [e.target.value.replace(/\r?\n/g, " ")])}
-            onKeyDown={(e) => {
-              const el = e.currentTarget;
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+    <div className="min-w-0">
+      <ul className="min-w-0">
+        {lines.map((line, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: lines are free text and may repeat; focus is moved by index
+          <li key={i}>
+            <textarea
+              rows={1}
+              ref={(el) => {
+                inputs.current[i] = el;
+              }}
+              value={line}
+              aria-label={`Affected asset ${i + 1}`}
+              placeholder={EXAMPLES[Math.min(i, EXAMPLES.length - 1)]}
+              spellCheck={false}
+              autoCorrect="off"
+              autoComplete="off"
+              onChange={(e) => replace(i, [e.target.value.replace(/\r?\n/g, " ")])}
+              onKeyDown={(e) => {
+                const el = e.currentTarget;
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  const at = el.selectionStart ?? line.length;
+                  replace(i, [line.slice(0, at), line.slice(at)]);
+                  setFocus({ index: i + 1, caret: 0 });
+                } else if (e.key === "Backspace" && line === "" && lines.length > 1) {
+                  e.preventDefault();
+                  replace(i, []);
+                  const prev = Math.max(0, i - 1);
+                  setFocus({ index: prev, caret: i === 0 ? 0 : (lines[prev] ?? "").length });
+                }
+              }}
+              onPaste={(e) => {
+                const pasted = e.clipboardData.getData("text/plain").split(/\r?\n/);
+                if (pasted.length < 2) return;
                 e.preventDefault();
-                const at = el.selectionStart ?? line.length;
-                replace(i, [line.slice(0, at), line.slice(at)]);
-                setFocus({ index: i + 1, caret: 0 });
-              } else if (e.key === "Backspace" && line === "" && lines.length > 1) {
-                e.preventDefault();
-                replace(i, []);
-                const prev = Math.max(0, i - 1);
-                setFocus({ index: prev, caret: i === 0 ? 0 : (lines[prev] ?? "").length });
-              }
-            }}
-            onPaste={(e) => {
-              const pasted = e.clipboardData.getData("text/plain").split(/\r?\n/);
-              if (pasted.length < 2) return;
-              e.preventDefault();
-              const el = e.currentTarget;
-              const before = line.slice(0, el.selectionStart ?? line.length);
-              const after = line.slice(el.selectionEnd ?? line.length);
-              const added = pasted.map((p) => p.trim()).filter(Boolean);
-              if (added.length === 0) return;
-              const last = added.length - 1;
-              const next = added.map((p, n) => (n === 0 ? before + p : p));
-              next[last] = `${next[last]}${after}`;
-              replace(i, next);
-              setFocus({ index: i + last, caret: (next[last] ?? "").length - after.length });
-            }}
-            className={cx(
-              "-mx-1.5 block w-full min-w-0 resize-none overflow-hidden break-all rounded-md bg-transparent px-1.5 py-[3px] font-mono text-[12.5px] leading-relaxed text-ink outline-none transition-colors",
-              "placeholder:font-sans placeholder:text-[13px] placeholder:text-ink-faint hover:bg-hover focus:bg-hover",
-            )}
-          />
-        </li>
-      ))}
-    </ul>
+                const el = e.currentTarget;
+                const before = line.slice(0, el.selectionStart ?? line.length);
+                const after = line.slice(el.selectionEnd ?? line.length);
+                const added = pasted.map((p) => p.trim()).filter(Boolean);
+                if (added.length === 0) return;
+                const last = added.length - 1;
+                const next = added.map((p, n) => (n === 0 ? before + p : p));
+                next[last] = `${next[last]}${after}`;
+                replace(i, next);
+                setFocus({ index: i + last, caret: (next[last] ?? "").length - after.length });
+              }}
+              className={cx(
+                inlineField,
+                "w-[calc(100%+1rem)] resize-none overflow-hidden break-all font-mono text-[12px]",
+              )}
+            />
+          </li>
+        ))}
+      </ul>
+      {lines[lines.length - 1]?.trim() ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={<Plus />}
+          onClick={() => {
+            onChange([...lines, ""]);
+            setFocus({ index: lines.length, caret: 0 });
+          }}
+          className="-ml-2.5 text-ink-faint"
+        >
+          Add asset
+        </Button>
+      ) : null}
+    </div>
   );
 }

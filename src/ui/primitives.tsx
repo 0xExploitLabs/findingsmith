@@ -16,6 +16,7 @@ import {
   type TextareaHTMLAttributes,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -785,6 +786,107 @@ export function Dialog({
           </>
         )}
       </div>
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * A panel that floats beside what it belongs to, without a scrim: the page
+ * behind stays in sight and keeps updating. It sits to the left of `anchor`,
+ * level with its top, grows from that corner, takes focus while open and
+ * closes on Escape or a click outside. For the same content on a narrow
+ * window, use a `Dialog`.
+ *
+ * ```tsx
+ * <Popover open onClose={close} anchor={section} label="CVSS 3.1 calculator" width={360}>
+ *   ...
+ * </Popover>
+ * ```
+ */
+export function Popover({
+  open,
+  onClose,
+  anchor,
+  label,
+  width,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  anchor: React.RefObject<HTMLElement | null>;
+  /** Names the panel for assistive technology. */
+  label: string;
+  width: number;
+  children: ReactNode;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const [pos, setPos] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const r = anchor.current?.getBoundingClientRect();
+      const height = panel.current?.offsetHeight ?? 0;
+      if (!r) return;
+      const maxHeight = window.innerHeight - 16;
+      setPos({
+        top: Math.max(8, Math.min(r.top, window.innerHeight - Math.min(height, maxHeight) - 8)),
+        right: Math.max(8, window.innerWidth - r.left + 8),
+        maxHeight,
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open, anchor]);
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        onCloseRef.current();
+      }
+    };
+    const onDown = (e: MouseEvent) => {
+      if (!panel.current?.contains(e.target as Node)) onCloseRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    requestAnimationFrame(() => {
+      const target = panel.current?.querySelector<HTMLElement>("[data-autofocus]") ?? panel.current;
+      target?.focus();
+    });
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [open]);
+
+  if (!open) return null;
+  return createPortal(
+    <div
+      ref={panel}
+      role="dialog"
+      aria-label={label}
+      tabIndex={-1}
+      style={{
+        position: "fixed",
+        top: pos?.top ?? 0,
+        right: pos?.right ?? 0,
+        width,
+        maxHeight: pos?.maxHeight,
+        visibility: pos ? undefined : "hidden",
+        transformOrigin: "top right",
+      }}
+      className="z-[150] flex flex-col overflow-hidden rounded-card border border-line-strong bg-surface-1 shadow-float outline-none animate-menu"
+    >
+      {children}
     </div>,
     document.body,
   );

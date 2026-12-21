@@ -9,7 +9,6 @@ import { headingLines } from "../../markdown/sections";
 import { href, navigate, type Route } from "../../state/router";
 import { useWorkspace } from "../../state/useWorkspace";
 import { useConfirm } from "../../ui/Confirm";
-import { IconButton } from "../../ui/primitives";
 import { toggleRail, useRail } from "../../ui/Rail";
 import { toast } from "../../ui/toast";
 import { useEvent } from "../../ui/useEvent";
@@ -244,12 +243,6 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
     }
   };
 
-  const page = finding
-    ? (refs.get(finding.id) ?? "")
-    : route.name === "project" && route.view === "details"
-      ? "Report details"
-      : "Overview";
-
   return (
     <ShellContext.Provider value={shell}>
       <div className="flex h-full bg-surface-1">
@@ -292,85 +285,54 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
               refs={refs}
               onChange={ws.updateProject}
             />
+          ) : finding ? (
+            <FindingEditor
+              finding={finding}
+              reference={refs.get(finding.id) ?? ""}
+              onChange={(patch) => ws.updateFinding(finding.id, patch)}
+              onSaveToLibrary={() => setSaving(finding)}
+              onPrevious={previous ? () => open(previous) : undefined}
+              onNext={next ? () => open(next) : undefined}
+              onDuplicate={async () => {
+                const { id: _id, createdAt: _c, updatedAt: _u, order: _o, ...rest } = finding;
+                const copy = await ws.addFinding({
+                  ...rest,
+                  title: `${finding.title} (copy)`.trim(),
+                });
+                open(copy);
+                toast("Finding duplicated");
+              }}
+              onDelete={() =>
+                confirm({
+                  title: "Delete this finding?",
+                  body: `“${finding.title || "Untitled finding"}” will be removed from the project. This cannot be undone.`,
+                  action: "Delete finding",
+                  onConfirm: async () => {
+                    await ws.removeFinding(finding.id);
+                    navigate({ name: "project", projectId: project.id, view: "overview" }, true);
+                    toast("Finding deleted");
+                  },
+                })
+              }
+            />
+          ) : onDetails ? (
+            <ProjectPage project={project} onChange={ws.updateProject} reveal={reveal} />
           ) : (
             <div className="flex min-w-0 flex-1 flex-col">
-              <TopBar
-                page={page}
-                after={
-                  finding ? (
-                    <div className="flex items-center">
-                      <IconButton
-                        label="Previous finding"
-                        shortcut={SHORTCUTS.previous.keys}
-                        disabled={!previous}
-                        onClick={() => previous && open(previous)}
-                      >
-                        <ChevronUp />
-                      </IconButton>
-                      <IconButton
-                        label="Next finding"
-                        shortcut={SHORTCUTS.next.keys}
-                        disabled={!next}
-                        onClick={() => next && open(next)}
-                      >
-                        <ChevronDown />
-                      </IconButton>
-                    </div>
-                  ) : null
-                }
-              />
-              {/* A new key for each page: it opens at the top, with nothing carried over. */}
-              <div
-                className="min-h-0 flex-1 overflow-y-auto"
-                key={route.name === "finding" ? route.findingId : route.view}
-              >
-                {finding ? (
-                  <FindingEditor
-                    finding={finding}
-                    reference={refs.get(finding.id) ?? ""}
-                    onChange={(patch) => ws.updateFinding(finding.id, patch)}
-                    onSaveToLibrary={() => setSaving(finding)}
-                    onDuplicate={async () => {
-                      const { id: _id, createdAt: _c, updatedAt: _u, order: _o, ...rest } = finding;
-                      const copy = await ws.addFinding({
-                        ...rest,
-                        title: `${finding.title} (copy)`.trim(),
-                      });
-                      open(copy);
-                      toast("Finding duplicated");
-                    }}
-                    onDelete={() =>
-                      confirm({
-                        title: "Delete this finding?",
-                        body: `“${finding.title || "Untitled finding"}” will be removed from the project. This cannot be undone.`,
-                        action: "Delete finding",
-                        onConfirm: async () => {
-                          await ws.removeFinding(finding.id);
-                          navigate(
-                            { name: "project", projectId: project.id, view: "overview" },
-                            true,
-                          );
-                          toast("Finding deleted");
-                        },
-                      })
-                    }
-                  />
-                ) : onDetails ? (
-                  <ProjectPage project={project} onChange={ws.updateProject} reveal={reveal} />
-                ) : (
-                  <ProjectHome
-                    project={project}
-                    findings={findings}
-                    refs={refs}
-                    readiness={readiness}
-                    onChange={ws.updateProject}
-                    onRenumber={renumberFindings}
-                    onNewFinding={addBlank}
-                    onOpenLibrary={(start) => setLibrary(start ?? {})}
-                    onDuplicate={() => void copyProject()}
-                    onDelete={deleteProject}
-                  />
-                )}
+              <TopBar page="Overview" />
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <ProjectHome
+                  project={project}
+                  findings={findings}
+                  refs={refs}
+                  readiness={readiness}
+                  onChange={ws.updateProject}
+                  onRenumber={renumberFindings}
+                  onNewFinding={addBlank}
+                  onOpenLibrary={(start) => setLibrary(start ?? {})}
+                  onDuplicate={() => void copyProject()}
+                  onDelete={deleteProject}
+                />
               </div>
             </div>
           )}

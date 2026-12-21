@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { type RefObject, useId, useState } from "react";
 import { formatScore, scoreVector } from "../../domain/cvss";
-import { Button, cx, Dialog, SEVERITY_CLASS, SeverityBadge } from "../../ui/primitives";
+import { Button, cx, Dialog, Popover, SEVERITY_CLASS, SeverityBadge } from "../../ui/primitives";
+import { useRail } from "../../ui/Rail";
 
 /* The CVSS 3.1 base metrics, in the order the vector lists them. */
 const METRICS = [
@@ -102,95 +103,112 @@ function read(vector: string): Picks {
 
 /**
  * Builds a CVSS 3.1 base vector from eight plain questions, showing the score
- * and its rating as the answers change.
+ * and its rating as the answers change. On a wide window it floats beside the
+ * rail, level with `anchor`, so the finding stays in sight; on a narrow one it
+ * is a dialog.
  */
 export function CvssCalculator({
-  open,
   vector,
+  anchor,
   onClose,
   onUse,
 }: {
-  open: boolean;
   /** The finding's current vector, to start from. */
   vector: string;
+  /** What it floats beside on a wide window: the rail's severity group. */
+  anchor: RefObject<HTMLElement | null>;
   onClose: () => void;
   onUse: (vector: string) => void;
 }) {
-  const [picks, setPicks] = useState<Picks>(START);
-  useEffect(() => {
-    if (open) setPicks(read(vector.trim()));
-  }, [open, vector]);
-
+  const { wide } = useRail();
+  const [picks, setPicks] = useState<Picks>(() => read(vector.trim()));
   const built = `CVSS:3.1/${METRICS.map((m) => `${m.key}:${picks[m.key]}`).join("/")}`;
   const score = scoreVector(built);
+  const name = useId();
 
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      width={600}
-      title="CVSS 3.1 calculator"
-      description="Answer for the finding as it was found. The severity follows the score."
-      footer={
-        <>
-          <div className="mr-auto flex min-w-0 items-center gap-2.5">
-            {score ? (
-              <>
-                <span
-                  className={cx(
-                    "font-mono text-[18px] font-semibold tabular-nums",
-                    SEVERITY_CLASS[score.severity].text,
-                  )}
-                >
-                  {formatScore(score.score)}
-                </span>
-                <SeverityBadge severity={score.severity} />
-              </>
-            ) : null}
-          </div>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" onClick={() => onUse(built)}>
-            Use this score
-          </Button>
-        </>
-      }
-    >
-      <div className="divide-y divide-line">
-        {METRICS.map((m) => (
-          <fieldset
-            key={m.key}
-            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5"
-          >
-            <legend className="float-left min-w-0">
-              <span className="block text-[13.5px] font-medium text-ink">{m.name}</span>
-              <span className="block text-[12px] text-ink-faint">{m.hint}</span>
-            </legend>
-            <div className="flex rounded-lg border border-line-strong bg-surface-2 p-0.5">
-              {m.values.map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={picks[m.key] === value}
-                  onClick={() => setPicks((p) => ({ ...p, [m.key]: value }))}
-                  className={cx(
-                    "h-7 rounded-md px-2.5 text-[12.5px] transition-colors duration-(--dur-micro)",
-                    picks[m.key] === value
-                      ? "bg-surface-1 font-medium text-ink shadow-[0_0_0_1px_rgb(var(--brand-ink)/0.14)]"
-                      : "text-ink-muted hover:text-ink",
-                  )}
-                >
+  const result = score ? (
+    <span className="flex shrink-0 items-center gap-2">
+      <span
+        className={cx(
+          "font-mono text-[15px] font-semibold tabular-nums",
+          SEVERITY_CLASS[score.severity].text,
+        )}
+      >
+        {formatScore(score.score)}
+      </span>
+      <SeverityBadge severity={score.severity} />
+    </span>
+  ) : null;
+
+  const metrics = (
+    <div className="space-y-3">
+      {METRICS.map((m) => (
+        <fieldset key={m.key} className="min-w-0">
+          <legend className="mb-1 flex w-full items-baseline justify-between gap-3">
+            <span className="shrink-0 text-ui font-medium text-ink">{m.name}</span>
+            <span className="truncate text-small text-ink-faint">{m.hint}</span>
+          </legend>
+          <div className="flex rounded-control border border-line-strong bg-surface-2 p-0.5">
+            {m.values.map(([value, label]) => (
+              <label key={value} className="min-w-0 flex-1">
+                <input
+                  type="radio"
+                  name={`${name}-${m.key}`}
+                  value={value}
+                  checked={picks[m.key] === value}
+                  onChange={() => setPicks((p) => ({ ...p, [m.key]: value }))}
+                  className="peer sr-only"
+                />
+                <span className="flex h-6 cursor-pointer items-center justify-center truncate rounded-[4px] px-2 text-small text-ink-muted transition-colors duration-(--dur-press) hover:text-ink peer-checked:bg-surface-1 peer-checked:font-medium peer-checked:text-ink peer-checked:shadow-[0_0_0_1px_var(--color-line-strong)] peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
                   {label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        ))}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      <p className="break-all font-mono text-small text-ink-muted">{built}</p>
+    </div>
+  );
+
+  const actions = (
+    <>
+      <Button size="sm" variant="ghost" onClick={onClose}>
+        Cancel
+      </Button>
+      <Button size="sm" variant="primary" onClick={() => onUse(built)}>
+        Use this vector
+      </Button>
+    </>
+  );
+
+  if (!wide) {
+    return (
+      <Dialog
+        open
+        onClose={onClose}
+        width={480}
+        title={
+          <span className="flex items-center justify-between gap-3">
+            CVSS 3.1 calculator {result}
+          </span>
+        }
+        footer={actions}
+      >
+        {metrics}
+      </Dialog>
+    );
+  }
+  return (
+    <Popover open onClose={onClose} anchor={anchor} label="CVSS 3.1 calculator" width={360}>
+      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-line px-4">
+        <h2 className="text-ui font-semibold">CVSS 3.1 calculator</h2>
+        {result}
       </div>
-      <p className="mt-3 break-all rounded-lg bg-surface-2 px-3 py-2 font-mono text-[12px] text-ink-muted">
-        {built}
-      </p>
-    </Dialog>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{metrics}</div>
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line px-4 py-2.5">
+        {actions}
+      </div>
+    </Popover>
   );
 }

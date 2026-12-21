@@ -90,8 +90,6 @@ test("the PDF opens on its document properties, and prints status only for a ret
   await page.getByLabel("Document version").fill("1.1");
   await page.getByRole("button", { name: /^Approach/ }).click();
   await page.getByRole("menuitemradio", { name: "Grey box" }).click();
-  await page.getByRole("button", { name: "Add property" }).click();
-  await page.getByRole("menuitem", { name: /Reviewed by/ }).click();
   await page.getByLabel("Reviewed by", { exact: true }).fill("J. Mwangi");
   await page.getByRole("button", { name: "Add version" }).click();
   await page.getByLabel("Changes in version 1.1").fill("Retest results added");
@@ -127,4 +125,50 @@ test("the PDF opens on its document properties, and prints status only for a ret
   expect(retest.text).toContain("Status: Fixed");
   expect(retest.text).toContain("Status: Open");
   expect(retest.text.replace(/\s/g, "")).toMatch(/SEVERITYSTATUSF-001/);
+});
+
+test("the report's metadata is all in the report details rail, set from the keyboard", async ({
+  page,
+}) => {
+  await newProject(page);
+  await page.locator("#project-nav").getByRole("link", { name: "Report details" }).click();
+  const rail = page.getByRole("complementary", { name: "Report details" });
+  await expect(rail.getByRole("region")).toHaveText([
+    /^Engagement/,
+    /^Document/,
+    /^People/,
+    /^Version history/,
+  ]);
+  // An empty field shows an example value.
+  await expect(rail.getByLabel("Client", { exact: true })).toHaveAttribute(
+    "placeholder",
+    "Northwind Traders Ltd",
+  );
+  await expect(rail.getByLabel("Assessors", { exact: true })).toHaveAttribute(
+    "placeholder",
+    "A. Okafor, M. Lindqvist",
+  );
+  // The centre is the title and the text, nothing else.
+  await expect(page.locator("article").locator("input:not([type=file]), select")).toHaveCount(0);
+
+  // A date is typed part by part.
+  await rail.getByLabel("Testing started").focus();
+  await page.keyboard.type("03092026");
+  await expect(rail.getByLabel("Testing started")).toHaveValue("2026-03-09");
+
+  await rail.getByRole("button", { name: "Approach: not stated" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(rail.getByRole("button", { name: "Approach: Grey box" })).toBeFocused();
+
+  // Each new version is the next one, dated today; the document takes it on.
+  await rail.getByRole("button", { name: "Add version" }).click();
+  await rail.getByRole("button", { name: "Add version" }).click();
+  await expect(rail.getByLabel("Version of row 1")).toHaveValue("1.0");
+  await expect(rail.getByLabel("Version of row 2")).toHaveValue("1.1");
+  await expect(rail.getByLabel("Document version")).toHaveValue("1.1");
+  await rail.getByRole("button", { name: "Remove version 1.1" }).click();
+  await expect(rail.getByLabel("Version of row 2")).toHaveCount(0);
 });

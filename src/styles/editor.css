@@ -1,25 +1,28 @@
 /* ── Document editor: live preview, Obsidian style ─────────────── */
 .doc-editor .cm-editor {
   background: transparent;
-  font-size: 15.5px;
+  font-size: var(--text-body);
 }
 .doc-editor .cm-editor.cm-focused {
   outline: none;
 }
 .doc-editor .cm-scroller {
   font-family: var(--font-sans);
-  line-height: 1.72;
+  line-height: var(--text-body--line-height);
   overflow: visible;
 }
 .doc-editor .cm-content {
-  padding: 4px 0 40vh;
+  padding: 0 0 40vh;
   caret-color: var(--color-accent);
 }
 .doc-editor .cm-line {
   padding: 0;
 }
 .notes-editor .doc-editor .cm-editor {
-  font-size: 14px;
+  font-size: var(--text-ui);
+}
+.notes-editor .doc-editor .cm-scroller {
+  line-height: 22px;
 }
 .notes-editor .doc-editor .cm-content {
   padding-bottom: 96px;
@@ -30,28 +33,31 @@
 .doc-editor .cm-placeholder {
   color: var(--color-ink-faint);
 }
+/* A section heading: 28px above it and 8px below, the blank lines beside it included. */
 .doc-editor .cm-lp-h1,
 .doc-editor .cm-lp-h2 {
-  font-size: 1.32em;
-  font-weight: 650;
-  letter-spacing: -0.015em;
-  line-height: 1.35;
-  padding-top: 1.15em;
-  padding-bottom: 0.2em;
+  font-size: var(--text-section);
+  font-weight: var(--text-section--font-weight);
+  line-height: var(--text-section--line-height);
+  letter-spacing: -0.01em;
+  padding-top: 20px;
 }
 .doc-editor .cm-lp-h1 {
-  font-size: 1.55em;
+  font-size: 20px;
+}
+.doc-editor .cm-lp-gap {
+  line-height: 8px;
 }
 .doc-editor .cm-lp-h3 {
-  font-size: 1.12em;
-  font-weight: 650;
-  padding-top: 0.8em;
+  font-size: 15px;
+  font-weight: 600;
+  padding-top: 12px;
 }
 .doc-editor .cm-lp-h4,
 .doc-editor .cm-lp-h5,
 .doc-editor .cm-lp-h6 {
-  font-weight: 650;
-  padding-top: 0.5em;
+  font-weight: 600;
+  padding-top: 8px;
 }
 .doc-editor .cm-line:first-child.cm-lp-h1,
 .doc-editor .cm-line:first-child.cm-lp-h2 {
@@ -479,4 +485,18 @@
 }
 .doc-editor .cm-lp-close + .cm-line:not(.cm-lp-codeline) {
   padding-top: 8px;
+}
+
+/* The date field of the editors' rails: its empty parts faint, its picker icon quiet. */
+.date-input[data-empty]:not(:focus) {
+  color: var(--color-ink-faint);
+}
+.date-input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.5;
+  transition: opacity var(--dur-press);
+}
+.date-input:hover::-webkit-calendar-picker-indicator,
+.date-input:focus::-webkit-calendar-picker-indicator {
+  opacity: 0.9;
 }
