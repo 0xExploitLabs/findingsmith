@@ -55,7 +55,7 @@ const proofing = { spellCheck: false, autoCorrect: "off", autoComplete: "off" } 
  * text until hovered, a field while focused.
  */
 export const inlineField = cx(
-  "-mx-2 block min-h-row min-w-0 rounded-control bg-transparent px-2 py-1 text-ui text-ink outline-none transition-colors duration-(--dur-press)",
+  "-mx-2 block min-h-row w-[calc(100%+1rem)] min-w-0 rounded-control bg-transparent px-2 py-1 text-ui text-ink outline-none transition-colors duration-(--dur-press)",
   "placeholder:text-ink-faint hover:bg-hover focus:bg-surface-1 focus:outline-1 focus:-outline-offset-1 focus:outline-line-hover focus-visible:outline-2 focus-visible:outline-accent",
 );
 
@@ -71,7 +71,6 @@ export function InlineText({
   className,
   autoFocus,
   invalid,
-  onKeyDown,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -84,13 +83,11 @@ export function InlineText({
   className?: string;
   autoFocus?: boolean;
   invalid?: boolean;
-  onKeyDown?: (e: React.KeyboardEvent) => void;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   useAutoHeight(area, value);
   const cls = cx(
     inlineField,
-    "w-[calc(100%+1rem)]",
     mono && "font-mono text-[12px] placeholder:font-mono",
     invalid && "text-danger",
     className,
@@ -102,7 +99,6 @@ export function InlineText({
       rows={1}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      onKeyDown={onKeyDown}
       placeholder={placeholder}
       aria-label={label}
       aria-invalid={invalid || undefined}
@@ -116,7 +112,6 @@ export function InlineText({
       id={id}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      onKeyDown={onKeyDown}
       placeholder={placeholder}
       aria-label={label}
       aria-invalid={invalid || undefined}
@@ -137,14 +132,12 @@ export function DateInput({
   onChange,
   label,
   id,
-  className,
 }: {
   /** ISO date, "2026-03-20", or "" when not set. */
   value: string;
   onChange: (value: string) => void;
   label: string;
   id?: string;
-  className?: string;
 }) {
   return (
     <input
@@ -154,7 +147,7 @@ export function DateInput({
       onChange={(e) => onChange(e.target.value)}
       aria-label={label}
       data-empty={value ? undefined : ""}
-      className={cx(inlineField, "date-input tabular-nums", className)}
+      className={cx(inlineField, "date-input tabular-nums")}
     />
   );
 }
@@ -167,6 +160,21 @@ function useAutoHeight(ref: React.RefObject<HTMLTextAreaElement | null>, value: 
     el.style.height = "0px";
     el.style.height = `${el.scrollHeight}px`;
   }, [value]);
+}
+
+/** A quiet "+ thing" button that adds what it names, aligned with the text above it. */
+export function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      icon={<Plus />}
+      onClick={onClick}
+      className="-ml-2.5 text-ink-faint"
+    >
+      {label}
+    </Button>
+  );
 }
 
 /**
@@ -186,18 +194,9 @@ export function AddSections({
   const missing = sections.filter((s) => !present.has(s.toLowerCase()));
   if (missing.length === 0) return null;
   return (
-    <div className="-ml-2.5 mt-6 flex flex-wrap items-center gap-1">
+    <div className="mt-6 flex flex-wrap items-center gap-x-3">
       {missing.map((title) => (
-        <Button
-          key={title}
-          size="sm"
-          variant="ghost"
-          icon={<Plus />}
-          onClick={() => onAdd(title)}
-          className="text-ink-faint"
-        >
-          {title}
-        </Button>
+        <AddButton key={title} label={title} onClick={() => onAdd(title)} />
       ))}
     </div>
   );

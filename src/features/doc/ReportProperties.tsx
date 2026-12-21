@@ -1,10 +1,10 @@
-import { Plus, X } from "lucide-react";
+import { X } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { APPROACHES, CLASSIFICATIONS, type Project, type VersionEntry } from "../../domain/types";
 import { addVersion } from "../../domain/versions";
-import { Button, IconButton, Menu, PropertyRow, SelectButton } from "../../ui/primitives";
+import { IconButton, Menu, PropertyRow, SelectButton } from "../../ui/primitives";
 import { RailSection } from "../../ui/Rail";
-import { DateInput, InlineText } from "./DocParts";
+import { AddButton, DateInput, InlineText } from "./DocParts";
 
 type Patch = (patch: Partial<Project>) => void;
 
@@ -257,15 +257,7 @@ function VersionHistory({ project, onChange }: { project: Project; onChange: Pat
           })}
         </ol>
       ) : null}
-      <Button
-        size="sm"
-        variant="ghost"
-        icon={<Plus />}
-        onClick={() => onChange(addVersion(project))}
-        className="-ml-2.5 text-ink-faint"
-      >
-        Add version
-      </Button>
+      <AddButton label="Add version" onClick={() => onChange(addVersion(project))} />
     </RailSection>
   );
 }
