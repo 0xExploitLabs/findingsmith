@@ -11,7 +11,7 @@ test("the projects page lists every project and opens its report", async ({ page
 
   await page.getByRole("link", { name: "Report for External web application test" }).click();
   await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
-  await expect(page.locator('iframe[title="Report preview"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("img", { name: /^Page 1 of \d+$/ })).toBeVisible({ timeout: 30_000 });
 
   // The overview offers the same project again, and the way back to all of them.
   await page.goto("/");
