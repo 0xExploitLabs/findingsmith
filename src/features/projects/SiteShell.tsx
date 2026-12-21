@@ -1,21 +1,40 @@
-import { type ReactNode, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { APP_NAME, ORG_EMAIL, ORG_LINKS, ORG_NAME, ORG_URL, REPO_URL } from "../../brand";
 import { href, type Route } from "../../state/router";
 import { GitHubMark } from "../../ui/GitHubMark";
+import { reducedMotion } from "../../ui/motion";
 import { cx } from "../../ui/primitives";
+import type { SmoothScroll } from "../../ui/smoothScroll";
 import { ThemeToggle } from "../../ui/ThemeToggle";
 import { Cicada, Wordmark } from "../../ui/Wordmark";
 import { importFile } from "./shared";
 
 /**
- * The pill buttons of the two site pages: "solid" is the one main action,
- * "soft" sits beside it, "field" stands on the sky blue field.
+ * The buttons of the two site pages: "solid" is the one main action, in the
+ * accent so it cannot be missed in either theme; "soft" sits beside it;
+ * "field" stands on the sky blue field. "sm" is the size the header uses.
  */
-export function siteButton(kind: "solid" | "soft" | "field", className?: string): string {
+export function siteButton(
+  kind: "solid" | "soft" | "field",
+  className?: string,
+  size: "md" | "sm" = "md",
+): string {
   return cx(
-    "inline-flex h-11 select-none items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-[14px] font-medium transition-[translate,background-color,box-shadow] duration-(--dur-press) ease-(--ease-enter) hover:-translate-y-px active:translate-y-0 [&_svg]:size-4 [&_svg]:shrink-0",
-    kind === "solid" && "bg-ink text-bg shadow-page",
-    kind === "soft" && "bg-surface-1 text-ink shadow-page hover:bg-surface-2",
+    "inline-flex select-none items-center justify-center whitespace-nowrap font-medium transition-[scale,background-color,border-color] duration-(--dur-press) ease-(--ease-enter) active:scale-[0.97] [&_svg]:shrink-0",
+    size === "md"
+      ? "h-11 gap-2 rounded-[10px] px-5 text-[14.5px] [&_svg]:size-4"
+      : "h-9 gap-1.5 rounded-lg px-3.5 text-[13.5px] [&_svg]:size-3.5",
+    kind === "solid" && "bg-accent text-ink-inverse hover:bg-accent-deep",
+    kind === "soft" &&
+      "border border-line-strong bg-surface-2 text-ink hover:border-line-hover hover:bg-surface-3",
     kind === "field" && "bg-on-field text-sheet",
     className,
   );
@@ -29,9 +48,96 @@ export const PAGE_PARTS = [
   ["faq", "FAQ"],
 ] as const;
 
+type PartId = (typeof PAGE_PARTS)[number][0];
+
+/**
+ * Eases the wheel on a site page, once the code for it has loaded. With
+ * reduced motion, or if it never loads, the page scrolls natively.
+ */
+function useSmoothScroll(
+  scroller: RefObject<HTMLElement | null>,
+  content: RefObject<HTMLElement | null>,
+): RefObject<SmoothScroll | null> {
+  const smooth = useRef<SmoothScroll | null>(null);
+  useEffect(() => {
+    if (reducedMotion()) return;
+    let gone = false;
+    void import("../../ui/smoothScroll").then(({ startSmoothScroll }) => {
+      if (gone || !scroller.current || !content.current) return;
+      smooth.current = startSmoothScroll(scroller.current, content.current);
+    });
+    return () => {
+      gone = true;
+      smooth.current?.stop();
+      smooth.current = null;
+    };
+  }, [scroller, content]);
+  return smooth;
+}
+
+/** How far down the screen a part must reach before the header names it: just under the header. */
+const PART_LINE = 0.4;
+
+/** The part of the landing page under the reader's eye, if any: the one crossing a line 40% down the screen. */
+function useCurrentPart(scroller: RefObject<HTMLElement | null>, on: boolean): PartId | null {
+  const [part, setPart] = useState<PartId | null>(null);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!on || !el) return;
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const line = el.clientHeight * PART_LINE;
+      let now: PartId | null = null;
+      // The parts arrive after the first screen, so they are looked up each time.
+      for (const [id] of PAGE_PARTS) {
+        const box = document.getElementById(id)?.getBoundingClientRect();
+        if (box && box.top <= line && box.bottom > line) now = id;
+      }
+      setPart(now);
+    };
+    const schedule = () => {
+      frame ||= requestAnimationFrame(read);
+    };
+    read();
+    el.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [scroller, on]);
+  return part;
+}
+
+/**
+ * How far the page has scrolled, as the header needs it: "top" at rest,
+ * "scrolled" once the page moves under it, "deep" once the first screen, and
+ * with it the hero's own buttons, is mostly gone.
+ */
+type Depth = "top" | "scrolled" | "deep";
+
+function useDepth(scroller: RefObject<HTMLElement | null>): Depth {
+  const [depth, setDepth] = useState<Depth>("top");
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const read = () =>
+      setDepth(
+        el.scrollTop > el.clientHeight * 0.6 ? "deep" : el.scrollTop > 8 ? "scrolled" : "top",
+      );
+    read();
+    el.addEventListener("scroll", read, { passive: true });
+    return () => el.removeEventListener("scroll", read);
+  }, [scroller]);
+  return depth;
+}
+
 /**
  * The frame both site pages share: the floating header, the footer, and a
- * page-wide drop target for project files. The page scrolls natively.
+ * page-wide drop target for project files. The wheel is eased; everything
+ * else scrolls natively.
  */
 export function SiteShell({
   current,
@@ -45,12 +151,39 @@ export function SiteShell({
   children: ReactNode;
 }) {
   const [dragging, setDragging] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const smooth = useSmoothScroll(scroller, content);
+  const part = useCurrentPart(scroller, current === "home");
+  const depth = useDepth(scroller);
+
+  // A link to a part of this page travels there; the address keeps the part, to share or come back to.
+  const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+    const id = link?.getAttribute("href")?.slice(1);
+    const target = id && !id.startsWith("/") ? document.getElementById(id) : null;
+    if (!target) return;
+    e.preventDefault();
+    history.pushState(null, "", `#${id}`);
+    // The keyboard carries on from the part, as it would after following the link natively.
+    const arrive = () => target.focus({ preventScroll: true });
+    if (smooth.current) smooth.current.scrollTo(target, arrive);
+    else {
+      target.scrollIntoView();
+      arrive();
+    }
+  };
+
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a file drop target; "Import project file" is the accessible route to the same action
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the click is a link's own, caught here to ease the scroll; the link answers the keyboard
     <div
+      ref={scroller}
       // The header floats over the page: keep focused and linked-to targets clear of it.
       data-scroller=""
       className="relative h-full scroll-pt-[76px] overflow-y-auto"
+      onClick={onClick}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
@@ -67,8 +200,14 @@ export function SiteShell({
         if (file) void importFile(file);
       }}
     >
-      <div className="flex min-h-full flex-col">
-        <SiteHeader current={current} projectCount={projectCount} onNewProject={onNewProject} />
+      <div ref={content} className="flex min-h-full flex-col">
+        <SiteHeader
+          current={current}
+          part={part}
+          depth={depth}
+          projectCount={projectCount}
+          onNewProject={onNewProject}
+        />
         <main className="flex-1">{children}</main>
         <SiteFooter onNewProject={onNewProject} />
       </div>
@@ -77,7 +216,7 @@ export function SiteShell({
           aria-hidden="true"
           className="pointer-events-none fixed inset-3 z-30 flex items-center justify-center rounded-dialog border-2 border-dashed border-accent bg-scrim animate-fade"
         >
-          <p className="rounded-full bg-surface-1 px-5 py-2.5 text-[14px] font-medium shadow-page">
+          <p className="rounded-[10px] bg-surface-1 px-5 py-2.5 text-[14px] font-medium shadow-float">
             Drop the project file to import it
           </p>
         </div>
@@ -86,81 +225,156 @@ export function SiteShell({
   );
 }
 
-const PILL = "flex h-11 items-center rounded-full bg-surface-1 shadow-page";
-const PILL_LINK =
-  "flex h-8 items-center gap-1.5 rounded-full px-3 text-[13.5px] font-medium text-ink-muted transition-colors duration-(--dur-press) ease-(--ease-enter) hover:bg-hover hover:text-ink max-sm:px-2.5";
+const BAR_LINK =
+  "relative flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13.5px] font-medium text-ink-muted transition-colors duration-(--dur-press) ease-(--ease-enter) hover:text-ink aria-[current]:text-ink max-sm:px-2.5";
+const BAR_ICON =
+  "inline-flex size-8 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color,scale] duration-(--dur-press) ease-(--ease-enter) hover:bg-hover hover:text-ink active:scale-[0.94]";
 
+/**
+ * One bar across the page's width: the mark, the page's parts, then the
+ * projects, the source, the theme and the main action. It rests on the page
+ * at the top and lifts off it once the page scrolls under it.
+ */
 function SiteHeader({
   current,
+  part,
+  depth,
   projectCount,
   onNewProject,
 }: {
   current: "home" | "projects";
+  part: PartId | null;
+  depth: Depth;
   projectCount: number | null;
   onNewProject: () => void;
 }) {
+  const here = current === "projects" ? "projects" : part;
   return (
     <header className="pointer-events-none sticky top-0 z-20 h-[68px] shrink-0">
-      <div className="mx-auto flex h-full max-w-[1240px] items-center gap-2 px-6 [&>*]:pointer-events-auto">
-        <nav aria-label="Main" className={cx(PILL, "gap-0.5 pl-4 pr-1.5 max-sm:pl-3")}>
+      <div className="mx-auto flex h-full max-w-[1240px] items-center px-6 max-sm:px-3">
+        <div
+          data-scrolled={depth === "top" ? undefined : ""}
+          className="site-bar pointer-events-auto flex h-[52px] w-full items-center gap-1 rounded-[14px] border border-line bg-bar pl-4 pr-2 backdrop-blur-md transition-[border-color,box-shadow,background-color] duration-(--dur-dialog) ease-(--ease-enter) data-[scrolled]:border-line-strong data-[scrolled]:shadow-float max-sm:pl-3"
+        >
           <a
             href={href({ name: "home" })}
             aria-label={`${APP_NAME}, home`}
-            className="mr-2 rounded-md max-sm:mr-1"
+            className="mr-3 flex h-8 items-center rounded-lg max-sm:mr-1"
           >
-            {/* A phone has room for the mark alone; the link's label still names it. */}
-            <Wordmark compact flap className="max-sm:[&>span:not(.cicada)]:hidden" />
+            <Wordmark compact flap />
           </a>
-          {current === "home"
-            ? PAGE_PARTS.map(([id, label]) => (
-                <a key={id} href={`#${id}`} className={cx(PILL_LINK, "max-lg:hidden")}>
-                  {label}
-                </a>
-              ))
-            : null}
-          <a
-            href={href({ name: "projects" })}
-            aria-current={current === "projects" ? "page" : undefined}
-            className={cx(PILL_LINK, current === "projects" && "bg-surface-3 text-ink")}
-          >
-            Projects
-            {projectCount ? (
-              <span className="text-[12.5px] tabular-nums text-ink-faint">{projectCount}</span>
-            ) : null}
-          </a>
-        </nav>
-        <span className={cx(PILL, "ml-auto gap-0.5 px-2")}>
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={`${APP_NAME} on GitHub`}
-            title={`${APP_NAME} on GitHub`}
-            // The narrowest phones have no room for it; the footer links there too.
-            className="inline-flex size-7 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color,scale] duration-(--dur-press) ease-(--ease-enter) hover:bg-hover hover:text-ink active:scale-90 active:bg-press max-[359px]:hidden"
-          >
-            <GitHubMark className="size-4" />
-          </a>
-          <ThemeToggle />
-        </span>
-        {/* The projects page has its own "New project" beside its title. */}
-        {current === "home" ? (
-          projectCount ? (
-            <a href={href({ name: "projects" })} className={siteButton("solid", "max-sm:hidden")}>
-              Open projects
-            </a>
-          ) : (
-            <button
-              type="button"
-              onClick={onNewProject}
-              className={siteButton("solid", "max-sm:hidden")}
+          <BarNav here={here}>
+            {current === "home"
+              ? PAGE_PARTS.map(([id, label]) => (
+                  <a
+                    key={id}
+                    href={`#${id}`}
+                    data-key={id}
+                    aria-current={part === id ? "location" : undefined}
+                    className={cx(BAR_LINK, "max-lg:hidden")}
+                  >
+                    {label}
+                  </a>
+                ))
+              : null}
+            <a
+              href={href({ name: "projects" })}
+              data-key="projects"
+              aria-current={current === "projects" ? "page" : undefined}
+              className={BAR_LINK}
             >
-              New project
-            </button>
-          )
-        ) : null}
+              Projects
+              {projectCount ? (
+                <span className="rounded-[5px] bg-hover px-1.5 text-[12px] leading-[18px] tabular-nums text-ink-muted">
+                  {projectCount}
+                </span>
+              ) : null}
+            </a>
+          </BarNav>
+          <div className="ml-auto flex items-center gap-1">
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`${APP_NAME} on GitHub`}
+              title={`${APP_NAME} on GitHub`}
+              // The narrowest phones have no room for it; the footer links there too.
+              className={cx(BAR_ICON, "max-[359px]:hidden")}
+            >
+              <GitHubMark className="size-4" />
+            </a>
+            <ThemeToggle className="size-8 rounded-lg" />
+            {/* The first screen has the hero's own button, and the projects page has
+                one beside its title: the header's joins in once the hero's has gone. */}
+            {current === "home" ? (
+              <div
+                inert={depth !== "deep"}
+                className={cx(
+                  "grid transition-[grid-template-columns,opacity] duration-(--dur-dialog) ease-(--ease-enter) max-sm:hidden",
+                  depth === "deep" ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0",
+                )}
+              >
+                <div className="min-w-0 overflow-clip [overflow-clip-margin:4px]">
+                  {projectCount ? (
+                    <a
+                      href={href({ name: "projects" })}
+                      className={siteButton("solid", "ml-1", "sm")}
+                    >
+                      Open projects
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onNewProject}
+                      className={siteButton("solid", "ml-1", "sm")}
+                    >
+                      New project
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
       </div>
     </header>
+  );
+}
+
+/**
+ * The header's links, with one marker that slides under whichever is current:
+ * the part of the page being read, or the projects page.
+ */
+function BarNav({ here, children }: { here: string | null; children: ReactNode }) {
+  const nav = useRef<HTMLElement>(null);
+  // Where the marker sits, and whether it shows: it fades where it stands when nothing is current.
+  const [mark, setMark] = useState({ left: 0, width: 0, on: false });
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    const place = () => {
+      const link = here ? el.querySelector<HTMLElement>(`[data-key="${here}"]`) : null;
+      // A link the window is too narrow to show has no box to mark.
+      setMark((old) =>
+        link?.offsetWidth
+          ? { left: link.offsetLeft, width: link.offsetWidth, on: true }
+          : { ...old, on: false },
+      );
+    };
+    place();
+    const resized = new ResizeObserver(place);
+    resized.observe(el);
+    return () => resized.disconnect();
+  }, [here]);
+  return (
+    <nav ref={nav} aria-label="Main" className="relative flex items-center gap-0.5">
+      <span
+        aria-hidden="true"
+        className="absolute left-0 top-0 h-8 rounded-lg bg-hover transition-[translate,width,opacity] duration-(--dur-dialog) ease-(--ease-enter)"
+        style={{ width: mark.width, translate: `${mark.left}px 0`, opacity: mark.on ? 1 : 0 }}
+      />
+      {children}
+    </nav>
   );
 }
 
