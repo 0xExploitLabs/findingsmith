@@ -7,7 +7,14 @@ interface Toast {
   id: number;
   message: string;
   tone: "ok" | "error";
+  action?: ToastAction;
   leaving?: boolean;
+}
+
+/** A way to follow up on what the toast reports, such as "Open library". */
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 let toasts: Toast[] = [];
@@ -17,10 +24,10 @@ const emit = () => {
   for (const l of listeners) l();
 };
 
-export function toast(message: string, tone: Toast["tone"] = "ok"): void {
+export function toast(message: string, tone: Toast["tone"] = "ok", action?: ToastAction): void {
   const id = next++;
   // Three at most: a burst of actions should not bury the page under its receipts.
-  toasts = [...toasts.slice(-2), { id, message, tone }];
+  toasts = [...toasts.slice(-2), { id, message, tone, action }];
   emit();
   setTimeout(
     () => {
@@ -32,7 +39,8 @@ export function toast(message: string, tone: Toast["tone"] = "ok"): void {
         emit();
       }, 120);
     },
-    tone === "error" ? 6000 : 3200,
+    // One with an action stays long enough to reach it.
+    tone === "error" || action ? 6000 : 3200,
   );
 }
 
@@ -66,6 +74,15 @@ export function Toaster() {
             <CircleCheck className="text-ok" />
           )}
           {t.message}
+          {t.action ? (
+            <button
+              type="button"
+              onClick={t.action.run}
+              className="pointer-events-auto -my-1 -mr-2 ml-1 h-control-sm shrink-0 rounded-control px-2 font-medium text-accent transition-colors duration-(--dur-press) hover:bg-hover"
+            >
+              {t.action.label}
+            </button>
+          ) : null}
         </div>
       ))}
     </div>,

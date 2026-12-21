@@ -117,22 +117,34 @@ export function useWorkspace(projectId: string) {
   );
 
   /** Adds a finding, with a number of its own whatever `init` carries: a duplicate gets a new one. */
-  const addFinding = useCallback(
-    async (init: Partial<Finding> = {}): Promise<Finding> => {
+  /** Adds findings in the order given, each with the next free number. */
+  const addFindings = useCallback(
+    async (inits: Partial<Finding>[]): Promise<Finding[]> => {
       const order = findings.reduce((max, f) => Math.max(max, f.order), -1) + 1;
       const number = nextNumber(findings);
-      const finding: Finding = {
-        ...createFinding(projectId),
-        ...init,
-        order,
-        number,
-      };
-      await db.putFinding(finding);
-      setFindings((prev) => [...prev, finding]);
+      const added = inits.map(
+        (init, i): Finding => ({
+          ...createFinding(projectId),
+          ...init,
+          order: order + i,
+          number: number + i,
+        }),
+      );
+      await db.putFindings(added);
+      setFindings((prev) => [...prev, ...added]);
       touchProject();
-      return finding;
+      return added;
     },
     [findings, projectId, touchProject],
+  );
+
+  const addFinding = useCallback(
+    async (init: Partial<Finding> = {}): Promise<Finding> => {
+      const [finding] = await addFindings([init]);
+      if (!finding) throw new Error("No finding was added");
+      return finding;
+    },
+    [addFindings],
   );
 
   const removeFinding = useCallback(
@@ -194,6 +206,7 @@ export function useWorkspace(projectId: string) {
     updateProject: touchProject,
     updateFinding,
     addFinding,
+    addFindings,
     removeFinding,
     reorder,
     renumberFindings,

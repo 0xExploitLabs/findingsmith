@@ -2,7 +2,6 @@ import { ChevronDown, ChevronUp, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { APP_NAME } from "../../brand";
 import * as db from "../../data/db";
-import { type LibraryEntry, libraryBody } from "../../data/library";
 import { findingRef } from "../../domain/numbering";
 import { compareFindings } from "../../domain/severity";
 import type { Finding } from "../../domain/types";
@@ -15,7 +14,9 @@ import { toggleRail, useRail } from "../../ui/Rail";
 import { toast } from "../../ui/toast";
 import { useEvent } from "../../ui/useEvent";
 import { FindingEditor } from "../finding/FindingEditor";
+import { findingFrom, type LibraryItem } from "../library/items";
 import { LibraryDialog, type LibraryStart } from "../library/LibraryDialog";
+import { SaveToLibrary } from "../library/SaveToLibrary";
 import { duplicateProject } from "../projects/shared";
 import { ReportView } from "../report/ReportView";
 import { ProjectHome } from "./ProjectHome";
@@ -43,6 +44,8 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
   const ws = useWorkspace(route.projectId);
   // The library, when open: on everything, in one category or at one entry.
   const [library, setLibrary] = useState<LibraryStart | null>(null);
+  // The finding being saved to the library, while its dialog is open.
+  const [saving, setSaving] = useState<Finding | null>(null);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   // A section of the report's text to scroll to; `n` asks again for the same one.
@@ -138,18 +141,18 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
     if (!onDetails) navigate({ name: "project", projectId: route.projectId, view: "details" });
     setReveal((r) => ({ title, n: (r?.n ?? 0) + 1 }));
   });
-  const addFromLibrary = async (entry: LibraryEntry) => {
+  const addFromLibrary = async (items: LibraryItem[]) => {
     setLibrary(null);
-    const f = await ws.addFinding({
-      title: entry.title,
-      cvss: entry.vector,
-      cwe: entry.cwe,
-      properties: entry.cwe ? ["cvss", "cwe"] : ["cvss"],
-      body: libraryBody(entry),
-    });
-    open(f);
-    toast(`Added “${entry.title}”`);
+    const added = await ws.addFindings(items.map(findingFrom));
+    const [first] = added;
+    if (!first) return;
+    open(first);
+    toast(added.length === 1 ? `Added “${first.title}”` : `Added ${added.length} findings`);
   };
+  const titles = useMemo(
+    () => new Set(listed.map((f) => f.title.trim().toLowerCase()).filter(Boolean)),
+    [listed],
+  );
 
   useEffect(() => {
     const bindings: [Shortcut, (() => void) | null][] = [
@@ -326,6 +329,7 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
                     finding={finding}
                     reference={refs.get(finding.id) ?? ""}
                     onChange={(patch) => ws.updateFinding(finding.id, patch)}
+                    onSaveToLibrary={() => setSaving(finding)}
                     onDuplicate={async () => {
                       const { id: _id, createdAt: _c, updatedAt: _u, order: _o, ...rest } = finding;
                       const copy = await ws.addFinding({
@@ -390,10 +394,27 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
         ) : null}
         {library !== null ? (
           <LibraryDialog
-            open
             start={library}
+            inReport={titles}
             onClose={() => setLibrary(null)}
-            onUse={addFromLibrary}
+            onAdd={(items) => void addFromLibrary(items)}
+            onBlank={() => {
+              setLibrary(null);
+              void addBlank();
+            }}
+          />
+        ) : null}
+        {saving ? (
+          <SaveToLibrary
+            finding={saving}
+            onClose={() => setSaving(null)}
+            onSaved={(entry) => {
+              setSaving(null);
+              toast(`Saved “${entry.title}” to the library`, "ok", {
+                label: "Open library",
+                run: () => setLibrary({ source: "Mine", entryId: entry.id }),
+              });
+            }}
           />
         ) : null}
         {dialog}
