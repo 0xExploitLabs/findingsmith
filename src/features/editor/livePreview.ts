@@ -86,15 +86,17 @@ class ImageWidget extends WidgetType {
   constructor(
     readonly url: string,
     readonly alt: string,
+    /** Drawn under its Markdown, while that is being edited. */
+    readonly editing = false,
   ) {
     super();
   }
   eq(other: ImageWidget) {
-    return other.url === this.url && other.alt === this.alt;
+    return other.url === this.url && other.alt === this.alt && other.editing === this.editing;
   }
   toDOM() {
     const figure = document.createElement("span");
-    figure.className = "cm-lp-image";
+    figure.className = this.editing ? "cm-lp-image is-editing" : "cm-lp-image";
     const img = document.createElement("img");
     img.alt = this.alt;
     if (this.url.startsWith("asset:")) {
@@ -107,7 +109,8 @@ class ImageWidget extends WidgetType {
       img.referrerPolicy = "no-referrer";
     }
     figure.append(img);
-    if (this.alt) {
+    // While its line is edited the caption is on screen as the text between the brackets.
+    if (this.alt && !this.editing) {
       const caption = document.createElement("span");
       caption.className = "cm-lp-caption";
       caption.textContent = this.alt;
@@ -280,19 +283,21 @@ function build(state: EditorState): DecorationSet {
           return false;
         }
         case "Image": {
-          if (isActive(node.from)) return false;
           const url = node.getChild("URL");
+          if (!url) return false;
           const marks: SyntaxNode[] = [];
           for (let c = node.firstChild; c; c = c.nextSibling)
             if (c.name === "LinkMark") marks.push(c);
           const alt = marks[0] && marks[1] ? doc.sliceString(marks[0].to, marks[1].from) : "";
-          if (url) {
-            out.push(
-              Decoration.replace({
-                widget: new ImageWidget(doc.sliceString(url.from, url.to), alt),
-              }).range(node.from, node.to),
-            );
-          }
+          const src = doc.sliceString(url.from, url.to);
+          // The picture stays in sight while its line is edited, under its Markdown.
+          out.push(
+            isActive(node.from)
+              ? Decoration.widget({ widget: new ImageWidget(src, alt, true), side: 1 }).range(
+                  node.to,
+                )
+              : Decoration.replace({ widget: new ImageWidget(src, alt) }).range(node.from, node.to),
+          );
           return false;
         }
         case "ListMark": {
