@@ -11,7 +11,7 @@ import {
   PencilLine,
   Trash2,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import type { LibraryEntry } from "../../data/libraryEntry";
 import { download, exportProject, safeFilename } from "../../data/transfer";
 import { listInWords } from "../../domain/completeness";
@@ -35,6 +35,7 @@ import { Tooltip } from "../../ui/Tooltip";
 import { toast } from "../../ui/toast";
 import { Title } from "../doc/DocParts";
 import type { LibraryStart } from "../library/LibraryDialog";
+import { useLibrary } from "../library/useLibrary";
 import { relative } from "../projects/shared";
 import { followCheck } from "../report/checks";
 import { SHORTCUTS } from "./shortcuts";
@@ -468,19 +469,4 @@ function FirstFinding({
       </ul>
     </section>
   );
-}
-
-/** The library's entries, loaded apart from the project; null until they arrive. */
-function useLibrary(): LibraryEntry[] | null {
-  const [entries, setEntries] = useState<LibraryEntry[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    void import("../../data/library").then((m) => {
-      if (live) setEntries(m.LIBRARY);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return entries;
 }

@@ -1,7 +1,6 @@
 import { Check, Download, MoreHorizontal, Plus, Search, Upload, X } from "lucide-react";
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { APP_NAME } from "../../brand";
-import { LIBRARY } from "../../data/library";
 import type { LibraryCategory } from "../../data/libraryEntry";
 import {
   type CustomEntry,
@@ -31,6 +30,7 @@ import {
   type Source,
 } from "./items";
 import { Row } from "./LibraryRow";
+import { useLibrary } from "./useLibrary";
 import { useMyLibrary } from "./useMyLibrary";
 
 /** Where the library opens: at one entry, in one category or source, or on everything. */
@@ -40,7 +40,6 @@ export interface LibraryStart {
   source?: Source;
 }
 
-const BUILT_IN = LIBRARY.map(builtInItem);
 const ALL_FILTERS: Filters = { query: "", kind: "All", ...NO_FILTERS };
 
 /**
@@ -76,9 +75,12 @@ export function LibraryDialog({
   const list = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  // The dialog opens at once, its search focused; the built-in entries follow.
+  const library = useLibrary();
+  const builtIn = useMemo(() => (library ?? []).map(builtInItem), [library]);
   const items = useMemo(
-    () => [...(mine.entries ?? []).map(customItem), ...BUILT_IN],
-    [mine.entries],
+    () => [...(mine.entries ?? []).map(customItem), ...builtIn],
+    [mine.entries, builtIn],
   );
   const results = useMemo(() => filterItems(items, filters), [items, filters]);
   const counts = useMemo(() => kindCounts(items, filters), [items, filters]);
@@ -330,7 +332,7 @@ export function LibraryDialog({
               current={filters.kind}
               className="flex min-h-0 flex-1 flex-col"
             >
-              {results.length === 0 ? (
+              {library === null ? null : results.length === 0 ? (
                 <div className="p-4">
                   {mine.entries !== null && filters.source === "Mine" && ownCount === 0 ? (
                     <EmptyState
