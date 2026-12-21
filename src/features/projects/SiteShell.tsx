@@ -144,6 +144,7 @@ export function SiteShell({
   const [dragging, setDragging] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLElement>(null);
   const smooth = useSmoothScroll(scroller, content);
   // The page scrolls inside this frame, not the window: it takes the focus when
   // nothing else has it, so the arrow keys, Space and Page Down scroll it from
@@ -200,6 +201,19 @@ export function SiteShell({
       }}
     >
       <div ref={content} className="flex min-h-full flex-col">
+        {/* The first stop for the keyboard: past the header's links, straight to the page. */}
+        <button
+          type="button"
+          onClick={() => main.current?.focus()}
+          className={siteButton(
+            "soft",
+            // Out of sight above the window until the keyboard reaches it.
+            "absolute top-4 left-6 z-30 -translate-y-24 shadow-float focus-visible:translate-y-0 max-sm:left-3",
+            "sm",
+          )}
+        >
+          Skip to content
+        </button>
         <SiteHeader
           current={current}
           part={part}
@@ -207,7 +221,9 @@ export function SiteShell({
           projectCount={projectCount}
           onNewProject={onNewProject}
         />
-        <main className="flex-1">{children}</main>
+        <main ref={main} tabIndex={-1} className="flex-1 outline-none">
+          {children}
+        </main>
         <SiteFooter onNewProject={onNewProject} />
       </div>
       {dragging ? (
@@ -256,7 +272,7 @@ function SiteHeader({
           // The page's scroll padding keeps targets clear of this bar. The bar's own
           // controls sit inside that padding, so they give it back: focusing one
           // (a dialog handing focus back, or Tab) must not scroll the page.
-          className="site-bar pointer-events-auto [&_:is(a,button)]:scroll-mt-[-76px] flex h-[52px] w-full items-center gap-1 rounded-[14px] border border-line bg-bar pl-4 pr-2 backdrop-blur-md transition-[border-color,box-shadow,background-color] duration-(--dur-dialog) ease-(--ease-enter) data-[scrolled]:border-line-strong data-[scrolled]:shadow-float max-sm:pl-3"
+          className="site-bar pointer-events-auto [&_:is(a,button)]:scroll-mt-[-76px] flex h-[52px] w-full items-center gap-1 rounded-2xl border border-line bg-bar pl-4 pr-2 backdrop-blur-md transition-[border-color,box-shadow,background-color] duration-(--dur-dialog) ease-(--ease-enter) data-[scrolled]:border-line-strong data-[scrolled]:shadow-float max-sm:pl-3"
         >
           <a
             href={href({ name: "home" })}
