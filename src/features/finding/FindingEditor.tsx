@@ -12,6 +12,7 @@ import { type FindingCheck, findingChecks, listInWords } from "../../domain/comp
 import { formatScore, readCvss } from "../../domain/cvss";
 import { rate } from "../../domain/severity";
 import type { Finding } from "../../domain/types";
+import { fieldId } from "../../state/focus";
 import {
   cx,
   IconButton,
@@ -26,6 +27,7 @@ import { Tooltip } from "../../ui/Tooltip";
 import { useEvent } from "../../ui/useEvent";
 import { DocLayout } from "../doc/DocLayout";
 import { AddSections, Title } from "../doc/DocParts";
+import { useDocFocus } from "../doc/useDocFocus";
 import { type DocController, DocEditor } from "../editor/DocEditor";
 import { SHORTCUTS } from "../workspace/shortcuts";
 import { TopBar } from "../workspace/TopBar";
@@ -96,6 +98,7 @@ export function FindingEditor({
   const change = useEvent(onChange);
   const checks = useChecks(finding);
   const todo = checks.filter((c) => !c.done);
+  useDocFocus(finding.id, editor);
 
   const bar = (
     <TopBar
@@ -212,6 +215,7 @@ export function FindingEditor({
         onEnter={() => editor.current?.focusFirstSection()}
         focusWhenEmpty={finding.id}
         placeholder="Untitled finding"
+        id={fieldId("title")}
       />
       <Summary finding={finding} />
       <div className="mt-5">

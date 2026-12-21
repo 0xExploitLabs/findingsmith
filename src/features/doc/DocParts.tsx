@@ -12,6 +12,7 @@ export function Title({
   onEnter,
   focusWhenEmpty,
   placeholder,
+  id,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -20,6 +21,7 @@ export function Title({
   /** Focus the title when a document with this id opens and has no title yet. */
   focusWhenEmpty?: string;
   placeholder: string;
+  id?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useAutoHeight(ref, value);
@@ -30,6 +32,7 @@ export function Title({
   return (
     <textarea
       ref={ref}
+      id={id}
       value={value}
       onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))}
       onKeyDown={(e) => {

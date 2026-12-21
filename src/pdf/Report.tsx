@@ -2,6 +2,7 @@ import { Document, Page, Text, View } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
 import { findingRef } from "../domain/numbering";
 import { compareFindings, rate } from "../domain/severity";
+import { isRetest } from "../domain/status";
 import type { Finding, Project } from "../domain/types";
 import { findSection, splitSections } from "../markdown/sections";
 import type { MdContext, PdfImage } from "./markdown";
@@ -242,8 +243,3 @@ export function ReportDocument({
 const FRONT = /^(confidentiality|disclaimer)/i;
 /** Sections that print after the findings. */
 const CLOSING = /conclusion|closing|strategic recommendation/i;
-
-/** A report is a retest once any finding has a status other than Open; only then is status printed. */
-function isRetest(findings: Pick<Finding, "status">[]): boolean {
-  return findings.some((f) => f.status !== "Open");
-}

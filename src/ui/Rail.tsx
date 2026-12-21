@@ -56,6 +56,11 @@ export function toggleRail(): void {
   }
 }
 
+/** Brings the rail out, unfolded on a wide window or as the sheet on a narrow one. */
+export function openRail(): void {
+  if (wideNow() ? state.folded : !state.sheet) toggleRail();
+}
+
 function closeSheet(): void {
   update(() => ({ sheet: false }));
 }

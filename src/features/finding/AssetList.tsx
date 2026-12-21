@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { fieldId } from "../../state/focus";
 import { cx } from "../../ui/primitives";
 import { AddButton, inlineField } from "../doc/DocParts";
 
@@ -49,6 +50,7 @@ export function AssetList({
           // biome-ignore lint/suspicious/noArrayIndexKey: lines are free text and may repeat; focus is moved by index
           <li key={i}>
             <textarea
+              id={i === 0 ? fieldId("assets") : undefined}
               rows={1}
               ref={(el) => {
                 inputs.current[i] = el;

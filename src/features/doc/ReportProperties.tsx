@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { APPROACHES, CLASSIFICATIONS, type Project, type VersionEntry } from "../../domain/types";
 import { addVersion } from "../../domain/versions";
+import { fieldId } from "../../state/focus";
 import { IconButton, Menu, PropertyRow, SelectButton } from "../../ui/primitives";
 import { RailSection } from "../../ui/Rail";
 import { AddButton, DateInput, InlineText } from "./DocParts";
@@ -21,7 +22,7 @@ export function ReportProperties({ project, onChange }: { project: Project; onCh
   return (
     <>
       <RailSection title="Engagement" foldKey="report-engagement">
-        <Row label="Client">
+        <Row label="Client" field="client">
           {(id) => (
             <InlineText
               id={id}
@@ -31,7 +32,7 @@ export function ReportProperties({ project, onChange }: { project: Project; onCh
             />
           )}
         </Row>
-        <Row label="Testing start">
+        <Row label="Testing start" field="startDate">
           {(id) => (
             <DateInput
               id={id}
@@ -65,7 +66,7 @@ export function ReportProperties({ project, onChange }: { project: Project; onCh
       </RailSection>
 
       <RailSection title="Document" foldKey="report-document">
-        <Row label="Report date">
+        <Row label="Report date" field="reportDate">
           {(id) => (
             <DateInput
               id={id}
@@ -113,7 +114,7 @@ export function ReportProperties({ project, onChange }: { project: Project; onCh
       </RailSection>
 
       <RailSection title="People" foldKey="report-people">
-        <Row label="Prepared by">
+        <Row label="Prepared by" field="preparedBy">
           {(id) => (
             <InlineText
               id={id}
@@ -151,9 +152,18 @@ export function ReportProperties({ project, onChange }: { project: Project; onCh
   );
 }
 
-/** A labelled row whose label focuses its field. */
-function Row({ label, children }: { label: string; children: (id: string) => ReactNode }) {
-  const id = useId();
+/** A labelled row whose label focuses its field; `field` names it for a check's link. */
+function Row({
+  label,
+  field,
+  children,
+}: {
+  label: string;
+  field?: string;
+  children: (id: string) => ReactNode;
+}) {
+  const generated = useId();
+  const id = field ? fieldId(field) : generated;
   return (
     <PropertyRow label={label} htmlFor={id}>
       <div className="min-w-0 flex-1">{children(id)}</div>
