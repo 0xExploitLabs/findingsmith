@@ -5,6 +5,7 @@ import { addVersion } from "../../domain/versions";
 import { type FieldName, fieldId } from "../../state/focus";
 import { IconButton, Menu, PropertyRow } from "../../ui/primitives";
 import { PropertyButton, RailSection } from "../../ui/Rail";
+import { toast } from "../../ui/toast";
 import { AddButton, DateInput, InlineText } from "./DocParts";
 
 type Patch = (patch: Partial<Project>) => void;
@@ -244,8 +245,14 @@ function VersionHistory({ project, onChange }: { project: Project; onChange: Pat
                   </div>
                   <IconButton
                     label={`Remove version ${name}`}
-                    onClick={() => onChange({ history: history.filter((_, n) => n !== i) })}
-                    className="opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 [&_svg]:size-3.5"
+                    onClick={() => {
+                      onChange({ history: history.filter((_, n) => n !== i) });
+                      toast(`Version ${name} removed`, "ok", {
+                        label: "Undo",
+                        run: () => onChange({ history }),
+                      });
+                    }}
+                    className="opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100 [&_svg]:size-3.5"
                   >
                     <X />
                   </IconButton>

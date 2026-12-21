@@ -44,7 +44,7 @@ test("a blank finding says what each section is for, and what it still needs", a
   await page.keyboard.type("Allow only relative paths.");
   await page.getByLabel("CVSS vector or score").fill("6.1");
   // The last thing is named, and the button goes straight to where it is filled in.
-  await expect(needs(page)).toHaveText("Needs affected assets");
+  await expect(needs(page)).toHaveAccessibleName("Needs affected assets");
   await needs(page).click();
   await expect(page.getByLabel("Affected asset 1")).toBeFocused();
   await page.keyboard.type("https://app.example.com/login");
@@ -163,7 +163,10 @@ test("severity follows the CVSS score: 5.3 is Medium", async ({ page }) => {
   await cvss.fill("9.1");
   await expect(page.getByRole("button", { name: "Severity: Critical" })).toBeVisible();
   await cvss.fill("not a vector");
-  await expect(page.getByText("Not a valid vector or score")).toBeVisible();
+  // What is wrong is said in words, with what a vector must look like.
+  await expect(page.getByLabel("CVSS vector or score")).toHaveAccessibleDescription(
+    'The vector must start with "CVSS:3.1/" or "CVSS:4.0/".',
+  );
 });
 
 test("rating a scored finding differently needs a reason", async ({ page }) => {
@@ -429,4 +432,43 @@ test("affected assets are a list: Enter adds a line, Backspace removes one, a pa
   // A letter-spaced label reads back with spaces between its letters.
   expect(text.replace(/\s/g, "")).toContain("AFFECTEDASSETS");
   expect(text).toContain(assets.join(" "));
+});
+
+test("removing the CVSS score can be undone", async ({ page }) => {
+  await newProject(page);
+  await blankFinding(page, "Open redirect");
+  const cvss = page.getByLabel("CVSS vector or score");
+  await cvss.fill("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N");
+  await page.getByRole("button", { name: "Remove CVSS" }).click();
+  await expect(cvss).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(cvss).toHaveValue("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N");
+});
+
+test("a field of the rail shows a ring when the keyboard reaches it", async ({ page }) => {
+  await newProject(page);
+  await blankFinding(page, "Open redirect");
+  await page.getByLabel("CVE", { exact: true }).focus();
+  await page.keyboard.press("Shift+Tab");
+  const cwe = page.getByLabel("CWE", { exact: true });
+  await expect(cwe).toBeFocused();
+  const ring = await cwe.evaluate((el) => {
+    const { outlineStyle, outlineWidth } = getComputedStyle(el);
+    return `${outlineWidth} ${outlineStyle}`;
+  });
+  expect(ring).toBe("2px solid");
+});
+
+test("the title shows all of its lines when the window gets narrower", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await newProject(page);
+  await blankFinding(page, "Stored cross-site scripting in the subject of a support ticket");
+  const title = page.getByLabel("Title", { exact: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Nothing of the title is cut off under its box.
+  await expect
+    .poll(() => title.evaluate((el) => el.scrollHeight - el.clientHeight))
+    .toBeLessThanOrEqual(0);
+  const box = await title.boundingBox();
+  expect(box?.height).toBeGreaterThan(40);
 });
