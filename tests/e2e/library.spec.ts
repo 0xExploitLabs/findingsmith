@@ -31,7 +31,7 @@ test("a new project opens on the library, and the report's own text has a place 
   // The overview now lists the finding, and says what the report still needs.
   await nav.getByRole("link", { name: "Overview" }).click();
   await expect(main.getByRole("row", { name: /SQL injection/ })).toContainText("Critical");
-  const report = main.getByRole("region", { name: "Report" });
+  const report = main.getByRole("complementary", { name: /^Before sending/ });
   await expect(report).toContainText("Executive summary is not written");
   await report.getByRole("link", { name: "Executive summary is not written" }).click();
   await expect(page).toHaveURL(/\/details$/);

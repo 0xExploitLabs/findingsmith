@@ -39,17 +39,19 @@
    sets data-scheme); dark is its own palette, not an inversion.
    ───────────────────────────────────────────────────────────── */
 :root {
+  /* Each surface is a clear step from the one below: the sidebar on the page
+     colour, the screen on surface 1, fields and cards above it. */
   --brand-bg: 12 12 16;
-  --brand-surface-1: 18 18 23;
-  --brand-surface-2: 24 24 31;
-  --brand-surface-3: 36 36 46;
+  --brand-surface-1: 22 22 28;
+  --brand-surface-2: 32 32 40;
+  --brand-surface-3: 48 48 59;
   --brand-code: 8 8 11;
   /* The code colour as a wash over the page, so a selection drawn beneath shows through. */
   --brand-code-wash: 0 0 0 / 0.32;
-  --brand-ink: 240 240 246;
-  --brand-ink-muted: 166 166 180;
-  /* The quietest text that still reads: 4.5:1 on the page, surfaces 1 and 2, and a hovered row. */
-  --brand-ink-faint: 142 142 155;
+  --brand-ink: 244 244 248;
+  --brand-ink-muted: 182 182 196;
+  /* The quietest text that still reads: 4.5:1 on the page, every surface, and a hovered row. */
+  --brand-ink-faint: 152 152 166;
   --brand-ink-inverse: 10 10 14;
   --brand-shadow: 0 0 0;
   /* Dark is the same sky blue as light, lighter and calmer so it does not
@@ -67,7 +69,13 @@
   --sev-medium: 255 196 61;
   --sev-low: 84 190 230;
   --sev-info: 150 158 166;
-  --line-alpha: 0.075;
+  /* How much of the ink a hairline, a control's border and a hovered or
+     pressed surface take. Dark needs more of it than light to show at all. */
+  --line-alpha: 0.13;
+  --line-strong-alpha: 0.26;
+  --line-hover-alpha: 0.4;
+  --hover-alpha: 0.07;
+  --press-alpha: 0.12;
   color-scheme: dark;
 }
 
@@ -98,6 +106,10 @@
   --sev-low: 30 110 140;
   --sev-info: 92 104 112;
   --line-alpha: 0.11;
+  --line-strong-alpha: 0.198;
+  --line-hover-alpha: 0.2;
+  --hover-alpha: 0.045;
+  --press-alpha: 0.08;
   color-scheme: light;
 }
 
@@ -118,10 +130,10 @@
   --color-field: rgb(var(--brand-field));
   --color-on-field: rgb(var(--brand-on-field));
   --color-line: rgb(var(--brand-ink) / var(--line-alpha));
-  --color-line-strong: rgb(var(--brand-ink) / calc(var(--line-alpha) * 1.8));
-  --color-line-hover: rgb(var(--brand-ink) / 0.2);
-  --color-hover: rgb(var(--brand-ink) / 0.045);
-  --color-press: rgb(var(--brand-ink) / 0.08);
+  --color-line-strong: rgb(var(--brand-ink) / var(--line-strong-alpha));
+  --color-line-hover: rgb(var(--brand-ink) / var(--line-hover-alpha));
+  --color-hover: rgb(var(--brand-ink) / var(--hover-alpha));
+  --color-press: rgb(var(--brand-ink) / var(--press-alpha));
   --color-ok: rgb(var(--brand-signal-add));
   --color-warn: rgb(var(--brand-signal-warn));
   --color-danger: rgb(var(--brand-signal-drop));

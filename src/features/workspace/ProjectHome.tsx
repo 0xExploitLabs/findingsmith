@@ -1,6 +1,5 @@
 import {
   BookOpen,
-  CircleAlert,
   Copy,
   Download,
   FileDown,
@@ -10,47 +9,49 @@ import {
   PencilLine,
   Trash2,
 } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { type Ref, useMemo, useRef, useState } from "react";
 import type { LibraryEntry } from "../../data/libraryEntry";
 import { download, exportProject, safeFilename } from "../../data/transfer";
 import { listInWords } from "../../domain/completeness";
 import { formatScore, scoreVector } from "../../domain/cvss";
 import { compareFindings, rate } from "../../domain/severity";
-import { type Finding, type Project, SEVERITIES } from "../../domain/types";
+import { isRetest } from "../../domain/status";
+import { type Finding, type Project, SEVERITIES, type Severity } from "../../domain/types";
 import { href } from "../../state/router";
 import {
   Button,
   cx,
   IconButton,
-  Kbd,
   LinkButton,
   Menu,
-  ReadyIcon,
-  SEVERITY_CLASS,
   SeverityLabel,
   StatusLabel,
 } from "../../ui/primitives";
 import { countSeverities, type SeverityCounts } from "../../ui/SeverityMix";
-import { Tooltip } from "../../ui/Tooltip";
 import { toast } from "../../ui/toast";
 import { Title } from "../doc/DocParts";
 import type { LibraryStart } from "../library/LibraryDialog";
 import { useLibrary } from "../library/useLibrary";
 import { relative } from "../projects/shared";
-import { followCheck } from "../report/checks";
-import { SHORTCUTS } from "./shortcuts";
-import type { Readiness } from "./useReadiness";
+import { type Check, followCheck } from "../report/checks";
+import { NeedsMark } from "./NeedsMark";
+import { TopBar } from "./TopBar";
+import { isGapCheck, type Readiness } from "./useReadiness";
 
 /** The findings most engagements open with, offered by name on an empty project. */
 const STARTERS = ["sqli", "xss-stored", "idor", "csrf", "no-lockout", "security-headers"];
 
-/** How many open checks the overview lists before it points to the preview for the rest. */
-const CHECKS_SHOWN = 6;
+/** How many lines the overview lists before it points to the preview for the rest. */
+const LINES_SHOWN = 8;
+
+/** What the findings list can be narrowed to: one severity, or the findings that lack something. */
+type Filter = Severity | "incomplete";
 
 /**
- * A project's overview: where the report stands and what is next. Its
- * findings at a glance, or, before there are any, the library most of them
- * can start from; and beside them what the report still needs.
+ * A project's overview, in the order of the work: what the project is, its
+ * findings to open or add to, and beside them what is left before the report
+ * is sent. It sits on the frame the other screens use: the top bar, the
+ * content from the sidebar's edge, and a column as wide as their rail.
  */
 export function ProjectHome({
   project,
@@ -67,7 +68,7 @@ export function ProjectHome({
   project: Project;
   findings: Finding[];
   refs: Map<string, string>;
-  readiness: Readiness | null;
+  readiness: Readiness;
   onChange: (patch: Partial<Project>) => void;
   onDelete: () => void;
   onDuplicate: () => void;
@@ -77,78 +78,151 @@ export function ProjectHome({
 }) {
   const ordered = useMemo(() => [...findings].sort(compareFindings), [findings]);
   const counts = useMemo(() => countSeverities(findings), [findings]);
+  const { gaps } = readiness;
+  const lacking = useMemo(() => ordered.filter((f) => gaps.get(f.id)?.length), [ordered, gaps]);
+  const incomplete = lacking.length;
+  const [picked, setPicked] = useState<Filter | null>(null);
+  // A filter whose findings are gone lets go of the list.
+  const filter =
+    picked && (picked === "incomplete" ? incomplete : counts[picked]) > 0 ? picked : null;
+  const shown = useMemo(() => {
+    if (!filter) return ordered;
+    if (filter === "incomplete") return lacking;
+    return ordered.filter((f) => rate(f).severity === filter);
+  }, [ordered, lacking, filter]);
+
   const head = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLElement>(null);
+  const left = useRef<HTMLElement>(null);
   const meta = [
     project.client,
     period(project.startDate, project.endDate),
     `edited ${relative(project.updatedAt)}`,
   ].filter(Boolean);
 
+  const actions = (
+    <Menu
+      align="end"
+      width={220}
+      trigger={({ toggle, ref, open }) => (
+        <IconButton ref={ref} label="Project actions" onClick={toggle} aria-expanded={open}>
+          <MoreHorizontal />
+        </IconButton>
+      )}
+      items={[
+        { value: "rename", label: "Rename", icon: <PencilLine /> },
+        { value: "duplicate", label: "Duplicate", icon: <Copy /> },
+        { value: "export", label: "Export project file", icon: <Download /> },
+        { value: "renumber", label: "Renumber findings", icon: <ListOrdered /> },
+        { value: "delete", label: "Delete project", icon: <Trash2 />, danger: true },
+      ]}
+      onSelect={async (v) => {
+        if (v === "rename") {
+          const title = head.current?.querySelector("textarea");
+          title?.focus();
+          title?.select();
+        } else if (v === "duplicate") onDuplicate();
+        else if (v === "renumber") onRenumber();
+        else if (v === "delete") onDelete();
+        else {
+          download(await exportProject(project), `${safeFilename(project.name)}.findingsmith.json`);
+          toast("Project exported");
+        }
+      }}
+    />
+  );
+
   return (
     // Sized by its own width, not the screen's: beside the sidebar a tablet is as narrow as a phone.
-    <div className="@container mx-auto w-full max-w-[1288px] px-4 pb-16 pt-8 sm:px-8">
-      <div ref={head} className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <Title
-            value={project.name}
-            onChange={(name) => onChange({ name })}
-            placeholder="Untitled project"
-          />
-          <p className="mt-1 text-ui text-ink-muted">{meta.join(" · ")}</p>
+    <div className="@container/screen flex min-w-0 flex-1">
+      {/* Narrow: one column that scrolls under the top bar. Wide: the findings scroll, the column beside them stays. */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto @[1000px]/screen:flex-row @[1000px]/screen:overflow-hidden">
+        <div className="flex min-w-0 flex-col @[1000px]/screen:min-h-0 @[1000px]/screen:flex-1">
+          <div className="sticky top-0 z-10 @[1000px]/screen:static">
+            <TopBar page="Overview" actions={actions} />
+          </div>
+          <div className="@[1000px]/screen:min-h-0 @[1000px]/screen:flex-1 @[1000px]/screen:overflow-y-auto">
+            <div ref={head} className="flex flex-wrap items-start gap-x-6 gap-y-4 px-4 pb-5 pt-6">
+              <div className="min-w-[240px] flex-1">
+                <Title
+                  value={project.name}
+                  onChange={(name) => onChange({ name })}
+                  placeholder="Untitled project"
+                />
+                <p className="mt-1 text-ui text-ink-muted">
+                  {meta.join(" · ")}
+                  {/* In one column what is left sits under the findings: this says so, and goes there. */}
+                  {readiness.issues > 0 ? (
+                    <span className="@[1000px]/screen:hidden">
+                      {" · "}
+                      <button
+                        type="button"
+                        onClick={() => left.current?.focus()}
+                        className="rounded-[4px] text-ink underline decoration-line-strong underline-offset-2 transition-colors duration-(--dur-press) hover:decoration-ink"
+                      >
+                        {readiness.issues} to review
+                      </button>
+                    </span>
+                  ) : null}
+                </p>
+              </div>
+              {findings.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    icon={<BookOpen />}
+                    onClick={() => onOpenLibrary()}
+                  >
+                    Add from the library
+                  </Button>
+                  <Button size="sm" icon={<FilePlus2 />} onClick={onNewFinding}>
+                    Blank finding
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+            {findings.length === 0 ? (
+              <FirstFinding onNewFinding={onNewFinding} onOpenLibrary={onOpenLibrary} />
+            ) : (
+              <section ref={list} aria-labelledby="findings-title" className="@container/table">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-3">
+                  <h2 id="findings-title" className="text-ui font-semibold">
+                    Findings{" "}
+                    <span className="font-normal tabular-nums text-ink-faint">
+                      {filter ? `${shown.length} of ${findings.length}` : findings.length}
+                    </span>
+                  </h2>
+                  <Filters
+                    counts={counts}
+                    incomplete={incomplete}
+                    total={findings.length}
+                    filter={filter}
+                    onFilter={setPicked}
+                  />
+                </div>
+                <FindingsTable
+                  projectId={project.id}
+                  findings={shown}
+                  refs={refs}
+                  gaps={gaps}
+                  showNeeds={incomplete > 0}
+                  showStatus={isRetest(findings)}
+                />
+              </section>
+            )}
+          </div>
         </div>
-        <Menu
-          align="end"
-          width={220}
-          trigger={({ toggle, ref, open }) => (
-            <IconButton ref={ref} label="Project actions" onClick={toggle} aria-expanded={open}>
-              <MoreHorizontal />
-            </IconButton>
-          )}
-          items={[
-            { value: "rename", label: "Rename", icon: <PencilLine /> },
-            { value: "duplicate", label: "Duplicate", icon: <Copy /> },
-            { value: "export", label: "Export project file", icon: <Download /> },
-            { value: "renumber", label: "Renumber findings", icon: <ListOrdered /> },
-            { value: "delete", label: "Delete project", icon: <Trash2 />, danger: true },
-          ]}
-          onSelect={async (v) => {
-            if (v === "rename") {
-              const title = head.current?.querySelector("textarea");
-              title?.focus();
-              title?.select();
-            } else if (v === "duplicate") onDuplicate();
-            else if (v === "renumber") onRenumber();
-            else if (v === "delete") onDelete();
-            else {
-              download(
-                await exportProject(project),
-                `${safeFilename(project.name)}.findingsmith.json`,
-              );
-              toast("Project exported");
-            }
+        <BeforeSending
+          ref={left}
+          projectId={project.id}
+          readiness={readiness}
+          incomplete={incomplete}
+          onShowIncomplete={() => {
+            setPicked("incomplete");
+            list.current?.scrollIntoView({ block: "nearest" });
           }}
         />
-      </div>
-
-      <div className="mt-8 grid items-start gap-x-10 gap-y-8 @[1100px]:grid-cols-[minmax(0,1fr)_288px]">
-        <div className="min-w-0 max-w-table">
-          {findings.length === 0 ? (
-            <FirstFinding onNewFinding={onNewFinding} onOpenLibrary={onOpenLibrary} />
-          ) : (
-            <>
-              <SeverityCountsRow counts={counts} total={findings.length} />
-              <FindingsTable
-                projectId={project.id}
-                findings={ordered}
-                refs={refs}
-                gaps={readiness?.gaps ?? null}
-                onNewFinding={onNewFinding}
-                onOpenLibrary={onOpenLibrary}
-              />
-            </>
-          )}
-        </div>
-        <ReportPanel projectId={project.id} readiness={readiness} />
       </div>
     </div>
   );
@@ -174,229 +248,286 @@ function period(start: string, end: string): string {
   return "";
 }
 
-/** The five counts as figures over their names, and one bar of them in proportion. */
-function SeverityCountsRow({ counts, total }: { counts: SeverityCounts; total: number }) {
+const CHIP = "flex h-6 items-center gap-1.5 whitespace-nowrap text-small tabular-nums";
+
+/**
+ * How the findings split: each severity that is present with its count, and
+ * how many lack something. Each is a filter on the list while it would narrow
+ * it; a split with nothing to narrow, such as two findings both High, is read
+ * and not pressed.
+ */
+function Filters({
+  counts,
+  incomplete,
+  total,
+  filter,
+  onFilter,
+}: {
+  counts: SeverityCounts;
+  incomplete: number;
+  total: number;
+  filter: Filter | null;
+  onFilter: (filter: Filter | null) => void;
+}) {
+  const parts: { value: Filter; count: number }[] = SEVERITIES.filter((s) => counts[s] > 0).map(
+    (s) => ({ value: s, count: counts[s] }),
+  );
+  if (incomplete > 0) parts.push({ value: "incomplete", count: incomplete });
+  const narrows = parts.some((p) => p.count < total);
   return (
-    <section aria-label="Severity">
-      <ul className="grid grid-cols-5 gap-x-2 @[480px]:gap-x-4" aria-label="Findings by severity">
-        {SEVERITIES.map((s) => (
-          <li key={s} className="min-w-0">
-            <p
-              className={cx(
-                "text-[22px] font-semibold leading-7 tabular-nums",
-                counts[s] === 0 ? "text-ink-faint" : "text-ink",
-              )}
-            >
-              {counts[s]}
-            </p>
-            <p
-              className={cx(
-                "flex items-center gap-1.5 text-small",
-                counts[s] === 0 ? "text-ink-faint" : "text-ink-muted",
-              )}
-            >
-              <span
-                aria-hidden="true"
+    <ul aria-label="Findings by severity" className="flex flex-wrap items-center gap-1.5">
+      {parts.map(({ value, count }) => {
+        const content = (
+          <>
+            {value === "incomplete" ? (
+              <>
+                <NeedsMark className="-mx-1" />
+                Incomplete
+              </>
+            ) : (
+              <SeverityLabel severity={value} />
+            )}
+            <span className="text-ink">{count}</span>
+          </>
+        );
+        return (
+          <li key={value}>
+            {narrows ? (
+              <button
+                type="button"
+                aria-pressed={filter === value}
+                onClick={() => onFilter(filter === value ? null : value)}
                 className={cx(
-                  "hidden size-2 shrink-0 rounded-full @[480px]:block",
-                  SEVERITY_CLASS[s].dot,
-                  counts[s] === 0 && "opacity-40",
+                  CHIP,
+                  "rounded-control border px-2 transition-[background-color,border-color,color,scale] duration-(--dur-press) ease-(--ease-enter) active:scale-[0.97]",
+                  filter === value
+                    ? "border-ink bg-press text-ink"
+                    : "border-line text-ink-muted hover:border-line-hover hover:text-ink",
                 )}
-              />
-              <span className="truncate">{s}</span>
-            </p>
+              >
+                {content}
+              </button>
+            ) : (
+              <span className={cx(CHIP, "pr-2 text-ink-muted")}>{content}</span>
+            )}
           </li>
-        ))}
-      </ul>
-      <div aria-hidden="true" className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full">
-        {SEVERITIES.filter((s) => counts[s] > 0).map((s) => (
-          <span
-            key={s}
-            className={SEVERITY_CLASS[s].dot}
-            style={{ width: `${(counts[s] / total) * 100}%` }}
-          />
-        ))}
-      </div>
-    </section>
+        );
+      })}
+    </ul>
   );
 }
 
+/**
+ * The findings, most severe first, each row a link to its finding. Rows run
+ * the full width of the column; narrower, the columns that say least go first.
+ * The status shows once the report is a retest, and "Needs" once a finding
+ * lacks something: a complete finding says nothing there.
+ */
 function FindingsTable({
   projectId,
   findings,
   refs,
   gaps,
-  onNewFinding,
-  onOpenLibrary,
+  showNeeds,
+  showStatus,
 }: {
   projectId: string;
   findings: Finding[];
   refs: Map<string, string>;
-  gaps: ReadonlyMap<string, string[]> | null;
-  onNewFinding: () => void;
-  onOpenLibrary: (start?: LibraryStart) => void;
+  gaps: ReadonlyMap<string, string[]>;
+  showNeeds: boolean;
+  showStatus: boolean;
 }) {
+  // The ID column fits the longest ID: a prefix may be six letters.
+  const idWidth = 28 + 7.25 * Math.max(5, ...[...refs.values()].map((ref) => ref.length));
   return (
-    <section aria-labelledby="findings-title" className="@container/table mt-10">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id="findings-title" className="mr-auto text-ui font-semibold">
-          Findings{" "}
-          <span className="font-normal tabular-nums text-ink-faint">{findings.length}</span>
-        </h2>
-        <Button size="sm" variant="primary" icon={<BookOpen />} onClick={() => onOpenLibrary()}>
-          Add from the library
-        </Button>
-        <Button size="sm" icon={<FilePlus2 />} onClick={onNewFinding}>
-          Blank finding
-        </Button>
-      </div>
-      <table className="mt-3 w-full table-fixed border-separate border-spacing-0 text-ui">
-        <thead className="sticky top-0 z-[1] bg-surface-1">
-          <tr className="text-left text-small text-ink-faint [&>th]:h-8 [&>th]:border-b [&>th]:border-line [&>th]:font-medium">
-            <th scope="col" className="w-[68px] pl-2 @max-[440px]/table:hidden">
-              ID
-            </th>
-            <th scope="col" className="pl-2">
-              Title
-            </th>
-            <th scope="col" className="w-[92px] pl-2">
-              Severity
-            </th>
-            <th scope="col" className="w-14 pr-3 text-right @max-[600px]/table:hidden">
-              CVSS
-            </th>
-            <th scope="col" className="w-[136px] pl-2 @max-[720px]/table:hidden">
+    <table className="w-full table-fixed border-separate border-spacing-0 text-ui">
+      <thead className="sticky top-topbar z-[2] bg-surface-1 @[1000px]/screen:top-0">
+        <tr className="text-left text-small text-ink-faint [&>*]:h-8 [&>*]:border-y [&>*]:border-line [&>th]:font-medium">
+          <th scope="col" style={{ width: idWidth }} className="pl-4 @max-[479px]/table:hidden">
+            ID
+          </th>
+          <th scope="col" className="pl-2 @max-[479px]/table:pl-4">
+            Title
+          </th>
+          <th scope="col" className="w-[212px] pl-2 @max-[999px]/table:hidden">
+            Affected
+          </th>
+          <th scope="col" className="w-[96px] pl-2">
+            Severity
+          </th>
+          <th scope="col" className="w-[52px] text-right @max-[559px]/table:hidden">
+            CVSS
+          </th>
+          {showStatus ? (
+            <th scope="col" className="w-[132px] pl-4 @max-[819px]/table:hidden">
               Status
             </th>
-            <th scope="col" className="w-8">
-              <span className="sr-only">Ready</span>
+          ) : null}
+          {showNeeds ? (
+            <th scope="col" className="w-[200px] pl-4 @max-[639px]/table:hidden">
+              Needs
             </th>
-          </tr>
-        </thead>
-        <tbody>
-          {findings.map((f) => {
-            const r = rate(f);
-            const needs = gaps?.get(f.id);
-            return (
-              <tr
-                key={f.id}
-                className="relative transition-colors duration-(--dur-press) hover:bg-hover [&>td]:h-9 [&>td]:border-b [&>td]:border-line"
-              >
-                <td className="pl-2 font-mono text-small text-ink-faint @max-[440px]/table:hidden">
-                  {refs.get(f.id)}
-                </td>
-                <td className="pl-2">
-                  {/* The title keeps its width; the first affected asset gets what is left. */}
-                  <span className="flex min-w-0 items-baseline gap-3">
-                    <a
-                      href={href({ name: "finding", projectId, findingId: f.id })}
-                      className={cx(
-                        "max-w-full shrink-0 truncate outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent",
-                        f.title ? "text-ink" : "text-ink-muted",
-                      )}
-                    >
-                      {f.title || "Untitled finding"}
-                    </a>
-                    {f.assets.length > 0 ? (
-                      <span className="min-w-0 truncate font-mono text-small text-ink-faint @max-[600px]/table:hidden">
-                        <span className="sr-only">Affected: </span>
-                        {f.assets[0]}
-                        {f.assets.length > 1 ? ` +${f.assets.length - 1}` : ""}
-                      </span>
-                    ) : null}
-                  </span>
-                </td>
-                <td className="pl-2 text-ink-muted">
-                  <SeverityLabel severity={r.severity} />
-                </td>
-                <td className="pr-3 text-right font-mono text-small text-ink-muted @max-[600px]/table:hidden">
-                  {r.cvss ? formatScore(r.cvss.score) : ""}
-                </td>
-                <td className="pl-2 @max-[720px]/table:hidden">
+          ) : null}
+          {/* The gutter, as a column so the rules run to the edge. */}
+          <td className="w-4" />
+        </tr>
+      </thead>
+      <tbody>
+        {findings.map((f) => {
+          const r = rate(f);
+          const needs = listInWords(gaps.get(f.id) ?? []);
+          return (
+            <tr
+              key={f.id}
+              className="relative hover:bg-hover [&>td]:h-9 [&>td]:border-b [&>td]:border-line"
+            >
+              <td className="pl-4 font-mono text-small text-ink-faint @max-[479px]/table:hidden">
+                {refs.get(f.id)}
+              </td>
+              <td className="pl-2 @max-[479px]/table:pl-4 @max-[639px]/table:py-1.5">
+                <a
+                  href={href({ name: "finding", projectId, findingId: f.id })}
+                  className={cx(
+                    "block scroll-mt-[84px] truncate outline-none after:absolute after:inset-0 @[1000px]/screen:scroll-mt-10 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent",
+                    f.title ? "text-ink" : "text-ink-muted",
+                  )}
+                >
+                  {f.title || "Untitled finding"}
+                </a>
+                {/* With no room for the column, its words sit under the title. */}
+                {needs ? (
+                  <p className="truncate text-small text-ink-muted @min-[640px]/table:hidden">
+                    Needs {needs}
+                  </p>
+                ) : null}
+              </td>
+              <td className="truncate pl-2 font-mono text-small text-ink-muted @max-[999px]/table:hidden">
+                {f.assets[0]}
+                {f.assets.length > 1 ? (
+                  <span className="text-ink-faint"> +{f.assets.length - 1}</span>
+                ) : null}
+              </td>
+              <td className="pl-2 text-ink-muted">
+                <SeverityLabel severity={r.severity} />
+              </td>
+              <td className="text-right font-mono text-small text-ink-muted @max-[559px]/table:hidden">
+                {r.cvss ? formatScore(r.cvss.score) : ""}
+              </td>
+              {showStatus ? (
+                <td className="pl-4 @max-[819px]/table:hidden">
                   <StatusLabel status={f.status} className="align-middle" />
                 </td>
-                <td className="text-center">
-                  <ReadyMark gaps={needs} />
+              ) : null}
+              {showNeeds ? (
+                <td className="py-1.5 pl-4 leading-[18px] text-ink-muted first-letter:uppercase @max-[639px]/table:hidden">
+                  {needs}
                 </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </section>
+              ) : null}
+              <td />
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
-/** A finding's readiness at a glance: a tick, or a hollow ring that says what it needs. */
-function ReadyMark({ gaps }: { gaps: string[] | undefined }) {
-  if (!gaps) return null;
-  // Above the row's link, so the tooltip shows; a click still lands on the row.
-  return gaps.length > 0 ? (
-    <Tooltip
-      label={`Needs ${listInWords(gaps)}`}
-      className="relative z-[1] inline-flex align-middle"
-    >
-      <span
-        role="img"
-        aria-label={`Needs ${listInWords(gaps)}`}
-        className="flex size-4 items-center justify-center before:size-2 before:rounded-full before:border-[1.5px] before:border-ink-faint"
-      />
-    </Tooltip>
-  ) : (
-    <Tooltip label="Ready for the report" className="relative z-[1] inline-flex align-middle">
-      <ReadyIcon role="img" aria-label="Ready for the report" className="size-4 text-ok" />
-    </Tooltip>
-  );
-}
+/** One line of what is left: a check to follow, or the findings that lack something, as one. */
+type Line = { kind: "check"; check: Check } | { kind: "incomplete" };
 
-/** What the report still needs before it is sent, each line a link to where it is fixed. */
-function ReportPanel({ projectId, readiness }: { projectId: string; readiness: Readiness | null }) {
-  const open = readiness?.checks.filter((c) => !c.ok) ?? [];
-  const more = open.length - CHECKS_SHOWN;
+const LINE =
+  "flex w-full gap-2 rounded-control px-2 py-1 text-left text-ui text-ink transition-colors duration-(--dur-press) hover:bg-hover";
+
+/**
+ * What the report still needs before it is sent, each line a link to where it
+ * is fixed. The findings that lack something are one line, which narrows the
+ * list to them: the list says what each lacks.
+ */
+function BeforeSending({
+  ref,
+  projectId,
+  readiness,
+  incomplete,
+  onShowIncomplete,
+}: {
+  ref: Ref<HTMLElement>;
+  projectId: string;
+  readiness: Readiness;
+  incomplete: number;
+  onShowIncomplete: () => void;
+}) {
   const preview = href({ name: "project", projectId, view: "report" });
+  const lines: Line[] = [];
+  for (const check of readiness.checks) {
+    if (check.ok) continue;
+    if (incomplete > 1 && isGapCheck(check)) {
+      if (!lines.some((l) => l.kind === "incomplete")) lines.push({ kind: "incomplete" });
+    } else lines.push({ kind: "check", check });
+  }
+  const more = lines.length - LINES_SHOWN;
   return (
-    <section
-      aria-labelledby="report-title"
-      className="rounded-card border border-line p-4 @[1100px]:sticky @[1100px]:top-6"
+    <aside
+      ref={ref}
+      // Focusable from the "N to review" link above, so the next Tab carries on from here.
+      tabIndex={-1}
+      aria-labelledby="before-sending"
+      className="flex shrink-0 scroll-mt-topbar outline-none flex-col border-t border-line @[1000px]/screen:w-rail @[1000px]/screen:overflow-y-auto @[1000px]/screen:border-l @[1000px]/screen:border-t-0"
     >
-      <h2 id="report-title" className="text-ui font-semibold">
-        Report
-      </h2>
-      {readiness === null ? (
-        <p className="mt-1 text-ui text-ink-faint">Checking the report</p>
-      ) : open.length === 0 ? (
-        <p className="mt-1 flex items-center gap-1.5 text-ui text-ok">
-          <ReadyIcon aria-hidden="true" className="size-4 shrink-0" />
-          Ready to send
-        </p>
-      ) : (
-        <>
-          <p className="mt-0.5 text-ui text-ink-muted">{open.length} to review before sending</p>
-          <ul className="-mx-2 mt-2">
-            {open.slice(0, CHECKS_SHOWN).map((c) => (
-              <li key={c.id}>
-                <a
-                  href={c.link ?? preview}
-                  onClick={() => followCheck(c)}
-                  className="flex gap-2 rounded-control px-2 py-1 text-ui text-ink transition-colors duration-(--dur-press) hover:bg-hover"
-                >
-                  <CircleAlert className="mt-0.5 size-4 shrink-0 text-warn" />
-                  <span className="min-w-0">{c.label}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-          {more > 0 ? (
-            <a href={preview} className="mt-1 block text-ui text-ink-muted hover:text-ink">
-              and {more} more
-            </a>
+      <div className="flex h-topbar shrink-0 items-center border-line px-4 @[1000px]/screen:border-b">
+        <h2 id="before-sending" className="relative text-ui font-semibold">
+          Before sending{" "}
+          {readiness.issues > 0 ? (
+            <span className="font-normal tabular-nums text-ink-faint">
+              {readiness.issues}
+              <span className="sr-only"> to review</span>
+            </span>
           ) : null}
-        </>
-      )}
-      <LinkButton href={preview} size="sm" icon={<FileDown />} className="mt-4 w-full">
-        Preview and export
-      </LinkButton>
-    </section>
+        </h2>
+      </div>
+      <div className="px-2 pb-4 @[1000px]/screen:pt-2">
+        {lines.length === 0 ? (
+          <p className="px-2 py-1 text-ui text-ink-muted">Nothing left to review.</p>
+        ) : (
+          <ul>
+            {lines.slice(0, LINES_SHOWN).map((line) =>
+              line.kind === "incomplete" ? (
+                <li key="incomplete">
+                  <button type="button" onClick={onShowIncomplete} className={LINE}>
+                    <NeedsMark className="mt-0.5" />
+                    {incomplete} findings are incomplete
+                  </button>
+                </li>
+              ) : (
+                <li key={line.check.id}>
+                  <a
+                    href={line.check.link ?? preview}
+                    onClick={() => followCheck(line.check)}
+                    className={LINE}
+                  >
+                    <NeedsMark className="mt-0.5" />
+                    <span className="min-w-0">{line.check.label}</span>
+                  </a>
+                </li>
+              ),
+            )}
+          </ul>
+        )}
+        {more > 0 ? (
+          <a
+            href={preview}
+            className="block rounded-control px-2 py-1 pl-8 text-ui text-ink-muted transition-colors duration-(--dur-press) hover:text-ink"
+          >
+            and {more} more
+          </a>
+        ) : null}
+        <div className="px-2 pt-3">
+          <LinkButton href={preview} size="sm" icon={<FileDown />} className="w-full">
+            Preview and export
+          </LinkButton>
+        </div>
+      </div>
+    </aside>
   );
 }
 
@@ -418,26 +549,29 @@ function FirstFinding({
     (e): e is LibraryEntry => !!e,
   );
   return (
-    <section aria-labelledby="first-title">
-      <h2 id="first-title" className="text-section">
-        Add the first finding
-      </h2>
-      <p className="mt-1 max-w-[62ch] text-ui text-ink-muted">
-        The library holds {library.length} written findings, each with its remediation and a CVSS
-        vector. Start from one and change what differs on this engagement.
-      </p>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button variant="primary" icon={<BookOpen />} onClick={() => onOpenLibrary()}>
-          Add from the library
-        </Button>
-        <Kbd className="mr-2 @max-[560px]:hidden">{SHORTCUTS.library.keys}</Kbd>
-        <Button icon={<FilePlus2 />} onClick={onNewFinding}>
-          Blank finding
-        </Button>
+    <section aria-labelledby="first-title" className="@container/table">
+      <div className="px-4 pb-6">
+        <h2 id="first-title" className="text-section">
+          Add the first finding
+        </h2>
+        <p className="mt-1 max-w-[62ch] text-ui text-ink-muted">
+          The library holds {library.length} written findings, each with its remediation and a CVSS
+          vector. Start from one and change what differs on this engagement.
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Button variant="primary" icon={<BookOpen />} onClick={() => onOpenLibrary()}>
+            Add from the library
+          </Button>
+          <Button icon={<FilePlus2 />} onClick={onNewFinding}>
+            Blank finding
+          </Button>
+        </div>
       </div>
 
-      <h3 className="mt-10 text-small font-medium text-ink-faint">Where most reports begin</h3>
-      <ul className="mt-2 border-t border-line" aria-label="Starter findings">
+      <h3 className="flex h-8 items-center border-y border-line px-4 text-small font-medium text-ink-faint">
+        Where most reports begin
+      </h3>
+      <ul aria-label="Starter findings">
         {starters.map((entry) => {
           const score = scoreVector(entry.vector);
           return (
@@ -445,21 +579,21 @@ function FirstFinding({
               <button
                 type="button"
                 onClick={() => onOpenLibrary({ entryId: entry.id })}
-                className="flex h-9 w-full items-center gap-3 px-2 text-left text-ui transition-colors duration-(--dur-press) hover:bg-hover"
+                className="flex h-9 w-full items-center gap-2 px-4 text-left text-ui hover:bg-hover focus-visible:-outline-offset-2"
               >
                 <span className="min-w-0 flex-1 truncate text-ink">{entry.title}</span>
                 {score ? (
                   <>
                     <SeverityLabel
                       severity={score.severity}
-                      className="w-[84px] shrink-0 text-ink-muted @max-[440px]:hidden"
+                      className="w-[92px] shrink-0 text-ink-muted @max-[439px]/table:hidden"
                     />
-                    <span className="w-8 shrink-0 text-right font-mono text-small text-ink-muted">
+                    <span className="w-[52px] shrink-0 text-right font-mono text-small text-ink-muted">
                       {formatScore(score.score)}
                     </span>
                   </>
                 ) : null}
-                <span className="w-[68px] shrink-0 text-right font-mono text-small text-ink-faint @max-[560px]:hidden">
+                <span className="w-[76px] shrink-0 text-right font-mono text-small text-ink-faint @max-[559px]/table:hidden">
                   {entry.cwe}
                 </span>
               </button>

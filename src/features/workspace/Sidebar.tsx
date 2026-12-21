@@ -13,10 +13,10 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { memo, type ReactNode, useMemo, useState } from "react";
+import { memo, type ReactNode, type Ref, useEffect, useMemo, useRef, useState } from "react";
 import { listInWords } from "../../domain/completeness";
 import { compareFindings, rate } from "../../domain/severity";
-import { type Finding, SEVERITIES, type Severity } from "../../domain/types";
+import type { Finding } from "../../domain/types";
 import { href, navigate, type Route } from "../../state/router";
 import type { SaveState as SaveStateValue } from "../../state/useWorkspace";
 import {
@@ -26,13 +26,13 @@ import {
   IconButton,
   Kbd,
   Menu,
-  SEVERITY_CLASS,
   SeverityLabel,
   STATUS_ICON,
 } from "../../ui/primitives";
-import { countSeverities } from "../../ui/SeverityMix";
 import { ThemeToggle } from "../../ui/ThemeToggle";
 import { Tooltip, useTooltip } from "../../ui/Tooltip";
+import { plural } from "../projects/shared";
+import { NeedsMark } from "./NeedsMark";
 import { SaveState } from "./SaveState";
 import { SHORTCUTS } from "./shortcuts";
 
@@ -84,8 +84,12 @@ const ADD_ITEMS = [
 const SORTS: { value: SortMode; label: string; hint?: string }[] = [
   { value: "severity", label: "By severity" },
   { value: "id", label: "By ID" },
-  { value: "manual", label: "Manual order", hint: "Drag findings to reorder" },
+  { value: "manual", label: "Manual order", hint: "Drag a finding, or hold Alt and press ↑ or ↓" },
 ];
+
+/** Whether focus is in the sidebar, or was in a part of it that has just been hidden. */
+const held = (sidebar: HTMLElement | null) =>
+  document.activeElement === document.body || !!sidebar?.contains(document.activeElement);
 
 /**
  * The project's sidebar: the report's shape from top to bottom, the way its
@@ -95,8 +99,33 @@ const SORTS: { value: SortMode; label: string; hint?: string }[] = [
  */
 export const Sidebar = memo(function Sidebar(props: Props) {
   const { open, collapsed } = props;
+  const aside = useRef<HTMLElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+
+  // The drawer takes focus as it opens, and hands it back to what opened it.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement;
+    close.current?.focus({ preventScroll: true });
+    return () => {
+      if (held(aside.current) && opener instanceof HTMLElement && opener.isConnected)
+        opener.focus();
+    };
+  }, [open]);
+
+  // Folding hides the button that did it: focus moves to the one that undoes it.
+  const folded = useRef(collapsed);
+  useEffect(() => {
+    if (folded.current === collapsed) return;
+    folded.current = collapsed;
+    if (!held(aside.current)) return;
+    const toggles = aside.current?.querySelectorAll<HTMLElement>('[aria-controls="project-nav"]');
+    for (const toggle of toggles ?? []) if (toggle.offsetParent) toggle.focus();
+  }, [collapsed]);
+
   return (
     <aside
+      ref={aside}
       id="project-nav"
       aria-label="Project"
       data-collapsed={collapsed || undefined}
@@ -104,8 +133,11 @@ export const Sidebar = memo(function Sidebar(props: Props) {
         "flex shrink-0 flex-col border-r border-line bg-bg",
         collapsed ? "md:w-sidebar-folded" : "md:w-sidebar",
         // Narrow: a drawer over the page, always at its full width.
-        "max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[min(300px,calc(100vw-3rem))] max-md:shadow-float max-md:transition-[translate,visibility] max-md:duration-(--dur-menu) max-md:ease-(--ease-enter)",
-        !open && "max-md:invisible max-md:-translate-x-full",
+        "max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[min(300px,calc(100vw-3rem))] max-md:shadow-float",
+        // It is there to be focused the moment it opens, and gone only once it has slid away, which it does faster.
+        open
+          ? "max-md:transition-[translate] max-md:duration-(--dur-menu) max-md:ease-(--ease-enter)"
+          : "max-md:invisible max-md:-translate-x-full max-md:transition-[translate,visibility] max-md:duration-(--dur-press) max-md:ease-(--ease-leave)",
       )}
     >
       {collapsed ? (
@@ -113,14 +145,15 @@ export const Sidebar = memo(function Sidebar(props: Props) {
           <Folded {...props} />
         </div>
       ) : null}
-      <div className={cx("flex min-h-0 flex-1 flex-col", collapsed && "md:hidden")}>
-        <Panel {...props} />
+      {/* In a window too short for all of it, the panel scrolls: nothing in it is squeezed. */}
+      <div className={cx("flex min-h-0 flex-1 flex-col overflow-y-auto", collapsed && "md:hidden")}>
+        <Panel {...props} closeRef={close} />
       </div>
     </aside>
   );
 });
 
-function Panel(props: Props) {
+function Panel(props: Props & { closeRef: Ref<HTMLButtonElement> }) {
   const {
     projectId,
     projectName,
@@ -158,19 +191,24 @@ function Panel(props: Props) {
         >
           <PanelLeftClose />
         </IconButton>
-        <IconButton label="Close project menu" onClick={onClose} className="md:hidden">
+        <IconButton
+          ref={props.closeRef}
+          label="Close project menu"
+          onClick={onClose}
+          className="md:hidden"
+        >
           <X />
         </IconButton>
       </div>
 
-      <div className="px-4 pb-3">
+      <div className="shrink-0 px-4 pb-3">
         <p className="line-clamp-2 text-ui font-semibold text-ink">
           {projectName || "Untitled project"}
         </p>
         {client ? <p className="truncate text-small text-ink-muted">{client}</p> : null}
       </div>
 
-      <div className="px-3">
+      <div className="shrink-0 px-3">
         <button
           type="button"
           onClick={onOpenSwitcher}
@@ -183,7 +221,14 @@ function Panel(props: Props) {
         </button>
       </div>
 
-      <nav aria-label="Report" className="mt-3 flex shrink-0 flex-col">
+      <nav
+        aria-label="Report"
+        // A long outline gives the findings room, down to its first three sections.
+        style={{
+          minHeight: `calc(var(--spacing-row) * ${3 + Math.min(sections.length, 3)} + 0.75rem)`,
+        }}
+        className="mt-3 flex shrink flex-col"
+      >
         <NavItem
           href={href({ name: "project", projectId, view: "overview" })}
           current={view === "overview"}
@@ -200,7 +245,8 @@ function Panel(props: Props) {
           Report details
         </NavItem>
         {sections.length > 0 ? (
-          <ul aria-label="Report sections">
+          // It scrolls in its own space.
+          <ul aria-label="Report sections" className="min-h-0 overflow-y-auto">
             {sections.map((title, i) => (
               // Two sections may share a title; their place tells them apart.
               // biome-ignore lint/suspicious/noArrayIndexKey: the outline is its order
@@ -211,7 +257,8 @@ function Panel(props: Props) {
                     e.preventDefault();
                     onOpenSection(title);
                   }}
-                  className="flex h-row items-center truncate pl-10 pr-3 text-ui text-ink-muted transition-colors duration-(--dur-press) hover:bg-hover hover:text-ink"
+                  // The rule runs down from the icon of "Report details": these are its sections.
+                  className="relative flex h-row items-center pl-10 pr-3 text-ui text-ink-muted transition-colors duration-(--dur-press) before:absolute before:inset-y-0 before:left-[23px] before:w-px before:bg-line-strong hover:bg-hover hover:text-ink focus-visible:-outline-offset-2"
                 >
                   <span className="truncate">{title}</span>
                 </a>
@@ -265,11 +312,15 @@ function Panel(props: Props) {
 }
 
 const ITEM =
-  "group/item relative flex h-row items-center gap-2 px-4 text-ui transition-colors duration-(--dur-press) [&>svg]:size-4 [&>svg]:shrink-0";
+  "group/item relative flex h-row shrink-0 items-center gap-2 px-4 text-ui transition-colors duration-(--dur-press) focus-visible:-outline-offset-2 [&>svg]:size-4 [&>svg]:shrink-0";
 
 /** The mark of the current place: the surface colour and a 2px accent bar at the window edge. */
 const CURRENT =
   "bg-surface-1 font-medium text-ink before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent";
+
+/** The same mark on the folded rail, where the icons sit 10px in from the window edge. */
+const CURRENT_FOLDED =
+  "relative bg-surface-1 text-ink before:absolute before:inset-y-0 before:-left-2.5 before:w-0.5 before:bg-accent";
 
 function NavItem({
   href: to,
@@ -303,7 +354,7 @@ function NavItem({
 
 function GroupLabel({ children }: { children: ReactNode }) {
   return (
-    <h2 className="mt-3 flex h-row items-center pl-4 text-small font-medium text-ink-faint">
+    <h2 className="mt-3 flex h-row shrink-0 items-center pl-4 text-small font-medium text-ink-faint">
       {children}
     </h2>
   );
@@ -320,7 +371,6 @@ function Findings({
   onReorder,
 }: Props) {
   const [sort, setSort] = useState<SortMode>("severity");
-  const [filter, setFilter] = useState<Severity | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
 
@@ -331,13 +381,9 @@ function Findings({
     else list.sort((a, b) => a.number - b.number);
     return list;
   }, [findings, sort]);
-  const counts = useMemo(() => countSeverities(findings), [findings]);
-  // A filter on a severity that no longer has findings lets go of the list.
-  const active = filter && counts[filter] > 0 ? filter : null;
-  const shown = active ? ordered.filter((f) => rate(f).severity === active) : ordered;
 
   const activeFinding = route.name === "finding" ? route.findingId : null;
-  const canDrag = sort === "manual" && !active;
+  const canDrag = sort === "manual";
 
   const drop = (targetId: string) => {
     if (!dragId || dragId === targetId) return;
@@ -349,8 +395,18 @@ function Findings({
     onReorder(ids);
   };
 
+  /** The keyboard's way to reorder: one place up or down. */
+  const move = (id: string, by: -1 | 1) => {
+    const ids = ordered.map((f) => f.id);
+    const from = ids.indexOf(id);
+    const to = from + by;
+    if (to < 0 || to >= ids.length) return;
+    ids.splice(to, 0, ...ids.splice(from, 1));
+    onReorder(ids);
+  };
+
   return (
-    <section aria-labelledby="sidebar-findings" className="flex min-h-0 flex-1 flex-col">
+    <section aria-labelledby="sidebar-findings" className="flex min-h-40 flex-1 flex-col">
       <div className="mt-3 flex h-row shrink-0 items-center gap-1 pl-4 pr-2">
         <h2 id="sidebar-findings" className="text-small font-medium text-ink-faint">
           Findings
@@ -395,40 +451,6 @@ function Findings({
         />
       </div>
 
-      {findings.length > 0 ? (
-        <fieldset className="mx-3 mb-1 mt-1 flex h-6 shrink-0 overflow-hidden rounded-control border border-line">
-          <legend className="sr-only">Show one severity</legend>
-          {SEVERITIES.map((s) => (
-            <Tooltip key={s} label={s} className="flex flex-1">
-              <button
-                type="button"
-                aria-pressed={active === s}
-                aria-label={`${s}: ${counts[s]}`}
-                disabled={counts[s] === 0}
-                onClick={() => setFilter(active === s ? null : s)}
-                className={cx(
-                  "flex flex-1 items-center justify-center gap-1 border-l border-line text-small tabular-nums transition-colors duration-(--dur-press) first:border-l-0",
-                  active === s
-                    ? "bg-surface-1 text-ink"
-                    : "text-ink-muted enabled:hover:bg-hover enabled:hover:text-ink",
-                  counts[s] === 0 && "text-ink-faint",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cx(
-                    "size-1.5 rounded-full",
-                    SEVERITY_CLASS[s].dot,
-                    counts[s] === 0 && "opacity-40",
-                  )}
-                />
-                {counts[s]}
-              </button>
-            </Tooltip>
-          ))}
-        </fieldset>
-      ) : null}
-
       {findings.length === 0 ? (
         <div className="px-4 pt-1">
           <p className="text-ui text-ink-muted">No findings yet</p>
@@ -443,7 +465,7 @@ function Findings({
         </div>
       ) : (
         <ul aria-label="Findings" className="min-h-0 flex-1 overflow-y-auto pb-2">
-          {shown.map((f) => (
+          {ordered.map((f) => (
             <FindingRow
               key={f.id}
               projectId={projectId}
@@ -452,6 +474,7 @@ function Findings({
               gaps={gaps?.get(f.id)}
               active={activeFinding === f.id}
               draggable={canDrag}
+              onMove={canDrag ? (by) => move(f.id, by) : undefined}
               dragging={dragId === f.id}
               over={overId === f.id && dragId !== f.id}
               onDragStart={() => setDragId(f.id)}
@@ -481,6 +504,7 @@ function FindingRow({
   gaps,
   active,
   draggable,
+  onMove,
   dragging,
   over,
   onDragStart,
@@ -495,6 +519,8 @@ function FindingRow({
   gaps: string[] | undefined;
   active: boolean;
   draggable: boolean;
+  /** In manual order, moves the finding one place up or down. */
+  onMove: ((by: -1 | 1) => void) | undefined;
   dragging: boolean;
   over: boolean;
   onDragStart: () => void;
@@ -533,6 +559,15 @@ function FindingRow({
       <a
         href={href({ name: "finding", projectId, findingId: f.id })}
         aria-current={active ? "page" : undefined}
+        aria-keyshortcuts={onMove ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+        onKeyDown={(e) => {
+          if (!onMove || !e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+          e.preventDefault();
+          onMove(e.key === "ArrowUp" ? -1 : 1);
+          // The row is put back in its new place, which drops focus: it stays on the finding.
+          const row = e.currentTarget;
+          requestAnimationFrame(() => row.focus());
+        }}
         className={cx(
           ITEM,
           "gap-2",
@@ -562,10 +597,7 @@ function FindingRow({
         ) : null}
         {needs ? (
           <Tooltip label={`Needs ${needs}`}>
-            <span
-              aria-hidden="true"
-              className="flex size-3.5 items-center justify-center before:size-1.5 before:rounded-full before:border before:border-ink-faint"
-            />
+            <NeedsMark />
           </Tooltip>
         ) : null}
       </a>
@@ -638,7 +670,7 @@ function Folded({
       </FoldedLink>
       <Menu
         width={320}
-        heading={ordered.length ? `${ordered.length} findings` : "No findings yet"}
+        heading={ordered.length ? plural(ordered.length, "finding") : "No findings yet"}
         items={items}
         onSelect={(v) => {
           if (v === "blank") onNewFinding();
@@ -653,7 +685,7 @@ function Folded({
             onClick={toggle}
             aria-expanded={open}
             aria-haspopup="menu"
-            className={cx(route.name === "finding" && "bg-surface-1 text-ink")}
+            className={cx(route.name === "finding" && CURRENT_FOLDED)}
           >
             <ListTree />
           </IconButton>
@@ -705,7 +737,7 @@ function FoldedLink({
       aria-current={current ? "page" : undefined}
       className={cx(
         "relative flex size-control-sm items-center justify-center rounded-control transition-colors duration-(--dur-press) [&>svg]:size-4",
-        current ? "bg-surface-1 text-ink" : "text-ink-muted hover:bg-hover hover:text-ink",
+        current ? CURRENT_FOLDED : "text-ink-muted hover:bg-hover hover:text-ink",
       )}
     >
       {children}
