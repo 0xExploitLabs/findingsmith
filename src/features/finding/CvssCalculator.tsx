@@ -101,26 +101,15 @@ function read(vector: string): Picks {
   return picks;
 }
 
-/**
- * Builds a CVSS 3.1 base vector from eight plain questions, showing the score
- * and its rating as the answers change. On a wide window it floats beside the
- * rail, level with `anchor`, so the finding stays in sight; on a narrow one it
- * is a dialog.
- */
-export function CvssCalculator({
-  vector,
-  anchor,
-  onClose,
-  onUse,
-}: {
+interface CalculatorProps {
   /** The finding's current vector, to start from. */
   vector: string;
-  /** What it floats beside on a wide window: the rail's severity group. */
-  anchor: RefObject<HTMLElement | null>;
   onClose: () => void;
   onUse: (vector: string) => void;
-}) {
-  const { wide } = useRail();
+}
+
+/** The calculator's three parts: the score its answers give, the questions, and its two buttons. */
+function useCalculator({ vector, onClose, onUse }: CalculatorProps) {
   const [picks, setPicks] = useState<Picks>(() => read(vector.trim()));
   const built = `CVSS:3.1/${METRICS.map((m) => `${m.key}:${picks[m.key]}`).join("/")}`;
   const score = scoreVector(built);
@@ -182,25 +171,15 @@ export function CvssCalculator({
     </>
   );
 
-  if (!wide) {
-    return (
-      <Dialog
-        open
-        onClose={onClose}
-        width={480}
-        title={
-          <span className="flex items-center justify-between gap-3">
-            CVSS 3.1 calculator {result}
-          </span>
-        }
-        footer={actions}
-      >
-        {metrics}
-      </Dialog>
-    );
-  }
+  return { result, metrics, actions };
+}
+
+type CalculatorParts = ReturnType<typeof useCalculator>;
+
+/** The calculator as it floats beside the rail: its title and score, the questions, the buttons. */
+function Panel({ result, metrics, actions }: CalculatorParts) {
   return (
-    <Popover open onClose={onClose} anchor={anchor} label="CVSS 3.1 calculator" width={360}>
+    <>
       <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-line px-4">
         <h2 className="text-ui font-semibold">CVSS 3.1 calculator</h2>
         {result}
@@ -209,6 +188,52 @@ export function CvssCalculator({
       <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line px-4 py-2.5">
         {actions}
       </div>
+    </>
+  );
+}
+
+/** The calculator on its own, outside any popup: for a picture of it. */
+export function CvssPanel(props: CalculatorProps) {
+  return <Panel {...useCalculator(props)} />;
+}
+
+/**
+ * Builds a CVSS 3.1 base vector from eight plain questions, showing the score
+ * and its rating as the answers change. On a wide window it floats beside the
+ * rail, level with `anchor`, so the finding stays in sight; on a narrow one it
+ * is a dialog.
+ */
+export function CvssCalculator({
+  anchor,
+  ...props
+}: CalculatorProps & {
+  /** What it floats beside on a wide window: the rail's severity group. */
+  anchor: RefObject<HTMLElement | null>;
+}) {
+  const { wide } = useRail();
+  const parts = useCalculator(props);
+  const { onClose } = props;
+
+  if (!wide) {
+    return (
+      <Dialog
+        open
+        onClose={onClose}
+        width={480}
+        title={
+          <span className="flex items-center justify-between gap-3">
+            CVSS 3.1 calculator {parts.result}
+          </span>
+        }
+        footer={parts.actions}
+      >
+        {parts.metrics}
+      </Dialog>
+    );
+  }
+  return (
+    <Popover open onClose={onClose} anchor={anchor} label="CVSS 3.1 calculator" width={360}>
+      <Panel {...parts} />
     </Popover>
   );
 }
