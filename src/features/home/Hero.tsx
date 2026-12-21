@@ -6,8 +6,11 @@ import { PAGE } from "./Section";
 import { AppShot } from "./visuals/EditorShot";
 import { Shot } from "./visuals/Shot";
 
-/** How far the cloud reaches below the words, thinning out behind the app. */
-const CLOUD_TAIL = 260;
+/** Over how many pixels the cloud thins out, behind the app and beside it. */
+const CLOUD_TAIL = 320;
+
+const ALT =
+  "The finding editor: the findings in a sidebar, the SQL injection write-up under its title, and its severity, status and affected assets in the details rail.";
 
 const FACTS = ["No account", "Nothing leaves this browser", "Free and open source"];
 
@@ -25,7 +28,8 @@ export function Hero({
   const words = useRef<HTMLDivElement>(null);
   return (
     <section aria-labelledby="hero-title" className="relative -mt-[68px] overflow-x-clip">
-      <div className="absolute inset-x-0 top-0" style={{ bottom: -CLOUD_TAIL }}>
+      {/* The cloud ends behind the app, so the page below it starts on a clear ground. */}
+      <div className="absolute inset-x-0 top-0 bottom-[28%]">
         <PixelField shape="cloud" clear={words} tail={CLOUD_TAIL} />
       </div>
       <div
@@ -64,12 +68,11 @@ export function Hero({
         </ul>
       </div>
       <div className={`${PAGE} relative mt-12 sm:mt-14`}>
-        <Shot
-          width={1100}
-          alt="The finding editor: the findings in a sidebar, the SQL injection write-up under its title, and its severity, status and affected assets in the details rail."
-          className="hero-shot"
-        >
+        <Shot width={1200} alt={ALT} className="mx-auto max-w-[1100px] max-sm:hidden">
           <AppShot />
+        </Shot>
+        <Shot width={390} alt={ALT} className="sm:hidden">
+          <AppShot compact />
         </Shot>
       </div>
     </section>
