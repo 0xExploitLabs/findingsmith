@@ -175,7 +175,7 @@ export function ColourPicker({
               spellCheck={false}
               autoComplete="off"
               maxLength={7}
-              className="h-control min-w-0 flex-1 rounded-control border border-line-strong bg-surface-1 px-2.5 font-mono text-small uppercase text-ink outline-none hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent"
+              className="h-control min-w-0 flex-1 rounded-control border border-line-strong bg-surface-1 px-2.5 font-mono text-small uppercase text-ink hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent"
             />
           </div>
         </div>

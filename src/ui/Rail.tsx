@@ -186,8 +186,7 @@ export function Rail({
 
 /**
  * A group of the rail's properties, under a quiet title when it has one. It
- * does not fold: a rail is short enough to read whole. `action` sits at the
- * end of the title row: a count, an add button.
+ * does not fold: a rail is short enough to read whole.
  *
  * ```tsx
  * <RailSection title="Engagement">
@@ -197,13 +196,11 @@ export function Rail({
  */
 export function RailSection({
   title,
-  action,
   className,
   ref,
   children,
 }: {
   title?: string;
-  action?: ReactNode;
   className?: string;
   ref?: Ref<HTMLElement>;
   children: ReactNode;
@@ -216,12 +213,12 @@ export function RailSection({
       className={cx("border-b border-line px-4 py-3 last:border-b-0", className)}
     >
       {title ? (
-        <div className="mb-1 flex h-6 items-center gap-2">
-          <h3 id={id} className="min-w-0 flex-1 truncate text-small font-medium text-ink-faint">
-            {title}
-          </h3>
-          {action}
-        </div>
+        <h3
+          id={id}
+          className="mb-1 flex h-6 items-center truncate text-small font-medium text-ink-faint"
+        >
+          {title}
+        </h3>
       ) : null}
       {children}
     </section>
@@ -234,7 +231,7 @@ export function RailSection({
  * dates and menu triggers all wear it, so every value is changed by clicking it.
  */
 export const propertyValue = cx(
-  "-mx-2 block min-h-row w-[calc(100%+1rem)] min-w-0 rounded-control bg-transparent px-2 py-1 text-left text-ui text-ink outline-none transition-colors duration-(--dur-press)",
+  "-mx-2 block min-h-row w-[calc(100%+1rem)] min-w-0 rounded-control bg-transparent px-2 py-1 text-left text-ui text-ink transition-colors duration-(--dur-press)",
   "placeholder:text-ink-faint hover:bg-hover focus:bg-surface-1 focus:outline-1 focus:-outline-offset-1 focus:outline-line-hover focus-visible:outline-2 focus-visible:outline-accent",
 );
 
