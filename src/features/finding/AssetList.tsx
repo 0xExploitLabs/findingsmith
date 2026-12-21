@@ -4,7 +4,8 @@ import { cx } from "../../ui/primitives";
 import { propertyValue } from "../../ui/Rail";
 import { AddButton } from "../doc/DocParts";
 
-const EXAMPLES = ["https://app.example.com/login", "10.0.4.12:445", "Password reset"];
+// Short enough to stand on one line of the rail.
+const EXAMPLES = ["https://app.example.com", "10.0.4.12:445", "Password reset"];
 
 /**
  * The affected assets, one line each: Enter adds a line after the current

@@ -267,19 +267,31 @@ function gapLabel(need: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
+const gapButton =
+  "flex h-control-sm shrink-0 items-center whitespace-nowrap rounded-control px-1.5 text-small text-ink-muted transition-colors duration-(--dur-press) hover:bg-hover hover:text-ink active:bg-press focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
+
 /**
- * What the finding still lacks, beside its ID: each entry goes to where it is
- * filled in. A complete finding shows nothing here.
+ * What the finding still lacks, beside its ID. One thing is named, and the
+ * button goes to where it is filled in; several open a list that does the
+ * same for each. A complete finding shows nothing here.
  */
 function Gaps({ finding, gaps }: { finding: Finding; gaps: string[] }) {
   const [only] = gaps;
   if (!only) return null;
+  const fill = (need: string) => requestFocus(finding.id, gapTarget(finding, need));
+  if (gaps.length === 1) {
+    return (
+      <button type="button" onClick={() => fill(only)} className={gapButton}>
+        Needs {only}
+      </button>
+    );
+  }
   return (
     <Menu
       heading="The report needs"
       width={208}
       items={gaps.map((need) => ({ value: need, label: gapLabel(need) }))}
-      onSelect={(need) => requestFocus(finding.id, gapTarget(finding, need))}
+      onSelect={fill}
       trigger={({ toggle, ref, open }) => (
         <button
           ref={ref}
@@ -287,12 +299,9 @@ function Gaps({ finding, gaps }: { finding: Finding; gaps: string[] }) {
           onClick={toggle}
           aria-haspopup="menu"
           aria-expanded={open}
-          className={cx(
-            "flex h-control-sm shrink-0 items-center whitespace-nowrap rounded-control px-1.5 text-small text-ink-faint transition-colors duration-(--dur-press) hover:bg-hover hover:text-ink",
-            open && "bg-hover text-ink",
-          )}
+          className={cx(gapButton, open && "bg-hover text-ink")}
         >
-          {gaps.length === 1 ? `Needs ${only}` : `Needs ${gaps.length} things`}
+          Needs {gaps.length} things
         </button>
       )}
     />

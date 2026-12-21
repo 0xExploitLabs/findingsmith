@@ -118,7 +118,7 @@ function SeverityRow({ finding, onChange }: Props) {
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-label={`Severity: ${rating.severity}`}
-                className="shrink-0 rounded-control transition-opacity duration-(--dur-press) hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+                className="shrink-0 rounded-control transition-[opacity,scale] duration-(--dur-press) ease-(--ease-enter) hover:opacity-80 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
               >
                 <SeverityBadge severity={rating.severity} />
               </button>

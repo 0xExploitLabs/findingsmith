@@ -43,10 +43,9 @@ test("a blank finding says what each section is for, and what it still needs", a
   await editor.locator(".cm-line", { hasText: "How to fix it" }).click();
   await page.keyboard.type("Allow only relative paths.");
   await page.getByLabel("CVSS vector or score").fill("6.1");
-  // The last thing is named, and choosing it goes to where it is filled in.
+  // The last thing is named, and the button goes straight to where it is filled in.
   await expect(needs(page)).toHaveText("Needs affected assets");
   await needs(page).click();
-  await page.getByRole("menuitem", { name: "Affected assets" }).click();
   await expect(page.getByLabel("Affected asset 1")).toBeFocused();
   await page.keyboard.type("https://app.example.com/login");
   // A complete finding says nothing: no count, no tick, no "ready".
@@ -212,7 +211,7 @@ test("every property has its row from the start; only the CVSS score can leave t
   // Empty fields show a real value as their example, not an instruction.
   await expect(page.getByLabel("Affected asset 1")).toHaveAttribute(
     "placeholder",
-    "https://app.example.com/login",
+    "https://app.example.com",
   );
   await expect(page.getByLabel("CVSS vector or score")).toHaveAttribute(
     "placeholder",
