@@ -390,7 +390,7 @@ export function LibraryDialog({
                   }
                   tabIndex={0}
                   onKeyDown={(e) => onListKey(e, false)}
-                  className="min-h-0 flex-1 overflow-y-auto p-1.5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                  className="min-h-0 flex-1 overflow-y-auto p-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
                 >
                   {results.map((item) => (
                     <Row

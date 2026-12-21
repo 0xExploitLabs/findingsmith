@@ -183,7 +183,7 @@ export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputE
       {...noProofing}
       {...rest}
       className={cx(
-        "h-control w-full rounded-control border border-line-strong bg-surface-1 px-2.5 text-ui text-ink outline-none transition-colors duration-(--dur-press) placeholder:text-ink-faint hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55",
+        "h-control w-full rounded-control border border-line-strong bg-surface-1 px-2.5 text-ui text-ink transition-colors duration-(--dur-press) placeholder:text-ink-faint hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55",
         className,
       )}
     />
@@ -196,7 +196,7 @@ export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
       {...noProofing}
       {...rest}
       className={cx(
-        "w-full resize-y rounded-control border border-line-strong bg-surface-1 px-2.5 py-1.5 text-ui text-ink outline-none transition-colors duration-(--dur-press) placeholder:text-ink-faint hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55",
+        "w-full resize-y rounded-control border border-line-strong bg-surface-1 px-2.5 py-1.5 text-ui text-ink transition-colors duration-(--dur-press) placeholder:text-ink-faint hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55",
         className,
       )}
     />
