@@ -1,6 +1,4 @@
-import { type ReactNode, useEffect, useMemo } from "react";
-import { readCvss } from "../../domain/cvss";
-import { splitSections } from "../../markdown/sections";
+import { type ReactNode, useEffect } from "react";
 import { Rise } from "../../ui/motion";
 import { cx } from "../../ui/primitives";
 import { PAGE_PARTS } from "../projects/SiteShell";
@@ -8,7 +6,13 @@ import { Closing, Comparison, Faq, Privacy } from "./Facts";
 import { ReportRun } from "./ReportRun";
 import { ReportSheet } from "./ReportSheet";
 import { PAGE, SectionHead } from "./Section";
-import { SAMPLE_ASSETS, SAMPLE_BODY, SAMPLE_PARTIES, SAMPLE_TITLE, SAMPLE_VECTOR } from "./sample";
+import {
+  SAMPLE_ASSETS,
+  SAMPLE_PARTIES,
+  SAMPLE_SCORE,
+  SAMPLE_SECTIONS,
+  SAMPLE_TITLE,
+} from "./sample";
 import { ChecksShot } from "./visuals/ChecksShot";
 import { CvssShot } from "./visuals/CvssShot";
 import { EvidenceShot, WriteShot } from "./visuals/EditorShot";
@@ -106,18 +110,13 @@ function Step({
 
 /** The top of the sample finding's page, as the PDF prints it. */
 function FindingPage() {
-  const score = useMemo(() => {
-    const read = readCvss(SAMPLE_VECTOR);
-    return read.ok ? read.cvss : null;
-  }, []);
-  const sections = useMemo(() => splitSections(SAMPLE_BODY), []);
   return (
     // Large enough to read, so only its top left shows.
     <div aria-hidden="true" className="w-[460px]">
       <ReportSheet
         title={SAMPLE_TITLE}
-        score={score}
-        sections={sections.slice(0, 1)}
+        score={SAMPLE_SCORE}
+        sections={SAMPLE_SECTIONS.slice(0, 1)}
         parties={SAMPLE_PARTIES}
         properties={[{ label: "Affected assets", value: SAMPLE_ASSETS[0] }]}
         size="a4"
