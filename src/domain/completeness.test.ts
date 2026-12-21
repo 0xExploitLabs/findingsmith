@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findingGaps, listInWords } from "./completeness";
+import { findingChecks, findingGaps, listInWords } from "./completeness";
 import { createFinding } from "./factories";
 
 describe("what a finding still needs", () => {
@@ -40,6 +40,20 @@ describe("what a finding still needs", () => {
   it("does not ask for a score once the CVSS property is removed", () => {
     const finding = { ...createFinding("p"), properties: [] };
     expect(findingGaps(finding)).not.toContain("a CVSS score");
+  });
+
+  it("lists every check in order, with the ones done ticked", () => {
+    const finding = { ...createFinding("p"), title: "Open redirect", cvss: "6.1" };
+    expect(findingChecks(finding).map((c) => [c.label, c.done])).toEqual([
+      ["Title", true],
+      ["Write-up", false],
+      ["Remediation", true],
+      ["Affected assets", false],
+      ["CVSS score", true],
+    ]);
+    expect(findingChecks({ ...finding, properties: [] }).map((c) => c.label)).not.toContain(
+      "CVSS score",
+    );
   });
 
   it("joins the gaps the way a sentence would", () => {
