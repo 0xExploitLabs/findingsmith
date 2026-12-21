@@ -55,6 +55,8 @@ interface Printed {
   images: number;
   /** Whether the page with the Screenshots heading also has a screenshot. */
   headingKept: boolean;
+  /** Whether each caption is on a page with a screenshot. */
+  captionsKept: boolean;
 }
 
 /** What the whole report prints when its finding has this write-up. */
@@ -74,6 +76,7 @@ async function print(body: string): Promise<Printed> {
   const pdf = await getDocument({ data: new Uint8Array(await renderToBuffer(doc)) }).promise;
   let images = 0;
   let headingKept = false;
+  let captionsKept = true;
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const drawn = (await page.getOperatorList()).fnArray.filter(
@@ -82,9 +85,10 @@ async function print(body: string): Promise<Printed> {
     const text = (await page.getTextContent()).items.map((t) => ("str" in t ? t.str : "")).join("");
     // The heading is letter-spaced, so its letters come out apart.
     if (/screenshots/i.test(text.replace(/\s/g, ""))) headingKept = drawn > 0;
+    if (text.includes(CAPTION) && drawn === 0) captionsKept = false;
     images += drawn;
   }
-  return { images, headingKept };
+  return { images, headingKept, captionsKept };
 }
 
 /** Prose, evidence in a code block, then the screenshots, as a finding is written. */
@@ -108,6 +112,8 @@ function writeUp(lines: number, screenshots: string): string {
   ].join("\n");
 }
 
+const CAPTION = "The queue dashboard, open to anyone";
+
 // Wherever the screenshots fall on a page, every one of them is printed, and
 // the heading goes with the first. The description grows a line at a time,
 // across more than a page.
@@ -116,11 +122,18 @@ const POSITIONS = Array.from({ length: 64 }, (_, i) => i);
 describe("screenshots in the PDF", () => {
   it.each(POSITIONS)("are all printed, a paragraph each, after %i lines", async (lines) => {
     const printed = await print(writeUp(lines, "![](asset:tall)\n\n![](asset:short)"));
-    expect(printed).toEqual({ images: 2, headingKept: true });
+    expect(printed).toEqual({ images: 2, headingKept: true, captionsKept: true });
   });
 
   it.each(POSITIONS)("are all printed, in one paragraph, after %i lines", async (lines) => {
     const printed = await print(writeUp(lines, "![](asset:tall)\n![](asset:short)"));
-    expect(printed).toEqual({ images: 2, headingKept: true });
+    expect(printed).toEqual({ images: 2, headingKept: true, captionsKept: true });
+  });
+
+  it.each(POSITIONS)("keep their captions on their page, after %i lines", async (lines) => {
+    const printed = await print(
+      writeUp(lines, `![${CAPTION}](asset:tall)\n\n![${CAPTION}](asset:short)`),
+    );
+    expect(printed).toEqual({ images: 2, headingKept: true, captionsKept: true });
   });
 });

@@ -44,15 +44,18 @@ export function registerFonts(root = ""): void {
 
 /**
  * Prose is never hyphenated. Long unbroken tokens (URLs, hashes, CVSS
- * vectors, tokens in evidence) are given break points after punctuation, and
- * failing that every 16 characters, so they wrap instead of running off the page.
+ * vectors, tokens in evidence) are given break points after punctuation, so
+ * a URL wraps at its slashes; a run of more than 24 characters with no
+ * punctuation in it, such as a hash, is broken every 16 as well, so it wraps
+ * instead of running off the page.
  */
 export function breakLongWords(word: string): string[] {
   if (word.length <= 22) return [word];
   const pieces = word.split(/(?<=[/&?=.:_,;-])/);
   const out: string[] = [];
   for (const piece of pieces) {
-    for (let i = 0; i < piece.length; i += 16) out.push(piece.slice(i, i + 16));
+    if (piece.length <= 24) out.push(piece);
+    else for (let i = 0; i < piece.length; i += 16) out.push(piece.slice(i, i + 16));
   }
   return out;
 }

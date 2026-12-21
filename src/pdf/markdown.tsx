@@ -526,41 +526,53 @@ function codeBlock(node: Code, key: string, top: number): ReactNode {
         paddingHorizontal: 9,
       }}
     >
-      {node.lang ? (
-        <Text
-          style={{
-            fontFamily: SANS,
-            fontSize: TYPE.label,
-            color: MUTED,
-            letterSpacing: 0.8,
-            textTransform: "uppercase",
-            marginBottom: 3,
-          }}
-        >
-          {node.lang}
-        </Text>
-      ) : null}
-      {lines.map((line, i) => (
-        <Text
-          key={i}
-          style={{ fontFamily: MONO, fontSize: TYPE.code, lineHeight: 1.5, color: INK }}
-        >
-          {line.length === 0
-            ? " "
-            : line.map((run, j) => (
-                <Text
-                  key={j}
-                  style={{
-                    color: run.color,
-                    fontWeight: run.bold ? 700 : 400,
-                    fontStyle: run.italic ? "italic" : "normal",
-                  }}
-                >
-                  {run.text}
-                </Text>
-              ))}
-        </Text>
+      {/* The language label never ends a page alone: it goes with the first lines. */}
+      <View wrap={false}>
+        {node.lang ? (
+          <Text
+            style={{
+              fontFamily: SANS,
+              fontSize: TYPE.label,
+              color: MUTED,
+              letterSpacing: 0.8,
+              textTransform: "uppercase",
+              marginBottom: 3,
+            }}
+          >
+            {node.lang}
+          </Text>
+        ) : null}
+        {lines.slice(0, KEPT_LINES).map((line, i) => (
+          <CodeLine key={i} line={line} />
+        ))}
+      </View>
+      {lines.slice(KEPT_LINES).map((line, i) => (
+        <CodeLine key={i} line={line} />
       ))}
     </View>
+  );
+}
+
+/** How many of a code block's first lines stay with its label. */
+const KEPT_LINES = 3;
+
+function CodeLine({ line }: { line: Run[] }) {
+  return (
+    <Text style={{ fontFamily: MONO, fontSize: TYPE.code, lineHeight: 1.5, color: INK }}>
+      {line.length === 0
+        ? " "
+        : line.map((run, j) => (
+            <Text
+              key={j}
+              style={{
+                color: run.color,
+                fontWeight: run.bold ? 700 : 400,
+                fontStyle: run.italic ? "italic" : "normal",
+              }}
+            >
+              {run.text}
+            </Text>
+          ))}
+    </Text>
   );
 }

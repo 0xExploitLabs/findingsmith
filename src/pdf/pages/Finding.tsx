@@ -4,37 +4,11 @@ import { formatScore } from "../../domain/cvss";
 import { SEVERITY_HEX } from "../../domain/severity";
 import { splitSections } from "../../markdown/sections";
 import { Flow, keepWithStart, MarkdownPdf, type MdContext } from "../markdown";
-import { DISPLAY, FAINT, INK, MONO, MUTED, RULE, TYPE, tint, WASH } from "../theme";
-import { type Numbered, SeverityPill } from "./parts";
+import { DISPLAY, INK, MONO, MUTED, RULE, TYPE, tint, WASH } from "../theme";
+import { type Numbered, PropertyRow, PropertyTable, SeverityPill } from "./parts";
 
-function MetaRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        paddingVertical: 5,
-        borderBottomWidth: 0.6,
-        borderBottomColor: RULE,
-      }}
-      wrap={false}
-    >
-      <Text
-        style={{
-          width: 92,
-          fontSize: TYPE.label,
-          color: FAINT,
-          fontWeight: 700,
-          letterSpacing: 0.8,
-          textTransform: "uppercase",
-          paddingTop: 1.5,
-        }}
-      >
-        {label}
-      </Text>
-      <View style={{ flex: 1 }}>{children}</View>
-    </View>
-  );
-}
+/** Past this many affected assets the list is set in two columns. */
+const ONE_COLUMN = 8;
 
 export function FindingDetail({
   item,
@@ -169,30 +143,42 @@ export function FindingDetail({
 
       {assets.length > 0 || f.cwe || f.cve ? (
         <View style={{ marginTop: 14 }}>
-          {assets.length > 0 ? (
-            <MetaRow label="Affected assets">
-              {assets.map((a) => (
-                <Text key={a} style={mono}>
-                  {a}
-                </Text>
-              ))}
-            </MetaRow>
-          ) : null}
-          {f.cwe ? (
-            <MetaRow label="Weakness">
-              <Link
-                src={cweUrl(f.cwe)}
-                style={{ ...mono, color: ctx.accent, textDecoration: "none" }}
-              >
-                {f.cwe}
-              </Link>
-            </MetaRow>
-          ) : null}
-          {f.cve ? (
-            <MetaRow label="CVE">
-              <Text style={mono}>{f.cve}</Text>
-            </MetaRow>
-          ) : null}
+          <PropertyTable>
+            {assets.length > 0 ? (
+              <PropertyRow label="Affected assets">
+                <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                  {assets.map((a, i) => (
+                    <Text
+                      key={i}
+                      style={{
+                        ...mono,
+                        width: assets.length > ONE_COLUMN ? "50%" : "100%",
+                        paddingRight: assets.length > ONE_COLUMN ? 8 : 0,
+                        marginBottom: 3,
+                      }}
+                    >
+                      {a}
+                    </Text>
+                  ))}
+                </View>
+              </PropertyRow>
+            ) : null}
+            {f.cwe ? (
+              <PropertyRow label="Weakness">
+                <Link
+                  src={cweUrl(f.cwe)}
+                  style={{ ...mono, color: ctx.accent, textDecoration: "none" }}
+                >
+                  {f.cwe}
+                </Link>
+              </PropertyRow>
+            ) : null}
+            {f.cve ? (
+              <PropertyRow label="CVE">
+                <Text style={mono}>{f.cve}</Text>
+              </PropertyRow>
+            ) : null}
+          </PropertyTable>
         </View>
       ) : null}
 
