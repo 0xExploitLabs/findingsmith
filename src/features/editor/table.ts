@@ -478,22 +478,25 @@ export class TableWidget extends WidgetType {
 
 /**
  * Puts the caret in a cell of the table that starts at `pos`: its first cell,
- * the first cell of its last row, or its very last cell.
+ * the first cell of its last row, its very last cell, or the one at a row and column.
  */
 export function focusTable(
   view: EditorView,
   pos: number,
-  cell: "first" | "last-row" | "last" = "first",
+  cell: "first" | "last-row" | "last" | [row: number, column: number] = "first",
   select: "start" | "end" | "all" = "all",
 ): boolean {
   const wrap = tableAt(view, pos);
   const state = wrap ? mounted.get(wrap) : null;
   if (!wrap || !state) return false;
-  const target = cellAt(
-    wrap,
-    cell === "first" ? 0 : state.data.rows.length - 1,
-    cell === "last" ? state.data.align.length - 1 : 0,
-  );
+  const [row, column] =
+    typeof cell !== "string"
+      ? cell
+      : [
+          cell === "first" ? 0 : state.data.rows.length - 1,
+          cell === "last" ? state.data.align.length - 1 : 0,
+        ];
+  const target = cellAt(wrap, row, column);
   if (!target) return false;
   caretTo(target, select);
   return true;

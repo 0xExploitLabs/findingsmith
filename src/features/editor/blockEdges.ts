@@ -53,6 +53,22 @@ function tableAt(state: EditorState, pos: number): Span | null {
 }
 
 /**
+ * Selects the cell that holds the Markdown at `pos`, when that is in a table:
+ * text found in a table is edited in its grid, not in the Markdown behind it.
+ */
+export function focusCellAt(view: EditorView, pos: number): boolean {
+  const { state } = view;
+  const table = tableAt(state, pos);
+  if (!table) return false;
+  const line = state.doc.lineAt(pos);
+  // The heading row, the line of dashes under it, then one line a row.
+  const row = Math.max(0, line.number - state.doc.lineAt(table.from).number - 1);
+  const bars = line.text.slice(0, pos - line.from).match(/(?<!\\)\|/g)?.length ?? 0;
+  const column = Math.max(0, bars - (line.text.trimStart().startsWith("|") ? 1 : 0));
+  return focusTable(view, table.from, [row, column], "all");
+}
+
+/**
  * A table's Markdown is never on screen, so nothing but its grid may change
  * it. A change that would cut into a table is refused. One that would put
  * text against its first or last line gets the blank line a table needs on

@@ -84,8 +84,11 @@ test("each open check goes to its fix, and a finished report is ready to send", 
   await page.keyboard.type("One finding needs attention.");
 
   await page.locator("#project-nav").getByRole("link", { name: "Preview and export" }).click();
+  // Example text in a table is selected in its cell, so typing replaces it.
   await checks.getByRole("link", { name: "Scope still holds example text" }).click();
-  await page.getByLabel("Row 1, column 1").fill("https://shop.northwind.example");
+  await expect(page.getByLabel("Row 1, column 1")).toBeFocused();
+  await page.keyboard.type("https://shop.northwind.example");
+  await expect(page.getByLabel("Row 1, column 1")).toHaveText("https://shop.northwind.example");
 
   await page.locator("#project-nav").getByRole("link", { name: "Preview and export" }).click();
   await checks.getByRole("link", { name: /“TODO” left in F-001/ }).click();
