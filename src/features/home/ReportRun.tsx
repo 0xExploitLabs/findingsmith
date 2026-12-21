@@ -152,7 +152,7 @@ export function ReportRun() {
             <div>
               <h2
                 id="report-title"
-                className="text-balance font-display text-[40px] italic leading-[1.02] tracking-[-0.02em] sm:text-[52px]"
+                className="text-balance font-display text-[40px] italic leading-[1.02] tracking-[-0.02em] sm:text-[48px]"
               >
                 Structured the way consultancies write them
               </h2>
@@ -189,7 +189,7 @@ export function ReportRun() {
               ref={run}
               onScroll={onRunScroll}
               className={cx(
-                "report-run -my-6 py-6 lg:mr-[calc(50%-50vw)]",
+                "report-run -my-10 py-10 lg:mr-[calc(50%-50vw)]",
                 pinned
                   ? "overflow-hidden"
                   : "-mx-6 snap-x snap-mandatory overflow-x-auto scroll-px-6 px-6 [scrollbar-width:none] lg:ml-0",
@@ -226,7 +226,8 @@ function Pages() {
   );
   const page = (node: ReactNode) => <div className="run-page shrink-0 snap-start">{node}</div>;
   return (
-    <div className="flex w-max gap-6 will-change-transform lg:gap-8">
+    // The padding at its end keeps the last page off the window's edge.
+    <div className="flex w-max gap-6 will-change-transform lg:gap-8 lg:pr-12">
       {page(
         <ReportCover
           parties={SAMPLE_PARTIES}
