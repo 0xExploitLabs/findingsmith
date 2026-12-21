@@ -1,0 +1,333 @@
+/* The report's own faces, the same files the PDF embeds, so a page shown on
+   screen is set exactly as it prints. */
+@font-face {
+  font-family: "Report Sans";
+  src: url("/fonts/pdf-sans-400.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Report Sans";
+  src: url("/fonts/pdf-sans-600.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Report Sans";
+  src: url("/fonts/pdf-sans-700.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+/* The display cut, for titles and scores: the heaviest weight of the same family. */
+@font-face {
+  font-family: "Report Sans";
+  src: url("/fonts/pdf-sans-display.ttf") format("truetype");
+  font-weight: 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono.ttf") format("truetype");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Colour tokens, as channel triplets so one value serves both solid
+   colours and alpha hairlines. The page opens in light (index.html
+   sets data-scheme); dark is its own palette, not an inversion.
+   ───────────────────────────────────────────────────────────── */
+:root {
+  --brand-bg: 12 12 16;
+  --brand-surface-1: 18 18 23;
+  --brand-surface-2: 24 24 31;
+  --brand-surface-3: 36 36 46;
+  --brand-code: 8 8 11;
+  /* The code colour as a wash over the page, so a selection drawn beneath shows through. */
+  --brand-code-wash: 0 0 0 / 0.32;
+  --brand-ink: 240 240 246;
+  --brand-ink-muted: 166 166 180;
+  /* The quietest text that still reads: 4.5:1 on the page and surfaces 1 and 2. */
+  --brand-ink-faint: 129 129 142;
+  --brand-ink-inverse: 10 10 14;
+  --brand-shadow: 0 0 0;
+  /* Dark is the same sky blue as light, lighter and calmer so it does not
+     vibrate on the near-black page (OKLCH hue 247, L 0.78 for text). */
+  --brand-accent: 120 190 253;
+  --brand-accent-deep: 98 171 236;
+  --brand-glow: 84 165 235;
+  /* The colour field of the overview, and the ink that reads on it. */
+  --brand-field: 94 171 238;
+  --brand-on-field: 6 22 40;
+  --brand-signal-add: 40 202 65;
+  --brand-signal-warn: 255 189 46;
+  --brand-signal-drop: 255 95 87;
+  --sev-critical: 255 84 89;
+  --sev-high: 255 138 76;
+  --sev-medium: 255 196 61;
+  --sev-low: 84 190 230;
+  --sev-info: 150 158 166;
+  --line-alpha: 0.075;
+  color-scheme: dark;
+}
+
+:root[data-scheme="light"] {
+  --brand-bg: 248 248 250;
+  --brand-surface-1: 255 255 255;
+  --brand-surface-2: 240 243 247;
+  --brand-surface-3: 226 231 238;
+  --brand-code: 239 242 247;
+  --brand-code-wash: 98 148 200 / 0.06;
+  --brand-ink: 10 10 14;
+  --brand-ink-muted: 88 88 102;
+  --brand-ink-faint: 109 109 124;
+  --brand-ink-inverse: 255 255 255;
+  --brand-shadow: 16 44 84;
+  /* Light is sky blue: a bright field, and a deeper step of it where the accent
+     carries text or sits under white text. */
+  --brand-accent: 0 116 205;
+  --brand-accent-deep: 0 100 180;
+  --brand-glow: 0 122 214;
+  --brand-field: 41 163 255;
+  --brand-on-field: 6 22 40;
+  --brand-signal-add: 34 106 48;
+  --brand-signal-warn: 140 82 0;
+  --brand-signal-drop: 178 38 32;
+  --sev-critical: 180 35 42;
+  --sev-high: 196 74 18;
+  --sev-medium: 150 100 0;
+  --sev-low: 30 110 140;
+  --sev-info: 92 104 112;
+  --line-alpha: 0.11;
+  color-scheme: light;
+}
+
+@theme {
+  --color-bg: rgb(var(--brand-bg));
+  --color-surface-1: rgb(var(--brand-surface-1));
+  --color-surface-2: rgb(var(--brand-surface-2));
+  --color-surface-3: rgb(var(--brand-surface-3));
+  --color-code: rgb(var(--brand-code));
+  --color-code-wash: rgb(var(--brand-code-wash));
+  --color-selection: rgb(var(--brand-accent) / 0.28);
+  --color-ink: rgb(var(--brand-ink));
+  --color-ink-muted: rgb(var(--brand-ink-muted));
+  --color-ink-faint: rgb(var(--brand-ink-faint));
+  --color-ink-inverse: rgb(var(--brand-ink-inverse));
+  --color-accent: rgb(var(--brand-accent));
+  --color-accent-deep: rgb(var(--brand-accent-deep));
+  --color-glow: rgb(var(--brand-glow));
+  --color-field: rgb(var(--brand-field));
+  --color-on-field: rgb(var(--brand-on-field));
+  --color-line: rgb(var(--brand-ink) / var(--line-alpha));
+  --color-line-strong: rgb(var(--brand-ink) / calc(var(--line-alpha) * 1.8));
+  --color-line-hover: rgb(var(--brand-ink) / 0.2);
+  --color-hover: rgb(var(--brand-ink) / 0.045);
+  --color-press: rgb(var(--brand-ink) / 0.08);
+  --color-ok: rgb(var(--brand-signal-add));
+  --color-warn: rgb(var(--brand-signal-warn));
+  --color-danger: rgb(var(--brand-signal-drop));
+  --color-danger-line: rgb(var(--brand-signal-drop) / 0.35);
+  --color-danger-soft: rgb(var(--brand-signal-drop) / 0.1);
+  --color-danger-soft-hover: rgb(var(--brand-signal-drop) / 0.18);
+  --color-scrim: rgb(var(--brand-bg) / 0.72);
+  --color-warn-soft: rgb(var(--brand-signal-warn) / 0.14);
+  --color-ok-soft: rgb(var(--brand-signal-add) / 0.14);
+  /* The report's own paper, for previews of what will print on it. */
+  --color-sheet: rgb(255 255 255);
+  --color-sheet-ink: rgb(11 24 27);
+  --color-sheet-muted: rgb(85 102 106);
+  --color-sheet-faint: rgb(138 151 154);
+  --color-sheet-rule: rgb(213 223 225);
+  --color-sheet-wash: rgb(243 246 247);
+  --color-sheet-accent: rgb(3 104 119);
+  --color-bar: rgb(var(--brand-bg) / 0.86);
+  --color-sev-critical: rgb(var(--sev-critical));
+  --color-sev-high: rgb(var(--sev-high));
+  --color-sev-medium: rgb(var(--sev-medium));
+  --color-sev-low: rgb(var(--sev-low));
+  --color-sev-info: rgb(var(--sev-info));
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-report: "Report Sans", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --shadow-pop:
+    0 1px 0 rgb(var(--brand-ink) / 0.06) inset, 0 18px 50px -12px rgb(var(--brand-shadow) / 0.55),
+    0 4px 14px -6px rgb(var(--brand-shadow) / 0.4);
+  --shadow-page:
+    0 0 0 1px rgb(var(--brand-shadow) / 0.08), 0 2px 4px rgb(var(--brand-shadow) / 0.12),
+    0 28px 56px -28px rgb(var(--brand-shadow) / 0.55);
+  --animate-in: pop-in var(--dur-micro) var(--ease-out);
+  --animate-out: drop-out var(--dur-micro) var(--ease-out) forwards;
+  --animate-fade: fade-in var(--dur-short) var(--ease-out);
+  --animate-rise: rise var(--dur-short) var(--ease-out) both;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Long travel: quick to leave, a long soft landing. */
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-medium: 420ms;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+/* Leaving: back the way it came. */
+@keyframes drop-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Plotted line work: strokes draw themselves, as a pen plotter would. A path
+   needs pathLength="1"; --d delays it and --t sets how long it takes. */
+@keyframes plot {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes plot-loop {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  55%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* A capture uncovered from the top down, the way a page gets written. */
+@keyframes write-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A headline line trades one phrase for the other behind a block of pixels
+   that crosses it: the old words are covered from the left as the new ones
+   are uncovered. Each mask slides one way and its words the other, so the
+   words themselves never move. */
+@keyframes wipe-mask-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes wipe-ink-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes wipe-mask-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes wipe-ink-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+/* Two names for one crossing, so each trade starts it again. */
+@keyframes wipe-cross-a {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes wipe-cross-b {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes wipe-show-a {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+}
+@keyframes wipe-show-b {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+}
+
+/* The cicada's wings turn on the line where they meet the body. Seen from
+   above, a wing that lifts grows narrower and its tip rises. */
+@keyframes wing-beat-left {
+  50% {
+    transform: scaleX(0.54) skewY(8deg);
+  }
+}
+@keyframes wing-beat-right {
+  50% {
+    transform: scaleX(0.54) skewY(-8deg);
+  }
+}
+/* At rest it opens and closes its wings now and then, the second time less. */
+@keyframes wing-idle-left {
+  0%,
+  28%,
+  52%,
+  100% {
+    transform: none;
+  }
+  14% {
+    transform: scaleX(0.7) skewY(5.5deg);
+  }
+  40% {
+    transform: scaleX(0.82) skewY(3.5deg);
+  }
+}
+@keyframes wing-idle-right {
+  0%,
+  28%,
+  52%,
+  100% {
+    transform: none;
+  }
+  14% {
+    transform: scaleX(0.7) skewY(-5.5deg);
+  }
+  40% {
+    transform: scaleX(0.82) skewY(-3.5deg);
+  }
+}

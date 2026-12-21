@@ -1,0 +1,386 @@
+.plot {
+  stroke-dasharray: 1;
+  animation: plot var(--t, 0.8s) var(--ease-out) var(--d, 0s) both;
+}
+.plot-loop {
+  stroke-dasharray: 1;
+  animation: plot-loop 1.8s var(--ease-out) var(--d, 0s) infinite both;
+}
+.fade-late {
+  animation: fade-in var(--t, 0.5s) var(--ease-out) var(--d, 0s) both;
+}
+.write-in {
+  animation: write-in var(--t, 1.4s) var(--ease-in-out) var(--d, 0s) both;
+}
+.swap-line {
+  --swap: 0.95s;
+  position: relative;
+  display: inline-grid;
+  max-width: 100%;
+}
+.swap-face {
+  grid-area: 1 / 1;
+  justify-self: center;
+  overflow: hidden;
+  /* Room for the italic's overhang and its descenders, without taking any space. */
+  margin: -0.14em -0.16em -0.22em;
+}
+.swap-ink {
+  display: block;
+  padding: 0.14em 0.16em 0.22em;
+}
+.swap-face,
+.swap-ink,
+.swap-wipe,
+.swap-block {
+  animation-duration: var(--swap);
+  animation-timing-function: var(--ease-in-out);
+  animation-delay: calc(0.15s + var(--i) * 0.12s);
+  animation-fill-mode: both;
+}
+:is([data-show="start"], [data-show="0"]) > [data-face="0"],
+[data-show="1"] > [data-face="1"] {
+  animation-name: wipe-mask-in;
+}
+:is([data-show="start"], [data-show="0"]) > [data-face="0"] > .swap-ink,
+[data-show="1"] > [data-face="1"] > .swap-ink {
+  animation-name: wipe-ink-in;
+}
+[data-show="1"] > [data-face="0"],
+[data-show="0"] > [data-face="1"] {
+  animation-name: wipe-mask-out;
+}
+[data-show="1"] > [data-face="0"] > .swap-ink,
+[data-show="0"] > [data-face="1"] > .swap-ink {
+  animation-name: wipe-ink-out;
+}
+.swap-wipe {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+:is([data-show="start"], [data-show="0"]) > .swap-wipe {
+  animation-name: wipe-cross-a;
+}
+[data-show="1"] > .swap-wipe {
+  animation-name: wipe-cross-b;
+}
+/* Out of sight: the second phrase before the first trade, and under reduced
+   motion the first phrase and the block. */
+[data-show="start"] > [data-face="1"],
+[data-show="rest"] > [data-face="0"],
+[data-show="rest"] > .swap-wipe {
+  visibility: hidden;
+}
+/* The block: a solid column with looser pixels before and behind it. */
+.swap-block {
+  position: absolute;
+  inset-block: 0.04em;
+  left: -0.2em;
+  width: 0.4em;
+  opacity: 0;
+  animation-timing-function: linear;
+  color: var(--color-field);
+}
+:is([data-show="start"], [data-show="0"]) > .swap-wipe > .swap-block {
+  animation-name: wipe-show-a;
+}
+[data-show="1"] > .swap-wipe > .swap-block {
+  animation-name: wipe-show-b;
+}
+.swap-block > i {
+  position: absolute;
+  background: currentColor;
+}
+.swap-block > i:nth-child(1) {
+  left: 30%;
+  width: 40%;
+  inset-block: 0;
+}
+.swap-block > i:nth-child(2) {
+  left: 70%;
+  width: 34%;
+  top: 28%;
+  height: 52%;
+  background:
+    conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0) 0 0 / 4px
+    4px;
+}
+.swap-block > i:nth-child(3) {
+  left: -4%;
+  width: 34%;
+  top: 6%;
+  height: 44%;
+  opacity: 0.62;
+}
+.swap-block > i:nth-child(4) {
+  left: -34%;
+  width: 30%;
+  top: 58%;
+  height: 24%;
+  opacity: 0.34;
+}
+
+/* The entrance every section shares, following the scroll: --p runs from 0 as
+   the element's top reaches the foot of the screen to 1 once it has risen into
+   place. Without a script it is simply in place. */
+.rise-in {
+  opacity: min(1, calc(var(--p, 1) * 1.7));
+  transform: translate3d(0, calc((1 - var(--p, 1)) * 76px), 0)
+    scale(calc(0.965 + var(--p, 1) * 0.035));
+}
+/* The hero's words drift up and fade as their screen scrolls away. */
+.hero-words {
+  opacity: calc(1 - var(--p, 0) * 1.6);
+  transform: translate3d(0, calc(var(--p, 0) * -90px), 0);
+}
+
+/* A card leans and lifts under the pointer, each a little differently. */
+.tilt-card {
+  transition:
+    translate var(--dur-medium) var(--ease-out),
+    rotate var(--dur-medium) var(--ease-out),
+    box-shadow var(--dur-medium) var(--ease-out);
+}
+.tilt-card:is(:hover, :focus-within) {
+  translate: 0 -6px;
+  rotate: -1.1deg;
+  box-shadow: var(--shadow-page);
+}
+.tilt-card:nth-child(even):is(:hover, :focus-within) {
+  rotate: 0.9deg;
+}
+.tilt-card:nth-child(3n):is(:hover, :focus-within) {
+  rotate: 1.3deg;
+}
+/* A stamp sits a little askew, and straightens when its card is picked up. */
+.pixel-stamp {
+  rotate: -5deg;
+  transition:
+    rotate var(--dur-medium) var(--ease-out),
+    scale var(--dur-medium) var(--ease-out);
+}
+.tilt-card:nth-child(even) > .pixel-stamp {
+  rotate: 4deg;
+}
+.group:is(:hover, :focus-within) > .pixel-stamp {
+  rotate: 0deg;
+  scale: 1.08;
+}
+
+/* The report's pages on the colour field. They are laid out at reading size
+   (--read-w) and only ever scaled down from it, so their type stays sharp;
+   at rest they fit a box --rest-h tall, the cover and the contents fanned out
+   behind the finding by --spread of a page's width. A phone has room for the
+   cover alone, and three pages of small print would outweigh the page's own
+   words there. The script moves the stack (--x, --y, --s) and opens the fan
+   (--fan). */
+.report-show {
+  --rest-h: min(36svh, 320px);
+  --spread: 0.36;
+  /* On a phone the page's margins fall outside the screen, so its column of
+     text (0.812 of the page) spans the screen and every line is read whole. */
+  --read-w: calc((100vw - 16px) / 0.812);
+}
+@media (min-width: 640px) {
+  .report-show {
+    --rest-h: min(40svh, 440px);
+    --spread: 0.5;
+    --read-w: min(100vw - 3rem, 860px);
+  }
+}
+@media (min-width: 1024px) {
+  .report-show {
+    --rest-h: min(64svh, 620px, 42vw);
+    --spread: 0.46;
+    --read-w: calc(var(--rest-h) * 2 * 0.7071);
+  }
+}
+@media (min-width: 1280px) {
+  .report-show {
+    --spread: 0.8;
+  }
+}
+.report-rest {
+  height: var(--rest-h);
+  width: calc(var(--rest-h) * 0.7071 * (1 + var(--spread)));
+  max-width: 100%;
+}
+.report-stack {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  /* The column is the stack's width, never the width of what is in it. */
+  grid-template-columns: minmax(0, 1fr);
+  width: var(--read-w);
+  transform-origin: 0 0;
+  transform: translate(var(--x, 0px), var(--y, 0px)) scale(var(--s, 1));
+  /* Letters keep their true places at every scale, instead of snapping to
+     whole pixels of the size they were laid out at. */
+  text-rendering: geometricPrecision;
+}
+.report-page {
+  grid-area: 1 / 1;
+  height: 100%;
+  transform-origin: 50% 100%;
+}
+/* The typeset finding and its drawing in pixels trade places: --real is 0
+   while the view is inside the drawing, 1 once it has drawn back. */
+.report-page[data-page="finding"] {
+  opacity: var(--real, 1);
+}
+.report-drawn {
+  opacity: calc(1 - var(--real, 1));
+  pointer-events: none;
+}
+.report-page[data-page="cover"] {
+  translate: calc(var(--fan, 1) * var(--spread) * -100%) calc(var(--fan, 1) * 1.2%);
+  rotate: calc(var(--fan, 1) * -4deg);
+  opacity: min(1, calc(var(--fan, 1) * 6));
+}
+.report-page[data-page="contents"] {
+  translate: calc(var(--fan, 1) * var(--spread) * -50%) calc(var(--fan, 1) * 0.4%);
+  rotate: calc(var(--fan, 1) * -2deg);
+  opacity: min(1, calc(var(--fan, 1) * 6));
+}
+
+/* The footer lies under the page and is uncovered as the page's foot rises:
+   --reveal runs from 0 to 1. Its words settle into place (never faded: they
+   are on screen, if covered, the whole time) and the cicada's
+   wings open as it comes into view. It only waits there (data-curtain) when
+   one screen can hold all of it. */
+.site-footer {
+  --fold: calc(1 - var(--reveal, 1));
+}
+.site-footer[data-curtain] {
+  position: sticky;
+  bottom: 0;
+}
+.footer-words {
+  transform: translate3d(0, calc((1 - var(--reveal, 1)) * -64px), 0);
+}
+/* Until the page starts to lift, the big cicada is under it: not worth drawing. */
+.site-footer:not([data-live]) .footer-cicada {
+  visibility: hidden;
+}
+/* Where the page does not lift off it, the footer is simply there, at rest. */
+/* The cicada: a body and two wings, each wing turning on its hinge. --fold
+   closes the wings (0 open, 1 shut); a beat is a greeting; idle is slow. */
+.cicada-fold {
+  transform-origin: var(--hinge) 50%;
+  transform: scaleX(calc(1 - var(--fold, 0) * var(--side) * var(--side) * 0.5))
+    skewY(calc(var(--fold, 0) * var(--side) * 9deg));
+}
+.cicada-wing {
+  transform-origin: var(--hinge) 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cicada[data-beat] .cicada-wing {
+    animation: wing-beat-left var(--beat) var(--ease-in-out) var(--beats);
+  }
+  .cicada[data-beat] .cicada-wing[data-side="right"] {
+    animation-name: wing-beat-right;
+  }
+  [data-live] .cicada[data-flap="idle"] .cicada-wing {
+    animation: wing-idle-left 6.4s var(--ease-in-out) infinite;
+  }
+  [data-live] .cicada[data-flap="idle"] .cicada-wing[data-side="right"] {
+    animation-name: wing-idle-right;
+  }
+}
+
+/* Scroll-told content: fades and lifts in once its section's --said passes the
+   element's own --at. Shown outright where no script sets --said. */
+.said {
+  --on: clamp(0, calc((var(--said, 1) - var(--at, 0)) * 4), 1);
+  opacity: var(--on);
+  translate: 0 calc((1 - var(--on)) * 14px);
+  pointer-events: none;
+}
+[data-said] .said {
+  pointer-events: auto;
+}
+
+/* Pixels that step into a card's corner while it is hovered or focused. */
+.pixel-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 33px;
+  height: 33px;
+  pointer-events: none;
+}
+.pixel-corner > i {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  background: var(--color-field);
+  transform: scale(0);
+  transition: transform var(--dur-short) var(--ease-out) calc((5 - var(--n)) * 18ms);
+}
+.pixel-corner > i:nth-child(1) {
+  top: 0;
+  right: 0;
+}
+.pixel-corner > i:nth-child(2) {
+  top: 0;
+  right: 11px;
+  opacity: 0.58;
+}
+.pixel-corner > i:nth-child(3) {
+  top: 11px;
+  right: 0;
+  opacity: 0.58;
+}
+.pixel-corner > i:nth-child(4) {
+  top: 0;
+  right: 22px;
+  opacity: 0.27;
+}
+.pixel-corner > i:nth-child(5) {
+  top: 11px;
+  right: 11px;
+  opacity: 0.27;
+}
+.pixel-corner > i:nth-child(6) {
+  top: 22px;
+  right: 0;
+  opacity: 0.27;
+}
+/* The same pixels stepping in from the bottom right instead. */
+.pixel-corner[data-corner="br"] {
+  top: auto;
+  bottom: 0;
+  transform: scaleY(-1);
+}
+.group:hover > .pixel-corner > i,
+.group:focus-within > .pixel-corner > i {
+  transform: scale(1);
+  transition: transform var(--dur-medium) var(--ease-out) calc(var(--n) * 38ms);
+}
+/* A project card's pages: the cover, and behind it a page per finding. They
+   rest as a neat stack, fan out when the card is hovered, and follow the
+   pointer (--mx and --my, each -1 to 1), the deeper pages further. */
+.stack-page {
+  --fan: 0;
+  translate: calc(var(--k) * (9px + var(--fan) * 5px) + var(--mx, 0) * var(--k) * 5px)
+    calc(var(--k) * (-6px - var(--fan) * 2px) + var(--my, 0) * var(--k) * 3px);
+  rotate: calc(var(--k) * var(--fan) * 2deg);
+  transform-origin: 80% 100%;
+  transition:
+    translate var(--dur-medium) var(--ease-out),
+    rotate var(--dur-medium) var(--ease-out);
+}
+.stack-cover {
+  translate: calc(var(--mx, 0) * -3px) calc(var(--my, 0) * -2px);
+  transition: translate var(--dur-medium) var(--ease-out);
+}
+.group:hover .stack-page,
+.group:focus-within .stack-page {
+  --fan: 1;
+}
+.group:hover .stack-cover,
+.group:focus-within .stack-cover {
+  translate: calc(var(--mx, 0) * -3px) calc(var(--my, 0) * -2px - 6px);
+}
