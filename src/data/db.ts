@@ -178,14 +178,6 @@ export async function listFindings(projectId: string): Promise<Finding[]> {
   return numbered.sort((a, b) => a.order - b.order);
 }
 
-export async function countFindings(projectId: string): Promise<number> {
-  return (await db()).countFromIndex("findings", "projectId", projectId);
-}
-
-export async function putFinding(finding: Finding): Promise<void> {
-  await (await db()).put("findings", finding);
-}
-
 export async function putFindings(findings: Finding[]): Promise<void> {
   const tx = (await db()).transaction("findings", "readwrite");
   await Promise.all([...findings.map((f) => tx.store.put(f)), tx.done]);

@@ -40,7 +40,7 @@ export function languageLabel(info: string): string {
 }
 
 /** Sets the language of the fenced block whose opening fence is on the line at `pos`. */
-export function setLanguage(view: EditorView, pos: number, id: string) {
+function setLanguage(view: EditorView, pos: number, id: string) {
   const { state } = view;
   const line = state.doc.lineAt(pos);
   let node = syntaxTree(state).resolveInner(line.to, -1);

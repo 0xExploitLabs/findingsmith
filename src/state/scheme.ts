@@ -7,7 +7,7 @@ const listeners = new Set<() => void>();
 /** The colour of the browser bar on phones in each theme. index.html sets the same before the app loads. */
 const BAR: Record<Scheme, string> = { light: "#f8f8fa", dark: "#0c0c10" };
 
-export function getScheme(): Scheme {
+function getScheme(): Scheme {
   return document.documentElement.dataset.scheme === "light" ? "light" : "dark";
 }
 

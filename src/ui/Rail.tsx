@@ -4,7 +4,7 @@ import { cx, IconButton } from "./primitives";
 
 const STORE_KEY = "debrief-rail";
 /** Below this the rail is a sheet over the content, opened from the top bar. */
-export const RAIL_WIDE = "(min-width: 1100px)";
+const RAIL_WIDE = "(min-width: 1100px)";
 
 /**
  * Whether the details rail is out. One choice for every screen that has a

@@ -9,10 +9,10 @@ import {
 } from "./types";
 
 /** The properties a new finding starts with. CWE and CVE come from the picker or the library. */
-export const STARTING_PROPERTIES: PropertyKey[] = ["cvss"];
+const STARTING_PROPERTIES: PropertyKey[] = ["cvss"];
 
 /** Whether a finding has a value for a property. */
-export function hasProperty(finding: Pick<Finding, PropertyKey>, key: PropertyKey): boolean {
+function hasProperty(finding: Pick<Finding, PropertyKey>, key: PropertyKey): boolean {
   return !!finding[key].trim();
 }
 
@@ -31,7 +31,7 @@ export function today(): string {
  * summary is left empty, with a prompt in the editor, so that the report never
  * prints a placeholder as if it had been written.
  */
-export const PROJECT_TEMPLATE = `## Executive summary
+const PROJECT_TEMPLATE = `## Executive summary
 
 
 
@@ -49,7 +49,7 @@ Testing followed the OWASP Web Security Testing Guide, using manual techniques s
 `;
 
 /** The starting document for a blank finding, in the order most published reports share. */
-export const FINDING_TEMPLATE = `## Description
+const FINDING_TEMPLATE = `## Description
 
 
 

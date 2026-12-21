@@ -17,8 +17,7 @@ export type PageSize = typeof A4;
 
 /* Small labels print in a fainter grey; on screen they take the muted one, which
    reads at this size. */
-export const LABEL =
-  "text-[6.8px] font-bold uppercase leading-[1.2] tracking-[0.9px] text-ink-muted";
+const LABEL = "text-[6.8px] font-bold uppercase leading-[1.2] tracking-[0.9px] text-ink-muted";
 
 /** Who the sample report is for and by: the same on every page of it. */
 export interface ReportParties {

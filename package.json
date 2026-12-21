@@ -37,7 +37,6 @@
     "@types/mdast": "^4.0.4",
     "ae-cvss-calculator": "^1.0.13",
     "hast-util-from-dom": "^5.0.1",
-    "hast-util-to-html": "^9.0.7",
     "hast-util-to-mdast": "^10.1.4",
     "highlight.js": "^11.13.0",
     "idb": "^8.0.4",

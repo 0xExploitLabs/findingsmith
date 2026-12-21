@@ -222,9 +222,6 @@ importers:
       hast-util-from-dom:
         specifier: ^5.0.1
         version: 5.0.1
-      hast-util-to-html:
-        specifier: ^9.0.7
-        version: 9.0.7
       hast-util-to-mdast:
         specifier: ^10.1.4
         version: 10.1.4
