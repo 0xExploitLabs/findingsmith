@@ -12,6 +12,7 @@
       "!**/node_modules",
       "!dist",
       "!pnpm-workspace.yaml",
+      "!CHANGELOG.md",
       "!test-results",
       "!playwright-report",
       "!**/*.svg"
