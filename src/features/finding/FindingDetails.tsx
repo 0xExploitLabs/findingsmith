@@ -265,6 +265,8 @@ function CvssRow({ finding, onChange, anchor }: Props & { anchor: RefObject<HTML
  * whole, wrapped between two metrics and never inside one, which a text field
  * cannot do by itself: the field lies over that text and shows while focused.
  */
+const VECTOR_EXAMPLE = "CVSS:3.1/AV:N/… or 9.8";
+
 function VectorField({
   id,
   value,
@@ -299,7 +301,7 @@ function VectorField({
             </Fragment>
           ))
         ) : (
-          <span className="text-ink-faint">CVSS:3.1/AV:N/… or 9.8</span>
+          <span className="text-ink-faint">{VECTOR_EXAMPLE}</span>
         )}
       </p>
       <input
@@ -308,12 +310,13 @@ function VectorField({
         onChange={(e) => onChange(e.target.value.replace(/\s+/g, ""))}
         aria-label="CVSS vector or score"
         aria-invalid={invalid || undefined}
+        placeholder={VECTOR_EXAMPLE}
         // biome-ignore lint/a11y/noAutofocus: focuses CVSS when it has just been added back
         autoFocus={autoFocus}
         spellCheck={false}
         autoCorrect="off"
         autoComplete="off"
-        className="absolute inset-0 w-full cursor-text bg-transparent px-2 opacity-0 outline-none focus:h-row focus:opacity-100"
+        className="absolute inset-0 w-full cursor-text bg-transparent px-2 opacity-0 outline-none placeholder:text-ink-faint focus:h-row focus:opacity-100"
       />
     </div>
   );
