@@ -486,6 +486,8 @@ export interface DocController {
   revealSection: (title: string) => void;
   /** Puts the cursor where the first section's text goes, as Enter in a title does. */
   focusFirstSection: () => void;
+  /** Selects the first place the document holds `text` and scrolls it into the middle of the view. */
+  revealText: (text: string) => void;
   /** Each `##` heading and where its line starts, in pixels from the top of the window. */
   outline: () => { title: string; top: number }[];
 }
@@ -623,6 +625,15 @@ export function DocEditor({
           v.dispatch({
             selection: { anchor: line.to },
             effects: EditorView.scrollIntoView(line.from, { y: "start", yMargin: 24 }),
+          });
+          v.contentDOM.focus({ preventScroll: true });
+        },
+        revealText(text) {
+          const from = v.state.doc.toString().indexOf(text);
+          if (from < 0) return;
+          v.dispatch({
+            selection: { anchor: from, head: from + text.length },
+            effects: EditorView.scrollIntoView(from, { y: "center" }),
           });
           v.contentDOM.focus({ preventScroll: true });
         },

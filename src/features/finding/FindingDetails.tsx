@@ -8,7 +8,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { memo, useEffect, useId, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { FindingCheck } from "../../domain/completeness";
 import { formatScore, readCvss } from "../../domain/cvss";
 import { rate } from "../../domain/severity";
@@ -19,6 +19,7 @@ import {
   type Severity,
   STATUSES,
 } from "../../domain/types";
+import { fieldId } from "../../state/focus";
 import {
   Button,
   cx,
@@ -101,7 +102,7 @@ function SeverityGroup({
   const [override, setOverride] = useState<Severity | null>(null);
   const [calculating, setCalculating] = useState(false);
   const group = useRef<HTMLDivElement>(null);
-  const cvssId = useId();
+  const cvssId = fieldId("cvss");
   const rating = rate(finding);
   const scored = finding.properties.includes("cvss");
   const cvssRead = finding.cvss.trim() ? readCvss(finding.cvss) : null;
@@ -203,7 +204,12 @@ function SeverityGroup({
                 {finding.override.reason}
               </p>
             ) : null}
-            <button type="button" onClick={() => setOverride(rating.severity)} className={link}>
+            <button
+              type="button"
+              id={fieldId("override-reason")}
+              onClick={() => setOverride(rating.severity)}
+              className={link}
+            >
               Reason
             </button>
             <button
@@ -312,6 +318,7 @@ function StatusSelect({
       trigger={({ toggle, ref, open }) => (
         <SelectButton
           ref={ref}
+          id={fieldId("status")}
           open={open}
           onClick={toggle}
           aria-label={`Status: ${status}`}

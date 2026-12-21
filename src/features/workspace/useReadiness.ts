@@ -68,6 +68,12 @@ function sameGaps(a: ReadonlyMap<string, string[]>, b: ReadonlyMap<string, strin
 function sameChecks(a: Check[], b: Check[]): boolean {
   return (
     a.length === b.length &&
-    a.every((c, i) => c.ok === b[i]?.ok && c.label === b[i]?.label && c.link === b[i]?.link)
+    a.every(
+      (c, i) =>
+        c.id === b[i]?.id &&
+        c.ok === b[i]?.ok &&
+        c.label === b[i]?.label &&
+        c.quote === b[i]?.quote,
+    )
   );
 }

@@ -36,6 +36,7 @@ import { toast } from "../../ui/toast";
 import { Title } from "../doc/DocParts";
 import type { LibraryStart } from "../library/LibraryDialog";
 import { relative } from "../projects/shared";
+import { followCheck } from "../report/checks";
 import { SHORTCUTS } from "./shortcuts";
 import type { Readiness } from "./useReadiness";
 
@@ -374,9 +375,10 @@ function ReportPanel({ projectId, readiness }: { projectId: string; readiness: R
           <p className="mt-0.5 text-ui text-ink-muted">{open.length} to review before sending</p>
           <ul className="-mx-2 mt-2">
             {open.slice(0, CHECKS_SHOWN).map((c) => (
-              <li key={c.label}>
+              <li key={c.id}>
                 <a
                   href={c.link ?? preview}
+                  onClick={() => followCheck(c)}
                   className="flex gap-2 rounded-control px-2 py-1 text-ui text-ink transition-colors duration-(--dur-press) hover:bg-hover"
                 >
                   <CircleAlert className="mt-0.5 size-4 shrink-0 text-warn" />

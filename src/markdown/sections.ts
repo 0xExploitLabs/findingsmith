@@ -42,13 +42,8 @@ export interface HeadingLine {
   line: number;
 }
 
-/**
- * Every `##` heading of a document and the line it is on, empty sections
- * included: the document's outline as it is being written. A line scan, not a
- * parse, since it runs as the text is typed; fenced code is skipped.
- */
-export function headingLines(markdown: string): HeadingLine[] {
-  const out: HeadingLine[] = [];
+/** Calls `visit` with each line of a document that is not inside fenced code, and its number from 0. */
+function eachProseLine(markdown: string, visit: (text: string, line: number) => void): void {
   let fence: string | null = null;
   markdown.split("\n").forEach((text, line) => {
     const open = /^ {0,3}(`{3,}|~{3,})/.exec(text);
@@ -57,10 +52,41 @@ export function headingLines(markdown: string): HeadingLine[] {
       else if (open[1][0] === fence[0] && open[1].length >= fence.length) fence = null;
       return;
     }
-    if (fence) return;
-    const heading = /^ {0,3}## +(.*?)(?: +#+)? *$/.exec(text);
-    const title = heading?.[1]?.replace(/[*_`]+/g, "").trim();
+    if (!fence) visit(text, line);
+  });
+}
+
+/** The text of a `##` heading line, without its markup; undefined for any other line. */
+function headingTitle(text: string): string | undefined {
+  const heading = /^ {0,3}## +(.*?)(?: +#+)? *$/.exec(text);
+  return heading?.[1]?.replace(/[*_`]+/g, "").trim() || undefined;
+}
+
+/**
+ * Every `##` heading of a document and the line it is on, empty sections
+ * included: the document's outline as it is being written. A line scan, not a
+ * parse, since it runs as the text is typed; fenced code is skipped.
+ */
+export function headingLines(markdown: string): HeadingLine[] {
+  const out: HeadingLine[] = [];
+  eachProseLine(markdown, (text, line) => {
+    const title = headingTitle(text);
     if (title) out.push({ title, line });
+  });
+  return out;
+}
+
+/**
+ * Every line of a document outside fenced code, with the title of the `##`
+ * section it is in ("" before the first heading). Headings are left out.
+ */
+export function proseLines(markdown: string): { text: string; section: string }[] {
+  const out: { text: string; section: string }[] = [];
+  let section = "";
+  eachProseLine(markdown, (text) => {
+    const title = headingTitle(text);
+    if (title) section = title;
+    else out.push({ text, section });
   });
   return out;
 }

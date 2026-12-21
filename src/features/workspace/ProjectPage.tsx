@@ -5,6 +5,7 @@ import { Rail } from "../../ui/Rail";
 import { DocLayout } from "../doc/DocLayout";
 import { AddSections, Title } from "../doc/DocParts";
 import { ReportProperties } from "../doc/ReportProperties";
+import { useDocFocus } from "../doc/useDocFocus";
 import { type DocController, DocEditor } from "../editor/DocEditor";
 import { TopBar } from "./TopBar";
 
@@ -56,6 +57,7 @@ export function ProjectPage({
     const frame = requestAnimationFrame(() => editor.current?.revealSection(reveal.title));
     return () => cancelAnimationFrame(frame);
   }, [reveal]);
+  useDocFocus(`details:${project.id}`, editor);
 
   return (
     <DocLayout
