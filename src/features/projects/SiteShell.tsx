@@ -111,27 +111,18 @@ function useCurrentPart(scroller: RefObject<HTMLElement | null>, on: boolean): P
   return part;
 }
 
-/**
- * How far the page has scrolled, as the header needs it: "top" at rest,
- * "scrolled" once the page moves under it, "deep" once the first screen, and
- * with it the hero's own buttons, is mostly gone.
- */
-type Depth = "top" | "scrolled" | "deep";
-
-function useDepth(scroller: RefObject<HTMLElement | null>): Depth {
-  const [depth, setDepth] = useState<Depth>("top");
+/** Whether the page has left its top, which is when the header lifts off it. */
+function useScrolled(scroller: RefObject<HTMLElement | null>): boolean {
+  const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const read = () =>
-      setDepth(
-        el.scrollTop > el.clientHeight * 0.6 ? "deep" : el.scrollTop > 8 ? "scrolled" : "top",
-      );
+    const read = () => setScrolled(el.scrollTop > 8);
     read();
     el.addEventListener("scroll", read, { passive: true });
     return () => el.removeEventListener("scroll", read);
   }, [scroller]);
-  return depth;
+  return scrolled;
 }
 
 /**
@@ -154,8 +145,14 @@ export function SiteShell({
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const smooth = useSmoothScroll(scroller, content);
+  // The page scrolls inside this frame, not the window: it takes the focus when
+  // nothing else has it, so the arrow keys, Space and Page Down scroll it from
+  // the start, without a click in the page first.
+  useEffect(() => {
+    if (document.activeElement === document.body) scroller.current?.focus({ preventScroll: true });
+  }, []);
   const part = useCurrentPart(scroller, current === "home");
-  const depth = useDepth(scroller);
+  const scrolled = useScrolled(scroller);
 
   // A link to a part of this page travels there; the address keeps the part, to share or come back to.
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
@@ -168,7 +165,8 @@ export function SiteShell({
     history.pushState(null, "", `#${id}`);
     // The keyboard carries on from the part, as it would after following the link natively.
     const arrive = () => target.focus({ preventScroll: true });
-    if (smooth.current) smooth.current.scrollTo(target, arrive);
+    // A link followed from the keyboard (a click with no pointer) is there at once.
+    if (smooth.current && e.detail > 0) smooth.current.scrollTo(target, arrive);
     else {
       target.scrollIntoView();
       arrive();
@@ -182,7 +180,8 @@ export function SiteShell({
       ref={scroller}
       // The header floats over the page: keep focused and linked-to targets clear of it.
       data-scroller=""
-      className="relative h-full scroll-pt-[76px] overflow-y-auto"
+      tabIndex={-1}
+      className="relative h-full scroll-pt-[76px] overflow-y-auto outline-none"
       onClick={onClick}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes("Files")) return;
@@ -204,7 +203,7 @@ export function SiteShell({
         <SiteHeader
           current={current}
           part={part}
-          depth={depth}
+          scrolled={scrolled}
           projectCount={projectCount}
           onNewProject={onNewProject}
         />
@@ -238,13 +237,13 @@ const BAR_ICON =
 function SiteHeader({
   current,
   part,
-  depth,
+  scrolled,
   projectCount,
   onNewProject,
 }: {
   current: "home" | "projects";
   part: PartId | null;
-  depth: Depth;
+  scrolled: boolean;
   projectCount: number | null;
   onNewProject: () => void;
 }) {
@@ -253,8 +252,11 @@ function SiteHeader({
     <header className="pointer-events-none sticky top-0 z-20 h-[68px] shrink-0">
       <div className="mx-auto flex h-full max-w-[1240px] items-center px-6 max-sm:px-3">
         <div
-          data-scrolled={depth === "top" ? undefined : ""}
-          className="site-bar pointer-events-auto flex h-[52px] w-full items-center gap-1 rounded-[14px] border border-line bg-bar pl-4 pr-2 backdrop-blur-md transition-[border-color,box-shadow,background-color] duration-(--dur-dialog) ease-(--ease-enter) data-[scrolled]:border-line-strong data-[scrolled]:shadow-float max-sm:pl-3"
+          data-scrolled={scrolled ? "" : undefined}
+          // The page's scroll padding keeps targets clear of this bar. The bar's own
+          // controls sit inside that padding, so they give it back: focusing one
+          // (a dialog handing focus back, or Tab) must not scroll the page.
+          className="site-bar pointer-events-auto [&_:is(a,button)]:scroll-mt-[-76px] flex h-[52px] w-full items-center gap-1 rounded-[14px] border border-line bg-bar pl-4 pr-2 backdrop-blur-md transition-[border-color,box-shadow,background-color] duration-(--dur-dialog) ease-(--ease-enter) data-[scrolled]:border-line-strong data-[scrolled]:shadow-float max-sm:pl-3"
         >
           <a
             href={href({ name: "home" })}
@@ -304,35 +306,24 @@ function SiteHeader({
               <GitHubMark className="size-4" />
             </a>
             <ThemeToggle className="size-8 rounded-lg" />
-            {/* The first screen has the hero's own button, and the projects page has
-                one beside its title: the header's joins in once the hero's has gone. */}
+            {/* The projects page has its own "New project" beside its title. */}
             {current === "home" ? (
-              <div
-                inert={depth !== "deep"}
-                className={cx(
-                  "grid transition-[grid-template-columns,opacity] duration-(--dur-dialog) ease-(--ease-enter) max-sm:hidden",
-                  depth === "deep" ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0",
-                )}
-              >
-                <div className="min-w-0 overflow-clip [overflow-clip-margin:4px]">
-                  {projectCount ? (
-                    <a
-                      href={href({ name: "projects" })}
-                      className={siteButton("solid", "ml-1", "sm")}
-                    >
-                      Open projects
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={onNewProject}
-                      className={siteButton("solid", "ml-1", "sm")}
-                    >
-                      New project
-                    </button>
-                  )}
-                </div>
-              </div>
+              projectCount ? (
+                <a
+                  href={href({ name: "projects" })}
+                  className={siteButton("solid", "ml-1 max-sm:hidden", "sm")}
+                >
+                  Open projects
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onNewProject}
+                  className={siteButton("solid", "ml-1 max-sm:hidden", "sm")}
+                >
+                  New project
+                </button>
+              )
             ) : null}
           </div>
         </div>
@@ -347,8 +338,9 @@ function SiteHeader({
  */
 function BarNav({ here, children }: { here: string | null; children: ReactNode }) {
   const nav = useRef<HTMLElement>(null);
-  // Where the marker sits, and whether it shows: it fades where it stands when nothing is current.
-  const [mark, setMark] = useState({ left: 0, width: 0, on: false });
+  // The marker is as wide as the links and cut down to the current one, so
+  // moving it writes no layout. It fades where it stands when nothing is current.
+  const [mark, setMark] = useState({ left: 0, right: 0, on: false });
   useLayoutEffect(() => {
     const el = nav.current;
     if (!el) return;
@@ -357,7 +349,11 @@ function BarNav({ here, children }: { here: string | null; children: ReactNode }
       // A link the window is too narrow to show has no box to mark.
       setMark((old) =>
         link?.offsetWidth
-          ? { left: link.offsetLeft, width: link.offsetWidth, on: true }
+          ? {
+              left: link.offsetLeft,
+              right: el.offsetWidth - link.offsetLeft - link.offsetWidth,
+              on: true,
+            }
           : { ...old, on: false },
       );
     };
@@ -370,8 +366,11 @@ function BarNav({ here, children }: { here: string | null; children: ReactNode }
     <nav ref={nav} aria-label="Main" className="relative flex items-center gap-0.5">
       <span
         aria-hidden="true"
-        className="absolute left-0 top-0 h-8 rounded-lg bg-hover transition-[translate,width,opacity] duration-(--dur-dialog) ease-(--ease-enter)"
-        style={{ width: mark.width, translate: `${mark.left}px 0`, opacity: mark.on ? 1 : 0 }}
+        className="absolute inset-0 bg-hover transition-[clip-path,opacity] duration-(--dur-dialog) ease-(--ease-enter)"
+        style={{
+          clipPath: `inset(0 ${mark.right}px 0 ${mark.left}px round 8px)`,
+          opacity: mark.on ? 1 : 0,
+        }}
       />
       {children}
     </nav>
