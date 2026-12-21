@@ -11,7 +11,8 @@
  *
  * Letters picked one by one from the middle of words do not count, so a query
  * never matches text that merely happens to hold its letters in order.
- * Punctuation is ignored on both sides, so "f05" finds "F-05".
+ * Punctuation and the leading zeros of a number are ignored on both sides,
+ * so "f5", "f05" and "F-005" all find "F-005".
  */
 
 interface Prepared {
@@ -28,11 +29,13 @@ function prepare(text: string): Prepared {
   const starts: boolean[] = [];
   const words: string[] = [];
   let prev = "";
-  for (const ch of text) {
+  const all = [...text];
+  for (const [i, ch] of all.entries()) {
     if (!/[\p{L}\p{N}]/u.test(ch)) {
       prev = "";
       continue;
     }
+    if (ch === "0" && !/\p{N}/u.test(prev) && /\p{N}/u.test(all[i + 1] ?? "")) continue;
     const lower = ch.toLowerCase();
     const start =
       prev === "" ||

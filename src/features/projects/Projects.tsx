@@ -12,6 +12,7 @@ import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { APP_NAME } from "../../brand";
 import * as db from "../../data/db";
 import { download, exportProject, importProject, safeFilename } from "../../data/transfer";
+import { findingRef } from "../../domain/numbering";
 import { compareFindings, rate, SEVERITY_HEX } from "../../domain/severity";
 import type { Project } from "../../domain/types";
 import { isHexColor, onColor } from "../../pdf/palette";
@@ -169,7 +170,6 @@ function Card({
   const name = project.name || "Untitled project";
   const accent = isHexColor(project.accent) ? project.accent : "#036877";
   const pages = useMemo(() => [...findings].sort(compareFindings).slice(0, STACK), [findings]);
-  const prefix = project.idPrefix || "F";
   return (
     <li
       className="group relative flex flex-col overflow-hidden rounded-2xl bg-surface-1 transition-[translate,box-shadow] duration-(--dur-medium) ease-(--ease-out) hover:-translate-y-1 hover:shadow-page"
@@ -207,7 +207,7 @@ function Card({
               <p className="flex items-center justify-end gap-1.5 pr-2.5 pt-3 font-mono text-[7px] font-bold leading-none text-sheet-muted">
                 {severity}
                 <span style={{ color: SEVERITY_HEX[severity] }}>
-                  {prefix}-{String(pages.indexOf(finding) + 1).padStart(2, "0")}
+                  {findingRef(project.idPrefix, finding.number)}
                 </span>
               </p>
               <div className="ml-auto mt-3 w-2/5 space-y-[5px] pr-2.5">

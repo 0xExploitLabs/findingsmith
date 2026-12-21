@@ -22,19 +22,20 @@ export const SAMPLE_PARTICULARS: [string, string][] = [
   ["Assessors", "R. Okafor, M. Lindqvist"],
   ["Assessment period", "2 to 13 March 2026"],
   ["Report date", "20 March 2026"],
+  ["Version", "1.0"],
 ];
 export const SAMPLE_CONTENTS: ContentsEntry[] = [
   { num: "1", label: "Executive summary", page: 3 },
   { num: "2", label: "Scope and methodology", page: 4 },
-  { num: "3", label: "Findings overview", page: 5 },
+  { num: "3", label: "Findings summary", page: 5 },
   { num: "4", label: "Detailed findings", page: 6 },
-  { num: "F-01", label: "SQL injection in the login form", page: 6, finding: true },
-  { num: "F-02", label: "Stored cross-site scripting in order notes", page: 7, finding: true },
-  { num: "F-03", label: "Password reset tokens never expire", page: 8, finding: true },
-  { num: "F-04", label: "Invoices of other customers can be read", page: 9, finding: true },
-  { num: "F-05", label: "Session cookie set without the Secure flag", page: 9, finding: true },
-  { num: "F-06", label: "No rate limit on the login form", page: 10, finding: true },
-  { num: "F-07", label: "Server version shown in response headers", page: 10, finding: true },
+  { num: "F-001", label: "SQL injection in the login form", page: 6, finding: true },
+  { num: "F-002", label: "Stored cross-site scripting in order notes", page: 7, finding: true },
+  { num: "F-003", label: "Password reset tokens never expire", page: 8, finding: true },
+  { num: "F-004", label: "Invoices of other customers can be read", page: 9, finding: true },
+  { num: "F-005", label: "Session cookie set without the Secure flag", page: 9, finding: true },
+  { num: "F-006", label: "No rate limit on the login form", page: 10, finding: true },
+  { num: "F-007", label: "Server version shown in response headers", page: 10, finding: true },
   { num: "5", label: "Conclusion", page: 11 },
   { num: "A", label: "Appendix A. Severity rating", page: 12 },
 ];
@@ -42,8 +43,7 @@ export const SAMPLE_CONTENTS: ContentsEntry[] = [
 /* The finding. */
 export const SAMPLE_TITLE = "SQL injection in the login form";
 export const SAMPLE_VECTOR = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
-export const SAMPLE_ENDPOINT = { methods: ["POST"], url: "https://app.example.com/login" };
-export const SAMPLE_PARAMETER = "username";
+export const SAMPLE_ASSETS = ["POST https://app.example.com/login (username)"];
 export const SAMPLE_WEAKNESS = "CWE-89";
 export const SAMPLE_BODY = `## Description
 

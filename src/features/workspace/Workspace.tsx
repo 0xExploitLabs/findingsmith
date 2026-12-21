@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { APP_NAME } from "../../brand";
 import * as db from "../../data/db";
 import { type LibraryEntry, libraryBody } from "../../data/library";
-import { compareFindings } from "../../domain/severity";
+import { findingRef } from "../../domain/numbering";
 import type { Finding } from "../../domain/types";
 import { href, navigate, type Route } from "../../state/router";
 import { useWorkspace } from "../../state/useWorkspace";
@@ -48,6 +48,7 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
           b.manualSeverity === f.manualSeverity &&
           b.override === f.override &&
           b.status === f.status &&
+          b.number === f.number &&
           b.order === f.order
         );
       });
@@ -55,15 +56,9 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
     return listedRef.current;
   }, [findings]);
 
-  const idPrefix = project?.idPrefix || "F";
-  /** Reference numbers follow severity order, exactly as in the report. */
+  const idPrefix = project?.idPrefix ?? "";
   const refs = useMemo(
-    () =>
-      new Map(
-        [...listed]
-          .sort(compareFindings)
-          .map((f, i) => [f.id, `${idPrefix}-${String(i + 1).padStart(2, "0")}`]),
-      ),
+    () => new Map(listed.map((f) => [f.id, findingRef(idPrefix, f.number)])),
     [listed, idPrefix],
   );
 
@@ -117,6 +112,7 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
       title: entry.title,
       cvss: entry.vector,
       cwe: entry.cwe,
+      properties: entry.cwe ? ["cvss", "cwe"] : ["cvss"],
       body: libraryBody(entry),
     });
     open(f);
@@ -268,6 +264,17 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
                   findings={findings}
                   refs={refs}
                   onChange={ws.updateProject}
+                  onRenumber={() =>
+                    confirm({
+                      title: "Renumber findings?",
+                      body: "Every finding gets a new ID, from 1 up in severity order. IDs already sent to the client will no longer match.",
+                      action: "Renumber",
+                      onConfirm: () => {
+                        ws.renumberFindings();
+                        toast("Findings renumbered");
+                      },
+                    })
+                  }
                   onNewFinding={addBlank}
                   onOpenLibrary={(start) => setLibrary(start ?? {})}
                   onDelete={() =>

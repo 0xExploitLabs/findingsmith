@@ -7,6 +7,7 @@ import {
   FileDown,
   FilePlus2,
   FileText,
+  ListOrdered,
   MoreHorizontal,
   Trash2,
 } from "lucide-react";
@@ -46,6 +47,7 @@ export function ProjectHome({
   refs,
   onChange,
   onDelete,
+  onRenumber,
   onNewFinding,
   onOpenLibrary,
 }: {
@@ -54,6 +56,7 @@ export function ProjectHome({
   refs: Map<string, string>;
   onChange: (patch: Partial<Project>) => void;
   onDelete: () => void;
+  onRenumber: () => void;
   onNewFinding: () => void;
   onOpenLibrary: (start?: LibraryStart) => void;
 }) {
@@ -100,10 +103,12 @@ export function ProjectHome({
             )}
             items={[
               { value: "export", label: "Export project file", icon: <Download /> },
+              { value: "renumber", label: "Renumber findings", icon: <ListOrdered /> },
               { value: "delete", label: "Delete project", icon: <Trash2 />, danger: true },
             ]}
             onSelect={async (v) => {
               if (v === "delete") return onDelete();
+              if (v === "renumber") return onRenumber();
               download(
                 await exportProject(project),
                 `${safeFilename(project.name)}.findingsmith.json`,
@@ -192,9 +197,7 @@ export function ProjectHome({
                         <span className="mt-0.5 block truncate text-[12.5px] text-ink-faint">
                           {gaps.length > 0
                             ? `Needs ${listInWords(gaps)}`
-                            : [f.methods.join(" · "), f.endpoint || f.host, f.cwe]
-                                .filter(Boolean)
-                                .join(" ") || "Complete"}
+                            : [f.assets[0], f.cwe].filter(Boolean).join(" ") || "Complete"}
                         </span>
                       </span>
                       {f.status !== "Open" ? (

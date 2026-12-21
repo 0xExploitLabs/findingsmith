@@ -1,12 +1,14 @@
 import { APP_NAME } from "../brand";
 import { createProject, newId, normalizeFinding, normalizeProject } from "../domain/factories";
+import { numberFindings } from "../domain/numbering";
 import type { Asset, Finding, Project } from "../domain/types";
 import { blobToDataUrl, dataUrlToBlob } from "./assets";
 import { listAssets, listFindings, putProjectBundle } from "./db";
 
 // The marker predates the name Findingsmith; it stays, so older project files still open.
 const FORMAT = "debrief-project";
-const FORMAT_VERSION = 1;
+// 2: findings carry `number` and `assets` in place of the endpoint, host and port fields.
+const FORMAT_VERSION = 2;
 
 interface ExportedAsset extends Omit<Asset, "blob"> {
   data: string;
@@ -74,11 +76,14 @@ export async function importProject(text: string): Promise<Project> {
     createdAt: now,
     updatedAt: now,
   };
-  const findings = file.findings.map((raw, i) => {
-    const f = normalizeFinding({ ...raw, projectId: project.id, order: raw.order ?? i });
-    const next: Finding = { ...f, id: newId(), projectId: project.id };
-    return { ...next, body: remap(f.body), notes: remap(f.notes) };
-  });
+  // Numbered together: findings from before stable IDs keep the IDs they printed.
+  const findings = numberFindings(
+    file.findings.map((raw, i) => {
+      const f = normalizeFinding({ ...raw, projectId: project.id, order: raw.order ?? i });
+      const next: Finding = { ...f, id: newId(), projectId: project.id };
+      return { ...next, body: remap(f.body), notes: remap(f.notes) };
+    }),
+  );
   const assets: Asset[] = await Promise.all(
     (file.assets ?? []).map(async ({ data, ...meta }) => ({
       ...meta,

@@ -1,11 +1,18 @@
-import { type Finding, METHODS, PROPERTIES, type Project, type PropertyKey } from "./types";
+import { type LegacyLocation, legacyAssets } from "./legacy";
+import {
+  APPROACHES,
+  type Finding,
+  PROPERTIES,
+  type Project,
+  type PropertyKey,
+  type VersionEntry,
+} from "./types";
 
-/** The properties a new finding starts with: nearly every finding states these. */
-export const STARTING_PROPERTIES: PropertyKey[] = ["cvss", "endpoint", "host", "cwe"];
+/** The properties a new finding starts with. CWE and CVE come from the picker or the library. */
+export const STARTING_PROPERTIES: PropertyKey[] = ["cvss"];
 
 /** Whether a finding has a value for a property. */
-export function hasProperty(finding: Finding, key: PropertyKey): boolean {
-  if (key === "endpoint") return !!(finding.endpoint.trim() || finding.methods.length);
+export function hasProperty(finding: Pick<Finding, PropertyKey>, key: PropertyKey): boolean {
   return !!finding[key].trim();
 }
 
@@ -41,29 +48,18 @@ Out of scope: third-party services.
 Testing followed the OWASP Web Security Testing Guide, using manual techniques supported by automated tools.
 `;
 
-/**
- * The starting document for a blank finding, in the order HackerOne, Bugcrowd
- * and consultancy reports share: what a triager reads first, then the proof.
- */
-export const FINDING_TEMPLATE = `## Summary
-
-
-
-## Description
-
-
-
-## Steps to reproduce
-
-1.
-
-## Proof of concept
+/** The starting document for a blank finding, in the order most published reports share. */
+export const FINDING_TEMPLATE = `## Description
 
 
 
 ## Impact
 
 
+
+## Steps to reproduce
+
+1.
 
 ## Remediation
 
@@ -72,6 +68,17 @@ export const FINDING_TEMPLATE = `## Summary
 ## References
 
 `;
+
+/**
+ * Sections a report may add, with the standard wording they start from
+ * instead of an empty heading. The tester edits it to fit.
+ */
+export const STANDARD_SECTIONS: Record<string, string> = {
+  "Confidentiality statement":
+    "This document is the property of the client named on its cover and of the authors. It contains information about security weaknesses and must be shared only with those who need it to act on the findings.",
+  Disclaimer:
+    "A penetration test is a snapshot in time. The findings reflect what could be assessed within the agreed scope and time, and do not guarantee that no other weaknesses exist.",
+};
 
 export function createProject(name: string): Project {
   const now = new Date().toISOString();
@@ -85,6 +92,10 @@ export function createProject(name: string): Project {
     endDate: "",
     reportDate: today(),
     classification: "Confidential",
+    version: "1.0",
+    history: [],
+    approach: "",
+    reviewedBy: "",
     idPrefix: "F",
     accent: "#036877",
     logoAssetId: null,
@@ -94,11 +105,19 @@ export function createProject(name: string): Project {
   };
 }
 
-export function createFinding(projectId: string, order: number): Finding {
+/**
+ * A blank finding. `number` is its ID, which the caller picks so it is unique
+ * in the project (see `nextNumber`); 0 leaves it to `numberFindings`.
+ */
+export function createFinding(
+  projectId: string,
+  { order = 0, number = 0 }: { order?: number; number?: number } = {},
+): Finding {
   const now = new Date().toISOString();
   return {
     id: newId(),
     projectId,
+    number,
     order,
     title: "",
     status: "Open",
@@ -107,12 +126,7 @@ export function createFinding(projectId: string, order: number): Finding {
     override: null,
     cwe: "",
     cve: "",
-    methods: [],
-    endpoint: "",
-    parameter: "",
-    host: "",
-    port: "",
-    affected: "",
+    assets: [],
     properties: [...STARTING_PROPERTIES],
     body: FINDING_TEMPLATE,
     notes: "",
@@ -123,21 +137,61 @@ export function createFinding(projectId: string, order: number): Finding {
 
 /** Fills in any field a stored or imported record lacks with its default. */
 export function normalizeProject(raw: Partial<Project> & { id: string; name: string }): Project {
-  return { ...createProject(raw.name), ...raw };
+  const project = { ...createProject(raw.name), ...raw };
+  return {
+    ...project,
+    version: typeof project.version === "string" ? project.version : "1.0",
+    history: Array.isArray(project.history) ? project.history.map(versionEntry) : [],
+    approach: APPROACHES.includes(project.approach as never) ? project.approach : "",
+    reviewedBy: typeof project.reviewedBy === "string" ? project.reviewedBy : "",
+  };
 }
 
-export function normalizeFinding(
-  raw: Partial<Finding> & { id: string; projectId: string; method?: unknown },
-): Finding {
-  // Saved when a finding had one method: `method: "GET"` is `methods: ["GET"]` now.
-  const { method, ...rest } = raw;
-  const named = new Set<unknown>(Array.isArray(raw.methods) ? raw.methods : [method]);
-  const finding = {
-    ...createFinding(raw.projectId, raw.order ?? 0),
-    ...rest,
-    methods: METHODS.filter((m) => named.has(m)),
+function versionEntry(raw: Partial<VersionEntry>): VersionEntry {
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  return {
+    version: text(raw?.version),
+    date: text(raw?.date),
+    author: text(raw?.author),
+    description: text(raw?.description),
   };
-  if (raw.properties) return finding;
+}
+
+/** A finding as storage or a project file holds it, from any version. */
+export type StoredFinding = Omit<Partial<Finding>, "properties"> &
+  LegacyLocation & { id: string; projectId: string; properties?: unknown[] };
+
+/** The fields of a finding saved before affected assets replaced them. */
+const LEGACY_KEYS = ["method", "methods", "endpoint", "parameter", "host", "port", "affected"];
+
+/**
+ * Reads a stored or imported finding into the current shape. The location
+ * fields of older versions become lines of `assets`, and are not kept. A
+ * finding without a valid number keeps 0, for `numberFindings` to fill in
+ * with the rest of its project.
+ */
+export function normalizeFinding(raw: StoredFinding): Finding {
+  const rest: Record<string, unknown> = { ...raw };
+  const legacy = legacyAssets(rest);
+  for (const key of LEGACY_KEYS) delete rest[key];
+  const base = createFinding(raw.projectId, { order: raw.order ?? 0 });
+  const stored = Array.isArray(raw.assets) ? raw.assets : [];
+  const finding: Finding = {
+    ...base,
+    ...(rest as Partial<Finding>),
+    number: Number.isInteger(raw.number) && Number(raw.number) > 0 ? Number(raw.number) : 0,
+    assets: [
+      ...new Set(
+        [...stored.filter((a): a is string => typeof a === "string"), ...legacy]
+          .map((a) => a.trim())
+          .filter(Boolean),
+      ),
+    ],
+  };
+  if (Array.isArray(raw.properties)) {
+    const kept = new Set<unknown>(raw.properties);
+    return { ...finding, properties: PROPERTIES.filter((key) => kept.has(key)) };
+  }
   // Saved before properties could be removed: it showed the starting ones and
   // whichever others had a value.
   return {

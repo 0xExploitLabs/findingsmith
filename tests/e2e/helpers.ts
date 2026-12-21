@@ -31,7 +31,8 @@ export async function pdfText(path: string) {
   }
   const { info } = (await doc.getMetadata()) as { info: Record<string, string> };
   // Styled runs (syntax colours, bold) are separate items; join them as a reader sees them.
-  return { text: pages.join(" ").replace(/\s+/g, " "), info, numPages: doc.numPages };
+  const flat = pages.map((page) => page.replace(/\s+/g, " "));
+  return { text: flat.join(" "), pages: flat, info, numPages: doc.numPages };
 }
 
 /** Every run of text in the PDF with the size it is set at, in reading order. */

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as db from "../data/db";
 import { createFinding } from "../domain/factories";
+import { nextNumber, renumber } from "../domain/numbering";
 import type { Finding, Project } from "../domain/types";
 import { toast } from "../ui/toast";
 
@@ -106,10 +107,17 @@ export function useWorkspace(projectId: string) {
     [touchProject],
   );
 
+  /** Adds a finding, with a number of its own whatever `init` carries: a duplicate gets a new one. */
   const addFinding = useCallback(
     async (init: Partial<Finding> = {}): Promise<Finding> => {
       const order = findings.reduce((max, f) => Math.max(max, f.order), -1) + 1;
-      const finding: Finding = { ...createFinding(projectId, order), ...init };
+      const number = nextNumber(findings);
+      const finding: Finding = {
+        ...createFinding(projectId),
+        ...init,
+        order,
+        number,
+      };
       await db.putFinding(finding);
       setFindings((prev) => [...prev, finding]);
       touchProject();
@@ -148,6 +156,20 @@ export function useWorkspace(projectId: string) {
     [touchProject],
   );
 
+  /** Numbers the findings 1 to n in severity order: the only thing that changes an ID. */
+  const renumberFindings = useCallback(() => {
+    setFindings((prev) => {
+      const now = new Date().toISOString();
+      return renumber(prev).map((f, i) => {
+        if (f === prev[i]) return f;
+        const next = { ...f, updatedAt: now };
+        dirtyFindings.current.set(f.id, next);
+        return next;
+      });
+    });
+    touchProject();
+  }, [touchProject]);
+
   return {
     project,
     findings,
@@ -158,6 +180,7 @@ export function useWorkspace(projectId: string) {
     addFinding,
     removeFinding,
     reorder,
+    renumberFindings,
     flush,
   };
 }

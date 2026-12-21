@@ -6,14 +6,10 @@ import {
   Gauge,
   Hash,
   Layers,
-  Link2,
   MoreHorizontal,
   NotebookPen,
-  Plug,
   Plus,
-  Server,
   ShieldAlert,
-  SlidersHorizontal,
   Trash2,
   Undo2,
   X,
@@ -24,8 +20,6 @@ import { formatScore, readCvss } from "../../domain/cvss";
 import { rate } from "../../domain/severity";
 import {
   type Finding,
-  METHODS,
-  type Method,
   PROPERTIES,
   type PropertyKey,
   SEVERITIES,
@@ -46,31 +40,40 @@ import {
 import { useEvent } from "../../ui/useEvent";
 import { AddSections, InlineText, Property, Title } from "../doc/DocParts";
 import { type DocController, DocEditor } from "../editor/DocEditor";
+import { AssetList } from "./AssetList";
 import { CvssCalculator } from "./CvssCalculator";
 
 export const STATUS_DOT: Record<Finding["status"], string> = {
   Open: "bg-sev-high",
-  "Partially fixed": "bg-sev-medium",
   Fixed: "bg-ok",
+  "Partially fixed": "bg-sev-medium",
   "Risk accepted": "bg-sev-info",
+  "Not retested": "bg-line-strong",
 };
 
-/** The sections a finding usually has, offered under the write-up until present. */
+/**
+ * Sections offered under the write-up until present: the five a blank finding
+ * starts with, should one be deleted, then the optional ones.
+ */
 export const FINDING_SECTIONS = [
-  "Summary",
   "Description",
-  "Steps to reproduce",
-  "Proof of concept",
   "Impact",
+  "Steps to reproduce",
   "Remediation",
   "References",
+  "Summary",
+  "Prerequisites",
+  "Proof of concept",
+  "Retest results",
 ];
 
 /** What to write under each section while it is still empty. */
 const FINDING_HINTS = {
   summary: "One or two sentences: the flaw, where it is, and what it lets an attacker do.",
   description: "What is wrong and where, in a paragraph or two.",
-  "steps to reproduce": "The first step. One action per line, so anyone can follow them.",
+  "steps to reproduce":
+    "One action per line, so anyone can follow them. Requests, responses and screenshots go here too: type /request for a pair.",
+  prerequisites: "What an attacker needs first: an account, a role, a position on the network.",
   "proof of concept":
     "The requests and responses that prove it, and screenshots. Type /request for a pair.",
   // Findings written before "Proof of concept" may still have this section.
@@ -78,30 +81,16 @@ const FINDING_HINTS = {
   impact: "What an attacker gains, and what that costs the business.",
   remediation: "How to fix it, the most effective measure first.",
   references: "Links to the weakness, the standard or the vendor advisory.",
+  "retest results": "When it was retested, what was tried and what was seen.",
 };
 
-const METHOD_ITEMS = METHODS.map((m) => ({
-  value: m,
-  label: <span className="font-mono">{m}</span>,
-}));
-
-/** Ticks a method on or off, keeping the list in the order of METHODS. */
-function toggleMethod(methods: Method[], method: Method): Method[] {
-  return METHODS.filter((m) => (m === method) !== methods.includes(m));
-}
-
 /**
- * How each property besides severity and status is shown. Any of them can be
+ * How each property besides severity, status and assets is shown. Any of them can be
  * removed and added back from the picker. Each shows a real value as its
  * example, never an instruction.
  */
 const PROPERTY: Record<PropertyKey, { label: string; icon: ReactNode; example: string }> = {
   cvss: { label: "CVSS", icon: <Hash />, example: "CVSS:3.1/AV:N/…" },
-  endpoint: { label: "Endpoint", icon: <Link2 />, example: "GET /api/invoices/{id}" },
-  parameter: { label: "Parameter", icon: <SlidersHorizontal />, example: "invoice_id" },
-  host: { label: "Host", icon: <Server />, example: "app.example.com" },
-  port: { label: "Port", icon: <Plug />, example: "443" },
-  affected: { label: "Affected", icon: <Layers />, example: "api.example.com" },
   cwe: { label: "CWE", icon: <Bug />, example: "CWE-79" },
   cve: { label: "CVE", icon: <ShieldAlert />, example: "CVE-2021-44228" },
 };
@@ -138,7 +127,7 @@ export function FindingEditor({
 
   // What the finding still needs is read from the write-up, which means
   // parsing it: that waits for a pause in the typing.
-  const { title, body, cvss, manualSeverity, properties } = finding;
+  const { title, body, cvss, manualSeverity, properties, assets } = finding;
   const [gaps, setGaps] = useState(() => findingGaps(finding));
   const first = useRef(true);
   useEffect(() => {
@@ -149,13 +138,13 @@ export function FindingEditor({
     const timer = setTimeout(
       () =>
         setGaps((before) => {
-          const now = findingGaps({ title, body, cvss, manualSeverity, properties });
+          const now = findingGaps({ title, body, cvss, manualSeverity, properties, assets });
           return now.join() === before.join() ? before : now;
         }),
       350,
     );
     return () => clearTimeout(timer);
-  }, [title, body, cvss, manualSeverity, properties]);
+  }, [title, body, cvss, manualSeverity, properties, assets]);
 
   return (
     <div className="flex min-h-full">
@@ -266,8 +255,6 @@ const Head = memo(
       if (key === "cvss") {
         // The finding keeps the severity it has, now rated by hand.
         onChange({ properties, cvss: "", override: null, manualSeverity: rating.severity });
-      } else if (key === "endpoint") {
-        onChange({ properties, endpoint: "", methods: [] });
       } else {
         onChange({ properties, [key]: "" });
       }
@@ -430,6 +417,10 @@ const Head = memo(
             />
           </Property>
 
+          <Property icon={<Layers />} label="Affected assets">
+            <AssetList assets={finding.assets} onChange={(assets) => onChange({ assets })} />
+          </Property>
+
           {shown.map((key) => (
             <Property
               key={key}
@@ -475,51 +466,12 @@ const Head = memo(
                     Calculate
                   </button>
                 </div>
-              ) : key === "endpoint" ? (
-                // Many methods push the URL onto a line of its own rather than squeeze it.
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                  <Menu
-                    values={finding.methods}
-                    width={140}
-                    items={METHOD_ITEMS}
-                    onSelect={(method) =>
-                      onChange({ methods: toggleMethod(finding.methods, method) })
-                    }
-                    trigger={({ toggle, ref, open }) => (
-                      <button
-                        ref={ref}
-                        type="button"
-                        onClick={toggle}
-                        aria-expanded={open}
-                        aria-label="HTTP methods"
-                        className={cx(
-                          "h-7 shrink-0 rounded-md border border-line-strong px-2 transition-colors duration-(--dur-micro) hover:bg-hover",
-                          finding.methods.length
-                            ? "font-mono text-[12px] font-semibold text-accent"
-                            : "text-[13px] text-ink-faint",
-                        )}
-                      >
-                        {finding.methods.join(" · ") || "Method"}
-                      </button>
-                    )}
-                  />
-                  <InlineText
-                    value={finding.endpoint}
-                    onChange={(endpoint) => onChange({ endpoint })}
-                    placeholder="/api/invoices/{id}"
-                    mono
-                    label="Endpoint URL"
-                    className="flex-[1_1_14rem]"
-                    autoFocus={justAdded === "endpoint"}
-                  />
-                </div>
               ) : (
                 <InlineText
                   value={finding[key]}
                   onChange={(v) => onChange({ [key]: v })}
                   placeholder={PROPERTY[key].example}
-                  mono={key !== "affected"}
-                  multiline={key === "affected"}
+                  mono
                   label={PROPERTY[key].label}
                   autoFocus={justAdded === key}
                 />

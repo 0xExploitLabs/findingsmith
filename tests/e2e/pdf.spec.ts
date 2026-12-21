@@ -23,7 +23,7 @@ test("the PDF is a clean report: no Markdown, no watermark", async ({ page }) =>
   await page.keyboard.press("Enter");
   await page.keyboard.type("```");
 
-  await page.getByLabel("Endpoint URL").fill("https://app.example.com/api/invoices/{id}");
+  await page.getByLabel("Affected asset 1").fill("https://app.example.com/api/invoices/{id}");
 
   // The summary is the report's own text: it is written under Report details.
   await page.locator("#project-nav").getByRole("link", { name: "Report details" }).click();

@@ -56,29 +56,21 @@ export interface LibraryEntry {
 
 /**
  * The finding document a template starts from, in the order of a blank one.
- * The summary, the steps and the proof are left for the tester, since only
- * they know where the flaw is and the exact requests.
+ * The steps are left for the tester, since only they know where the flaw is
+ * and the exact requests.
  */
 export function libraryBody(entry: LibraryEntry): string {
-  return `## Summary
-
-
-
-## Description
+  return `## Description
 
 ${entry.description.trim()}
-
-## Steps to reproduce
-
-1. 
-
-## Proof of concept
-
-
 
 ## Impact
 
 ${entry.impact.trim()}
+
+## Steps to reproduce
+
+1. 
 
 ## Remediation
 
