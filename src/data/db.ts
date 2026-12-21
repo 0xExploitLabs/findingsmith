@@ -2,6 +2,7 @@ import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 import { normalizeFinding, normalizeProject } from "../domain/factories";
 import { numberFindings } from "../domain/numbering";
 import type { Asset, Finding, Project } from "../domain/types";
+import { type CustomEntry, normalizeCustomEntry } from "./myLibrary";
 
 /**
  * Everything lives in this browser's IndexedDB. Nothing is sent anywhere.
@@ -12,22 +13,31 @@ interface AppDB extends DBSchema {
   projects: { key: string; value: Project };
   findings: { key: string; value: Finding; indexes: { projectId: string } };
   assets: { key: string; value: Asset; indexes: { projectId: string } };
+  /** Library entries of your own, shared by every project in this browser. */
+  library: { key: string; value: CustomEntry };
 }
 
 // The tool was first called Debrief. Stored data keeps that name, so a rename loses nothing.
 const DB_NAME = "debrief";
-const DB_VERSION = 1;
+// 2: the `library` store for entries of your own.
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase<AppDB>> | null = null;
 
 function db(): Promise<IDBPDatabase<AppDB>> {
   dbPromise ??= openDB<AppDB>(DB_NAME, DB_VERSION, {
-    upgrade(database) {
-      database.createObjectStore("projects", { keyPath: "id" });
-      database
-        .createObjectStore("findings", { keyPath: "id" })
-        .createIndex("projectId", "projectId");
-      database.createObjectStore("assets", { keyPath: "id" }).createIndex("projectId", "projectId");
+    // Each step creates only what its version added, so the stores of an older version are kept.
+    upgrade(database, oldVersion) {
+      if (oldVersion < 1) {
+        database.createObjectStore("projects", { keyPath: "id" });
+        database
+          .createObjectStore("findings", { keyPath: "id" })
+          .createIndex("projectId", "projectId");
+        database
+          .createObjectStore("assets", { keyPath: "id" })
+          .createIndex("projectId", "projectId");
+      }
+      if (oldVersion < 2) database.createObjectStore("library", { keyPath: "id" });
     },
   }).then(async (database) => {
     await replayPending(database);
@@ -208,4 +218,22 @@ export async function putProjectBundle(
   for (const f of findings) await tx.objectStore("findings").put(f);
   for (const a of assets) await tx.objectStore("assets").put(a);
   await tx.done;
+}
+
+/** Your own library entries, newest first. Records that cannot be read are skipped. */
+export async function listLibraryEntries(): Promise<CustomEntry[]> {
+  const all = await (await db()).getAll("library");
+  return all
+    .map(normalizeCustomEntry)
+    .filter((e): e is CustomEntry => e !== null)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function putLibraryEntries(entries: CustomEntry[]): Promise<void> {
+  const tx = (await db()).transaction("library", "readwrite");
+  await Promise.all([...entries.map((e) => tx.store.put(e)), tx.done]);
+}
+
+export async function deleteLibraryEntry(id: string): Promise<void> {
+  await (await db()).delete("library", id);
 }
