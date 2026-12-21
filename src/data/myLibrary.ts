@@ -1,4 +1,5 @@
 import { APP_NAME } from "../brand";
+import { readCvss } from "../domain/cvss";
 import { newId } from "../domain/factories";
 import type { Finding } from "../domain/types";
 import { headingLines } from "../markdown/sections";
@@ -75,6 +76,13 @@ export function normalizeCustomEntry(raw: unknown): CustomEntry | null {
     createdAt: text(r.createdAt) || now,
     updatedAt: text(r.updatedAt) || now,
   };
+}
+
+/** Why an entry cannot be saved yet, or null when it can. */
+export function entryProblem(entry: CustomEntry): string | null {
+  if (!entry.title.trim()) return "Give the entry a title.";
+  if (entry.vector.trim() && !readCvss(entry.vector).ok) return "Fix the CVSS vector.";
+  return null;
 }
 
 /** An editable copy of a built-in entry. */

@@ -102,6 +102,11 @@ export function kindCounts(items: LibraryItem[], f: Filters): Map<LibraryKind | 
   ]);
 }
 
+/** Where an entry sits: its kind, then its category unless that only repeats the kind. */
+export function placeOf(item: Pick<LibraryItem, "kind" | "category">): string[] {
+  return item.category && item.category !== item.kind ? [item.kind, item.category] : [item.kind];
+}
+
 /** Most severe first, unscored last; equal scores keep their order. */
 export function bySeverity(items: LibraryItem[]): LibraryItem[] {
   return [...items].sort((a, b) => (b.score?.score ?? -1) - (a.score?.score ?? -1));

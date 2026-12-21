@@ -1,5 +1,6 @@
 import { ChevronLeft, Copy, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useMemo } from "react";
+import type { CustomEntry } from "../../data/myLibrary";
 import { formatScore } from "../../domain/cvss";
 import { splitSections } from "../../markdown/sections";
 import {
@@ -12,7 +13,7 @@ import {
   SeverityBadge,
 } from "../../ui/primitives";
 import { Preview } from "../editor/Preview";
-import type { LibraryItem } from "./items";
+import { type LibraryItem, placeOf } from "./items";
 
 /**
  * The highlighted entry as a finding added from it will read: where it sits,
@@ -29,9 +30,9 @@ export function EntryPreview({
   item: LibraryItem;
   inReport: boolean;
   onBack: () => void;
-  onEdit: () => void;
+  onEdit: (entry: CustomEntry) => void;
   onDuplicate: () => void;
-  onDelete: () => void;
+  onDelete: (entry: CustomEntry) => void;
 }) {
   // The empty "Steps to reproduce" a built-in entry leaves for the tester is not shown.
   const text = useMemo(
@@ -41,13 +42,7 @@ export function EntryPreview({
         .join("\n\n"),
     [item.body],
   );
-  const where = (
-    [
-      ["kind", item.kind],
-      ["category", item.category],
-      ["cwe", item.cwe],
-    ] as const
-  ).filter(([, value]) => value);
+  const where = [...placeOf(item), item.cwe].filter(Boolean);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -62,10 +57,10 @@ export function EntryPreview({
         </button>
         <div className="flex min-h-control-sm items-center gap-2">
           <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-small text-ink-muted">
-            {where.map(([key, value], i) => (
-              <span key={key} className={cx(key === "cwe" && "font-mono")}>
+            {where.map((part, i) => (
+              <span key={part} className={cx(part === item.cwe && "font-mono")}>
                 {i > 0 ? <span className="mr-1.5 text-ink-faint">/</span> : null}
-                {value}
+                {part}
               </span>
             ))}
             {item.source === "mine" ? <Badge className="ml-1">Mine</Badge> : null}
@@ -77,7 +72,7 @@ export function EntryPreview({
             </Button>
           ) : (
             <>
-              <Button size="sm" icon={<Pencil />} onClick={onEdit}>
+              <Button size="sm" icon={<Pencil />} onClick={() => onEdit(item.entry)}>
                 Edit
               </Button>
               <Menu
@@ -92,7 +87,7 @@ export function EntryPreview({
                   { value: "duplicate", label: "Duplicate", icon: <Copy /> },
                   { value: "delete", label: "Delete entry", icon: <Trash2 />, danger: true },
                 ]}
-                onSelect={(v) => (v === "duplicate" ? onDuplicate() : onDelete())}
+                onSelect={(v) => (v === "duplicate" ? onDuplicate() : onDelete(item.entry))}
               />
             </>
           )}

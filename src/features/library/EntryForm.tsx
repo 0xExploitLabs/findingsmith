@@ -9,13 +9,6 @@ const NO_CATEGORY = "None";
 type CategoryChoice = LibraryCategory | typeof NO_CATEGORY;
 const CATEGORY_CHOICES: CategoryChoice[] = [NO_CATEGORY, ...LIBRARY_CATEGORIES];
 
-/** Why an entry cannot be saved yet, or null when it can. */
-export function entryProblem(entry: CustomEntry): string | null {
-  if (!entry.title.trim()) return "Give the entry a title.";
-  if (entry.vector.trim() && !readCvss(entry.vector).ok) return "Fix the CVSS vector.";
-  return null;
-}
-
 /**
  * The fields of a library entry of your own and its write-up, as the library
  * edits it and as "Save to library" shows a finding about to be saved.
