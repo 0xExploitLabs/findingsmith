@@ -51,16 +51,20 @@ export async function pdfRuns(path: string) {
   return runs;
 }
 
-/** Opens the PDF view, names the author and downloads the report. */
+/** Names the author, opens the preview and downloads the report. */
 export async function downloadPdf(page: Page): Promise<string> {
-  await page.locator("#project-nav").getByRole("link", { name: "Preview and export" }).click();
-  await page.getByLabel("Prepared by").fill("Kestrel Security");
-  await expect(page.locator('iframe[title="Report preview"]')).toBeVisible({ timeout: 30_000 });
-  const download = page.waitForEvent("download", (d) =>
-    d.suggestedFilename().endsWith("-test.pdf"),
-  );
+  await page.locator("#project-nav").getByRole("link", { name: "Report details" }).click();
+  await page.getByLabel("Prepared by", { exact: true }).fill("Kestrel Security");
+  await openPreview(page);
+  const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download PDF" }).click();
   return (await download).path();
+}
+
+/** Opens the preview and waits for its first page to be drawn. */
+export async function openPreview(page: Page) {
+  await page.locator("#project-nav").getByRole("link", { name: "Preview and export" }).click();
+  await expect(page.getByRole("img", { name: /^Page 1 of \d+$/ })).toBeVisible({ timeout: 30_000 });
 }
 
 export async function blankFinding(page: Page, title: string) {

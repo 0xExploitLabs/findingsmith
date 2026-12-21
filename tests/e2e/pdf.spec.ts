@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { newProject, pdfText, setClient } from "./helpers";
+import { newProject, openPreview, pdfText, setClient } from "./helpers";
 
 test("the PDF is a clean report: no Markdown, no watermark", async ({ page }) => {
   await newProject(page);
@@ -30,16 +30,10 @@ test("the PDF is a clean report: no Markdown, no watermark", async ({ page }) =>
   await page.locator(".cm-line", { hasText: "What was tested, how it held up" }).click();
   await page.keyboard.type("Three findings need attention before the next release.");
 
-  await page.locator("#project-nav").getByRole("link", { name: "Preview and export" }).click();
-  await page.getByLabel("Prepared by").fill("Kestrel Security");
-  await expect(page.getByText("Ready", { exact: true })).toBeVisible();
-  await expect(page.locator('iframe[title="Report preview"]')).toBeVisible({ timeout: 30_000 });
+  await page.getByLabel("Prepared by", { exact: true }).fill("Kestrel Security");
+  await openPreview(page);
 
-  // Without a PDF viewer the preview itself arrives as a download each time it
-  // is rebuilt; the one wanted is the file the button names.
-  const download = page.waitForEvent("download", (d) =>
-    d.suggestedFilename().endsWith("-test.pdf"),
-  );
+  const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download PDF" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe("Northwind-Traders-External-web-application-test.pdf");

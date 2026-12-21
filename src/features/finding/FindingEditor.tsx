@@ -4,6 +4,7 @@ import {
   ChevronUp,
   CircleCheck,
   Copy,
+  FileText,
   MoreHorizontal,
   Trash2,
 } from "lucide-react";
@@ -80,6 +81,7 @@ export function FindingEditor({
   onDuplicate,
   onDelete,
   onSaveToLibrary,
+  onPreview,
 }: {
   finding: Finding;
   reference: string;
@@ -90,6 +92,8 @@ export function FindingEditor({
   onDuplicate: () => void;
   onDelete: () => void;
   onSaveToLibrary: () => void;
+  /** Opens the preview at the page this finding starts on. */
+  onPreview: () => void;
 }) {
   const [tab, setTab] = useState<"details" | "notes">("details");
   const editor = useRef<DocController | null>(null);
@@ -146,12 +150,18 @@ export function FindingEditor({
           align="end"
           width={200}
           items={[
+            { value: "preview", label: "Preview", icon: <FileText /> },
             { value: "duplicate", label: "Duplicate", icon: <Copy /> },
             { value: "library", label: "Save to library", icon: <BookPlus /> },
             { value: "delete", label: "Delete finding", icon: <Trash2 />, danger: true },
           ]}
           onSelect={(v) =>
-            ({ duplicate: onDuplicate, library: onSaveToLibrary, delete: onDelete })[v]()
+            ({
+              preview: onPreview,
+              duplicate: onDuplicate,
+              library: onSaveToLibrary,
+              delete: onDelete,
+            })[v]()
           }
           trigger={({ toggle, ref, open }) => (
             <IconButton ref={ref} label="Finding actions" onClick={toggle} aria-expanded={open}>
@@ -212,7 +222,7 @@ export function FindingEditor({
       <Title
         value={finding.title}
         onChange={(title) => onChange({ title })}
-        onEnter={() => editor.current?.focusFirstSection()}
+        onEnter={() => editor.current?.focusSection()}
         focusWhenEmpty={finding.id}
         placeholder="Untitled finding"
         id={fieldId("title")}

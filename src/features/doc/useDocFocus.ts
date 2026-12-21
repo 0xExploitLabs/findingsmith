@@ -21,8 +21,8 @@ export function useDocFocus(doc: string, editor: RefObject<DocController | null>
       openRail();
       // The rail is drawn in the next frame, and a sheet takes focus in the one after.
       requestAnimationFrame(() => requestAnimationFrame(focus));
-    } else if ("section" in target) editor.current?.revealSection(target.section);
+    } else if ("section" in target) editor.current?.focusSection(target.section);
     else if ("text" in target) editor.current?.revealText(target.text);
-    else if ("start" in target) editor.current?.focusFirstSection();
+    else if ("start" in target) editor.current?.focusSection();
   });
 }

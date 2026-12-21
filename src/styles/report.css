@@ -217,3 +217,33 @@
 .hljs-deletion {
   color: rgb(var(--brand-signal-drop));
 }
+
+/* The thin line over the preview while the next render is made; the last one stays in view. */
+.progress-line {
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+.progress-line::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 40%;
+  background: var(--color-accent);
+  animation: progress-slide 1.2s var(--ease-in-out) infinite;
+}
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-line::before {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
+}

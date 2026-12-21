@@ -484,8 +484,11 @@ export interface DocController {
   addSection: (title: string, text?: string) => void;
   /** Scrolls the `## title` section to the top and puts the cursor at the end of its heading. */
   revealSection: (title: string) => void;
-  /** Puts the cursor where the first section's text goes, as Enter in a title does. */
-  focusFirstSection: () => void;
+  /**
+   * Puts the cursor where a section's text goes: the `## title` section's, or
+   * the first section's when there is no title, as Enter in a title does.
+   */
+  focusSection: (title?: string) => void;
   /** Selects the first place the document holds `text` and scrolls it into the middle of the view. */
   revealText: (text: string) => void;
   /** Each `##` heading and where its line starts, in pixels from the top of the window. */
@@ -637,16 +640,20 @@ export function DocEditor({
           });
           v.contentDOM.focus({ preventScroll: true });
         },
-        focusFirstSection() {
+        focusSection(title) {
           const { doc } = v.state;
-          const first = headingLines(doc.toString())[0];
+          const headings = headingLines(doc.toString());
+          const heading = title ? headings.find((h) => h.title === title) : headings[0];
           // The heading, the blank line under it, then the line its text starts on.
-          const at = first ? first.line + 3 : 1;
+          const at = heading ? heading.line + 3 : 1;
           const line = at <= doc.lines ? doc.line(at) : null;
-          // An empty line or a list not begun takes the cursor at its end, written text at its start.
+          // An empty line or a list not begun takes the cursor at its end, written text at its
+          // start; a section with no line under its heading takes it at the heading's end.
           const anchor =
             !line || /^#{1,6}\s/.test(line.text)
-              ? 0
+              ? heading
+                ? doc.line(heading.line + 1).to
+                : 0
               : /^\s*(\d+\.|[-*])?\s*$/.test(line.text)
                 ? line.to
                 : line.from;

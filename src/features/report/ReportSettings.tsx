@@ -1,14 +1,14 @@
 import { ImagePlus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { assetUrl, storeImage } from "../../data/assets";
-import { CLASSIFICATIONS, type Project } from "../../domain/types";
-import { cx, IconButton, Menu, SelectButton, TextInput } from "../../ui/primitives";
+import type { Project } from "../../domain/types";
+import { cx, IconButton } from "../../ui/primitives";
 import { toast } from "../../ui/toast";
 import { ColourPicker } from "./ColourPicker";
 
 const ACCENTS = ["#036877", "#0B5FA5", "#5B3FA0", "#9B2C55", "#B3541E", "#2F6B3A", "#24292F"];
 
-/** The few choices that change how the PDF looks, kept next to the preview. */
+/** What changes how the PDF looks, and only that: its colour and the logo on its cover. */
 export function ReportSettings({
   project,
   onChange,
@@ -18,44 +18,6 @@ export function ReportSettings({
 }) {
   return (
     <div className="space-y-4">
-      <Row label="Prepared by">
-        <TextInput
-          value={project.preparedBy}
-          onChange={(e) => onChange({ preparedBy: e.target.value })}
-          placeholder="Your company or team"
-          aria-label="Prepared by"
-          className="h-8 text-[13px]"
-        />
-      </Row>
-      <div className="grid grid-cols-[1fr_88px] gap-3">
-        <Row label="Classification">
-          <Menu
-            value={project.classification}
-            items={CLASSIFICATIONS.map((c) => ({ value: c, label: c }))}
-            onSelect={(classification) => onChange({ classification })}
-            trigger={({ toggle, ref, open }) => (
-              <SelectButton
-                ref={ref}
-                open={open}
-                onClick={toggle}
-                label={project.classification}
-                aria-label="Classification"
-                className="h-8 w-full justify-between border border-line-strong bg-surface-1 px-2.5"
-              />
-            )}
-          />
-        </Row>
-        <Row label="ID prefix">
-          <TextInput
-            value={project.idPrefix}
-            onChange={(e) => onChange({ idPrefix: e.target.value.toUpperCase() })}
-            maxLength={6}
-            placeholder="F"
-            aria-label="Finding ID prefix"
-            className="h-8 font-mono text-[13px]"
-          />
-        </Row>
-      </div>
       <Row label="Colour">
         <div className="flex flex-wrap items-center gap-1.5">
           {ACCENTS.map((c) => (

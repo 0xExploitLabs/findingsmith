@@ -49,6 +49,7 @@ test("a new project opens on the library, and the report's own text has a place 
 
   await nav.getByRole("link", { name: "Preview and export" }).click();
   await expect(page).toHaveURL(/\/report$/);
+  await page.getByRole("button", { name: /passed$/ }).click();
   await expect(page.getByText("Executive summary is written")).toBeVisible();
 });
 

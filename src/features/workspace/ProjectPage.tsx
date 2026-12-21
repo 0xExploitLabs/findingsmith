@@ -74,7 +74,7 @@ export function ProjectPage({
       <Title
         value={project.name}
         onChange={(name) => onChange({ name })}
-        onEnter={() => editor.current?.focusFirstSection()}
+        onEnter={() => editor.current?.focusSection()}
         placeholder="Untitled project"
       />
       <div className="mt-5">
