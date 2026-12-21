@@ -1,13 +1,4 @@
-import {
-  Calculator,
-  Check,
-  Circle,
-  ExternalLink,
-  FileCheck,
-  MoreHorizontal,
-  Undo2,
-  X,
-} from "lucide-react";
+import { Calculator, Check, Circle, ExternalLink, MoreHorizontal, Undo2, X } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 import type { FindingCheck } from "../../domain/completeness";
 import { formatScore, readCvss } from "../../domain/cvss";
@@ -27,6 +18,7 @@ import {
   Field,
   IconButton,
   Menu,
+  ReadyIcon,
   SEVERITY_CLASS,
   SelectButton,
   SeverityBadge,
@@ -409,7 +401,7 @@ function Readiness({ checks }: { checks: FindingCheck[] }) {
     <RailSection title="Readiness" foldKey="finding-readiness">
       {ready ? (
         <p className="flex items-center gap-2 text-ui text-ok">
-          <FileCheck aria-hidden="true" className="size-4 shrink-0" />
+          <ReadyIcon aria-hidden="true" className="size-4 shrink-0" />
           Ready for the report
         </p>
       ) : (

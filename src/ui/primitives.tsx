@@ -6,6 +6,7 @@ import {
   CircleDot,
   CircleDotDashed,
   CircleMinus,
+  FileCheck,
   type LucideIcon,
   X,
 } from "lucide-react";
@@ -308,6 +309,13 @@ export function SeverityLabel({
     </span>
   );
 }
+
+/**
+ * The mark of a finding or a report that lacks nothing. A page with a tick,
+ * so it reads apart from the circle-tick of the status "Fixed" and the plain
+ * tick of "Saved" and of a ticked-off line.
+ */
+export const ReadyIcon: LucideIcon = FileCheck;
 
 /** Each status's icon: a status is always an icon and its word. */
 export const STATUS_ICON: Record<FindingStatus, LucideIcon> = {

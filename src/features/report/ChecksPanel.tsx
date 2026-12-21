@@ -1,6 +1,6 @@
-import { ChevronDown, CircleAlert, FileCheck, Info, Check as Tick } from "lucide-react";
+import { ChevronDown, CircleAlert, Info, Check as Tick } from "lucide-react";
 import { useState } from "react";
-import { cx } from "../../ui/primitives";
+import { cx, ReadyIcon } from "../../ui/primitives";
 import { type Check, followCheck } from "./checks";
 
 /**
@@ -26,7 +26,7 @@ export function ChecksPanel({
         <p className="text-ui font-medium text-ink">{open.length} to review</p>
       ) : (
         <p className="flex items-center gap-1.5 text-ui font-medium text-ok">
-          <FileCheck aria-hidden="true" className="size-4 shrink-0" />
+          <ReadyIcon aria-hidden="true" className="size-4 shrink-0" />
           Ready to send
         </p>
       )}
