@@ -2,33 +2,40 @@
 export const SEVERITIES = ["Critical", "High", "Medium", "Low", "Info"] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
-export const STATUSES = ["Open", "Partially fixed", "Fixed", "Risk accepted"] as const;
+/** Open until a retest says otherwise. Any other status makes the report a retest. */
+export const STATUSES = [
+  "Open",
+  "Fixed",
+  "Partially fixed",
+  "Risk accepted",
+  "Not retested",
+] as const;
 export type FindingStatus = (typeof STATUSES)[number];
 
 /**
- * The properties a finding may state besides its severity and status, in the
- * order the editor and the report list them.
+ * The properties a finding may state besides its severity, status and
+ * affected assets, which it always has, in the order the editor lists them.
  */
-export const PROPERTIES = [
-  "cvss",
-  "endpoint",
-  "parameter",
-  "host",
-  "port",
-  "affected",
-  "cwe",
-  "cve",
-] as const;
+export const PROPERTIES = ["cvss", "cwe", "cve"] as const;
 export type PropertyKey = (typeof PROPERTIES)[number];
-
-/** The HTTP methods an endpoint may list, in the order they are shown. */
-export const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
-export type Method = (typeof METHODS)[number];
 
 export const CLASSIFICATIONS = ["Confidential", "Restricted", "Internal", "Public"] as const;
 export type Classification = (typeof CLASSIFICATIONS)[number];
 
 export type CvssVersion = "3.1" | "4.0";
+
+/** How much the testers were told about the target before they started. */
+export const APPROACHES = ["Black box", "Grey box", "White box"] as const;
+export type Approach = (typeof APPROACHES)[number];
+
+/** One row of the report's version history. */
+export interface VersionEntry {
+  version: string;
+  /** ISO date, "2026-03-20". */
+  date: string;
+  author: string;
+  description: string;
+}
 
 export interface Project {
   id: string;
@@ -41,7 +48,13 @@ export interface Project {
   endDate: string;
   reportDate: string;
   classification: Classification;
-  /** Prefix for finding IDs in the report, for example "F" gives F-01. */
+  /** The document version printed on the cover and the document properties: "1.0". */
+  version: string;
+  /** Earlier and current versions of the document, oldest first. */
+  history: VersionEntry[];
+  approach: "" | Approach;
+  reviewedBy: string;
+  /** Prefix for finding IDs in the report, for example "F" gives F-001. */
   idPrefix: string;
   /** Hex colour used for the report's headings and rules. */
   accent: string;
@@ -68,6 +81,11 @@ export interface SeverityOverride {
 export interface Finding {
   id: string;
   projectId: string;
+  /**
+   * The number behind the finding's ID, F-001: given when the finding is
+   * created, unique in its project, changed only by "Renumber findings".
+   */
+  number: number;
   /** Position in the sidebar when sorted manually. */
   order: number;
   title: string;
@@ -80,19 +98,12 @@ export interface Finding {
   cwe: string;
   cve: string;
   /**
-   * HTTP methods that reach the flaw at the endpoint, in the order of METHODS:
-   * one finding per root cause, with every method that shares it.
+   * Where the flaw is, one free-form line each, in the order written: a URL,
+   * `host:port`, a component or a feature name.
    */
-  methods: Method[];
-  /** URL or path of the affected endpoint. */
-  endpoint: string;
-  parameter: string;
-  host: string;
-  port: string;
-  /** Other affected hosts, URLs or components, one per line. */
-  affected: string;
+  assets: string[];
   /**
-   * The properties this finding shows. Severity and status are always there;
+   * The properties this finding shows. Severity, status and assets are always there;
    * any other can be removed, and a removed one is empty in the report.
    */
   properties: PropertyKey[];

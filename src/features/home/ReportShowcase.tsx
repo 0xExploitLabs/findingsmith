@@ -9,11 +9,10 @@ import { ART, FOCUS, FOCUS_SIZE, PAGE_ART } from "./pageArt";
 import { ReportContents, ReportCover, ReportSheet } from "./ReportSheet";
 import {
   SAMPLE_ACCENT,
+  SAMPLE_ASSETS,
   SAMPLE_BODY,
   SAMPLE_CONTENTS,
   SAMPLE_COUNTS,
-  SAMPLE_ENDPOINT,
-  SAMPLE_PARAMETER,
   SAMPLE_PARTICULARS,
   SAMPLE_PARTIES,
   SAMPLE_TITLE,
@@ -204,15 +203,9 @@ export function ReportShowcase() {
   const properties = useMemo(
     () => [
       {
-        label: "Endpoint",
-        value: (
-          <>
-            <span className="font-bold text-accent">{SAMPLE_ENDPOINT.methods.join(" · ")} </span>
-            {SAMPLE_ENDPOINT.url}
-          </>
-        ),
+        label: "Affected assets",
+        value: SAMPLE_ASSETS.map((asset) => <div key={asset}>{asset}</div>),
       },
-      { label: "Parameter", value: SAMPLE_PARAMETER },
       { label: "Weakness", value: <span className="text-accent">{SAMPLE_WEAKNESS}</span> },
     ],
     [],

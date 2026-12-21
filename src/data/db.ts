@@ -1,5 +1,6 @@
 import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 import { normalizeFinding, normalizeProject } from "../domain/factories";
+import { numberFindings } from "../domain/numbering";
 import type { Asset, Finding, Project } from "../domain/types";
 
 /**
@@ -151,9 +152,20 @@ export async function deleteProject(id: string): Promise<void> {
   await tx.done;
 }
 
+/**
+ * A project's findings in manual order. Findings saved before IDs were stable
+ * are numbered here, with the rest of their project, and stored with their
+ * number, so the ID they are shown with is theirs from now on.
+ */
 export async function listFindings(projectId: string): Promise<Finding[]> {
-  const all = await (await db()).getAllFromIndex("findings", "projectId", projectId);
-  return all.map(normalizeFinding).sort((a, b) => a.order - b.order);
+  const database = await db();
+  const stored = (await database.getAllFromIndex("findings", "projectId", projectId)).map(
+    normalizeFinding,
+  );
+  const numbered = numberFindings(stored);
+  const changed = numbered.filter((f, i) => f !== stored[i]);
+  if (changed.length > 0) await putFindings(changed);
+  return numbered.sort((a, b) => a.order - b.order);
 }
 
 export async function countFindings(projectId: string): Promise<number> {

@@ -1,6 +1,7 @@
 import { Document, Image, Link, Page, Text, View } from "@react-pdf/renderer";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { formatScore, RATING_SCALE } from "../domain/cvss";
+import { findingRef } from "../domain/numbering";
 import { compareFindings, type Rating, rate, SEVERITY_HEX } from "../domain/severity";
 import { type Finding, type Project, SEVERITIES, type Severity, STATUSES } from "../domain/types";
 import { findSection, splitSections } from "../markdown/sections";
@@ -55,10 +56,6 @@ interface Numbered {
   ref: string;
 }
 
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
 function formatDate(iso: string): string {
   if (!iso) return "";
   const d = new Date(`${iso}T00:00:00`);
@@ -87,19 +84,24 @@ export function ReportDocument({
   // Fills keep the colour picked; text in it is darkened as far as it takes to read.
   const ink = textAccent(accent);
   const ctx: MdContext = { accent: ink, images: input.images, columnWidth: COLUMN };
-  const numbered: Numbered[] = [...input.findings].sort(compareFindings).map((finding, i) => ({
+  const numbered: Numbered[] = [...input.findings].sort(compareFindings).map((finding) => ({
     finding,
     rating: rate(finding),
-    ref: `${project.idPrefix || "F"}-${pad(i + 1)}`,
+    ref: findingRef(project.idPrefix, finding.number),
   }));
+  const retest = isRetest(input.findings);
 
-  // The project document: its "summary" section leads (with the risk overview),
-  // a "conclusion" section closes after the findings, the rest keep their order.
+  // The project document: the confidentiality statement and disclaimer go to
+  // the document properties, its "summary" section leads (with the risk
+  // overview), a conclusion or strategic recommendations close after the
+  // findings, and the rest keep their order between.
   const docSections = splitSections(project.body);
   const intro = docSections.find((d) => d.title === "");
-  const summary = findSection(docSections, /summary|overview/i);
-  const conclusion = findSection(docSections, /conclusion|closing/i);
-  const middle = docSections.filter((d) => d !== intro && d !== summary && d !== conclusion);
+  const front = docSections.filter((d) => FRONT.test(d.title));
+  const closingDocs = docSections.filter((d) => !front.includes(d) && CLOSING.test(d.title));
+  const body = docSections.filter((d) => !front.includes(d) && !closingDocs.includes(d));
+  const summary = findSection(body, /summary|overview/i);
+  const middle = body.filter((d) => d !== intro && d !== summary);
   const slug = (title: string, i: number) =>
     `s-${i}-${title
       .toLowerCase()
@@ -117,6 +119,7 @@ export function ReportDocument({
         title={summary?.title || "Executive summary"}
         source={summarySource}
         items={numbered}
+        retest={retest}
         ctx={ctx}
       />
     ),
@@ -132,27 +135,18 @@ export function ReportDocument({
   });
   sections.push({
     id: "overview",
-    title: "Findings overview",
-    render: (n) => <Overview num={n} items={numbered} ctx={ctx} />,
+    title: "Findings summary",
+    render: (n) => <Overview num={n} items={numbered} retest={retest} ctx={ctx} />,
   });
 
   const findingsNum = String(sections.length + 1);
-  const closing: Section[] = [];
-  if (conclusion) {
-    closing.push({
-      id: "conclusion",
-      title: conclusion.title,
-      render: (n) => (
-        <Prose
-          num={n}
-          id="conclusion"
-          title={conclusion.title}
-          source={conclusion.markdown}
-          ctx={ctx}
-        />
-      ),
-    });
-  }
+  const closing: Section[] = closingDocs.map((d, i) => ({
+    id: `closing-${i}`,
+    title: d.title,
+    render: (n) => (
+      <Prose num={n} id={`closing-${i}`} title={d.title} source={d.markdown} ctx={ctx} />
+    ),
+  }));
 
   const chrome = <PageChrome project={project} accent={ink} />;
   const anchor = (id: string) => (
@@ -202,6 +196,11 @@ export function ReportDocument({
       pageMode="useOutlines"
     >
       <Cover project={project} accent={accent} logo={input.logo} items={numbered} />
+
+      <Page size="A4" style={pageStyle} bookmark="Document properties">
+        {chrome}
+        <DocumentProperties project={project} front={front} ctx={ctx} />
+      </Page>
 
       <Page size="A4" style={pageStyle} bookmark="Contents">
         {chrome}
@@ -305,6 +304,7 @@ export function ReportDocument({
               key={item.finding.id}
               item={item}
               ctx={ctx}
+              retest={retest}
               breakBefore={i > 0}
               anchor={anchor}
             />
@@ -419,6 +419,7 @@ function Cover({
     ["Assessors", project.assessors],
     ["Assessment period", period(project)],
     ["Report date", formatDate(project.reportDate)],
+    ["Version", project.version.trim()],
   ].filter((row): row is [string, string] => !!row[1]);
   const logoHeight = logo ? Math.min(44, (180 / logo.width) * logo.height) : 0;
   const on = onColor(accent);
@@ -699,12 +700,14 @@ function ExecutiveSummary({
   title,
   source,
   items,
+  retest,
   ctx,
 }: {
   num: string;
   title: string;
   source: string;
   items: Numbered[];
+  retest: boolean;
   ctx: MdContext;
 }) {
   const counts = Object.fromEntries(SEVERITIES.map((s) => [s, 0])) as Record<Severity, number>;
@@ -771,11 +774,13 @@ function ExecutiveSummary({
         <Text style={{ fontSize: 8.6, color: MUTED, marginTop: 10 }}>
           {total === 0
             ? "No findings were recorded during this assessment."
-            : `${total} finding${total === 1 ? "" : "s"} in total. ${STATUSES.filter(
-                (s) => statuses[s] > 0,
-              )
-                .map((s) => `${statuses[s]} ${s.toLowerCase()}`)
-                .join(", ")}.`}
+            : `${total} finding${total === 1 ? "" : "s"} in total.${
+                retest
+                  ? ` ${STATUSES.filter((s) => statuses[s] > 0)
+                      .map((s) => `${statuses[s]} ${s.toLowerCase()}`)
+                      .join(", ")}.`
+                  : ""
+              }`}
         </Text>
       </View>
     </Flow>
@@ -802,44 +807,175 @@ function Prose({
   );
 }
 
-function Overview({ num, items, ctx }: { num: string; items: Numbered[]; ctx: MdContext }) {
+function Overview({
+  num,
+  items,
+  retest,
+  ctx,
+}: {
+  num: string;
+  items: Numbered[];
+  retest: boolean;
+  ctx: MdContext;
+}) {
+  const scored = items.some((it) => it.rating.cvss);
+  const columns: { head: string; width: number; cell: (it: Numbered) => ReactNode }[] = [
+    {
+      head: "ID",
+      width: 0.12,
+      cell: (it) => (
+        <Link src={`#f-${it.finding.id}`} style={{ textDecoration: "none" }}>
+          <Text style={{ fontFamily: MONO, fontSize: 7.8, color: ctx.accent, fontWeight: 700 }}>
+            {it.ref}
+          </Text>
+        </Link>
+      ),
+    },
+    {
+      head: "Finding",
+      width: 0,
+      cell: (it) => (
+        <Link src={`#f-${it.finding.id}`} style={{ textDecoration: "none", color: INK }}>
+          <Text style={{ fontSize: 8.8 }}>{it.finding.title || "Untitled finding"}</Text>
+        </Link>
+      ),
+    },
+    {
+      head: "Severity",
+      width: 0.15,
+      cell: (it) => <SeverityPill severity={it.rating.severity} small />,
+    },
+  ];
+  if (scored) {
+    columns.push({
+      head: "CVSS",
+      width: 0.09,
+      cell: (it) => (
+        <Text style={{ fontFamily: MONO, fontSize: 8, color: it.rating.cvss ? INK : FAINT }}>
+          {it.rating.cvss ? formatScore(it.rating.cvss.score) : "n/a"}
+        </Text>
+      ),
+    });
+  }
+  if (retest) {
+    columns.push({
+      head: "Status",
+      width: 0.16,
+      cell: (it) => <Text style={{ fontSize: 8.4, color: MUTED }}>{it.finding.status}</Text>,
+    });
+  }
+  const rest = 1 - columns.reduce((sum, c) => sum + c.width, 0);
   return (
     <Flow>
-      <SectionTitle num={num} title="Findings overview" accent={ctx.accent} />
+      <SectionTitle num={num} title="Findings summary" accent={ctx.accent} />
       {items.length === 0 ? (
         <Text style={{ fontSize: 9.6, color: MUTED }}>
           No findings were recorded during this assessment.
         </Text>
       ) : (
         <Grid
-          widths={[0.1, 0.5, 0.15, 0.1, 0.15]}
-          head={["ID", "Finding", "Severity", "CVSS", "Status"]}
-          rows={items.map((it) => [
-            <Link key="id" src={`#f-${it.finding.id}`} style={{ textDecoration: "none" }}>
-              <Text style={{ fontFamily: MONO, fontSize: 7.8, color: ctx.accent, fontWeight: 700 }}>
-                {it.ref}
-              </Text>
-            </Link>,
-            <Link
-              key="t"
-              src={`#f-${it.finding.id}`}
-              style={{ textDecoration: "none", color: INK }}
-            >
-              <Text style={{ fontSize: 8.8 }}>{it.finding.title || "Untitled finding"}</Text>
-            </Link>,
-            <SeverityPill key="s" severity={it.rating.severity} small />,
-            <Text
-              key="c"
-              style={{ fontFamily: MONO, fontSize: 8, color: it.rating.cvss ? INK : FAINT }}
-            >
-              {it.rating.cvss ? formatScore(it.rating.cvss.score) : "n/a"}
-            </Text>,
-            <Text key="st" style={{ fontSize: 8.4, color: MUTED }}>
-              {it.finding.status}
-            </Text>,
-          ])}
+          widths={columns.map((c) => c.width || rest)}
+          head={columns.map((c) => c.head)}
+          rows={items.map((it) => columns.map((c) => c.cell(it)))}
         />
       )}
+    </Flow>
+  );
+}
+
+/**
+ * What the report is and who made it, before the contents: its properties,
+ * its version history, and the confidentiality statement and disclaimer when
+ * the report has them. Empty properties are left out.
+ */
+function DocumentProperties({
+  project,
+  front,
+  ctx,
+}: {
+  project: Project;
+  front: { title: string; markdown: string }[];
+  ctx: MdContext;
+}) {
+  const rows: [string, string][] = [
+    ["Client", project.client],
+    ["Title", project.name],
+    ["Version", project.version],
+    ["Classification", project.classification],
+    ["Report date", formatDate(project.reportDate)],
+    ["Testing period", period(project)],
+    ["Approach", project.approach],
+    ["Prepared by", project.preparedBy],
+    ["Assessors", project.assessors],
+    ["Reviewed by", project.reviewedBy],
+  ];
+  const history = project.history.filter((h) =>
+    [h.version, h.date, h.author, h.description].some((v) => v.trim()),
+  );
+  return (
+    <Flow>
+      <SectionTitle num="" title="Document properties" accent={ctx.accent} />
+      <View style={{ borderTopWidth: 1.2, borderTopColor: INK }}>
+        {rows
+          .filter(([, value]) => value.trim())
+          .map(([label, value]) => (
+            <View
+              key={label}
+              wrap={false}
+              style={{
+                flexDirection: "row",
+                paddingVertical: 6.5,
+                borderBottomWidth: 0.75,
+                borderBottomColor: RULE,
+              }}
+            >
+              <Text
+                style={{
+                  width: "32%",
+                  paddingLeft: 6,
+                  fontSize: TYPE.label,
+                  color: FAINT,
+                  fontWeight: 700,
+                  letterSpacing: 0.8,
+                  textTransform: "uppercase",
+                  paddingTop: 1.5,
+                }}
+              >
+                {label}
+              </Text>
+              <Text style={{ flex: 1, fontSize: 9.2, color: INK }}>{value}</Text>
+            </View>
+          ))}
+      </View>
+      {history.length > 0 ? (
+        <>
+          <SubTitle>Version history</SubTitle>
+          <Grid
+            widths={[0.14, 0.22, 0.24, 0.4]}
+            head={["Version", "Date", "Author", "Description"]}
+            rows={history.map((h) => [
+              <Text key="v" style={{ fontFamily: MONO, fontSize: 8 }}>
+                {h.version}
+              </Text>,
+              <Text key="d" style={{ fontSize: 8.6 }}>
+                {formatDate(h.date)}
+              </Text>,
+              <Text key="a" style={{ fontSize: 8.6 }}>
+                {h.author}
+              </Text>,
+              <Text key="s" style={{ fontSize: 8.6, color: MUTED, lineHeight: 1.45 }}>
+                {h.description}
+              </Text>,
+            ])}
+          />
+        </>
+      ) : null}
+      {front.map((d) => (
+        <Flow key={d.title}>
+          <SubTitle>{d.title}</SubTitle>
+          <MarkdownPdf source={d.markdown} ctx={ctx} />
+        </Flow>
+      ))}
     </Flow>
   );
 }
@@ -941,20 +1077,19 @@ function MetaRow({ label, children }: { label: string; children: ReactNode }) {
 function FindingDetail({
   item,
   ctx,
+  retest,
   breakBefore,
   anchor,
 }: {
   item: Numbered;
   ctx: MdContext;
+  retest: boolean;
   breakBefore: boolean;
   anchor: (id: string) => ReactNode;
 }) {
   const { finding: f, rating, ref } = item;
   const sevColor = SEVERITY_HEX[rating.severity];
-  const affected = f.affected
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const assets = f.assets.map((a) => a.trim()).filter(Boolean);
   const sections = splitSections(f.body);
   const mono = { fontFamily: MONO, fontSize: 8, color: INK };
   return (
@@ -1044,9 +1179,11 @@ function FindingDetail({
                   : "Rated by the assessor without a CVSS score."}
               </Text>
             )}
-            <Text style={{ fontSize: 8, color: MUTED, marginTop: 6 }}>
-              Status: <Text style={{ color: INK, fontWeight: 600 }}>{f.status}</Text>
-            </Text>
+            {retest ? (
+              <Text style={{ fontSize: 8, color: MUTED, marginTop: 6 }}>
+                Status: <Text style={{ color: INK, fontWeight: 600 }}>{f.status}</Text>
+              </Text>
+            ) : null}
           </View>
         </View>
         {rating.source === "override" && rating.cvssSeverity ? (
@@ -1068,44 +1205,11 @@ function FindingDetail({
         ) : null}
       </View>
 
-      {affected.length > 0 ||
-      f.endpoint ||
-      f.methods.length ||
-      f.parameter ||
-      f.host ||
-      f.port ||
-      f.cwe ||
-      f.cve ? (
+      {assets.length > 0 || f.cwe || f.cve ? (
         <View style={{ marginTop: 14 }}>
-          {f.endpoint || f.methods.length ? (
-            <MetaRow label="Endpoint">
-              <Text style={mono}>
-                {f.methods.length ? (
-                  <Text style={{ fontWeight: 700, color: ctx.accent }}>
-                    {`${f.methods.join(" · ")} `}
-                  </Text>
-                ) : null}
-                {f.endpoint}
-              </Text>
-            </MetaRow>
-          ) : null}
-          {f.parameter ? (
-            <MetaRow label="Parameter">
-              <Text style={mono}>{f.parameter}</Text>
-            </MetaRow>
-          ) : null}
-          {f.host ? (
-            <MetaRow label="Host">
-              <Text style={mono}>{f.port ? `${f.host}:${f.port}` : f.host}</Text>
-            </MetaRow>
-          ) : f.port ? (
-            <MetaRow label="Port">
-              <Text style={mono}>{f.port}</Text>
-            </MetaRow>
-          ) : null}
-          {affected.length > 0 ? (
-            <MetaRow label="Affected">
-              {affected.map((a) => (
+          {assets.length > 0 ? (
+            <MetaRow label="Affected assets">
+              {assets.map((a) => (
                 <Text key={a} style={mono}>
                   {a}
                 </Text>
@@ -1156,6 +1260,16 @@ function FindingDetail({
 function cweUrl(cwe: string): string {
   const id = /(\d+)/.exec(cwe)?.[1];
   return id ? `https://cwe.mitre.org/data/definitions/${id}.html` : "https://cwe.mitre.org/";
+}
+
+/** Sections of the report's text that print with the document properties, unnumbered. */
+const FRONT = /^(confidentiality|disclaimer)/i;
+/** Sections that print after the findings. */
+const CLOSING = /conclusion|closing|strategic recommendation/i;
+
+/** A report is a retest once any finding has a status other than Open; only then is status printed. */
+function isRetest(findings: Pick<Finding, "status">[]): boolean {
+  return findings.some((f) => f.status !== "Open");
 }
 
 const GUIDANCE: Record<Severity, string> = {

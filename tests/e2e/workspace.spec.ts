@@ -43,7 +43,7 @@ test("the sidebar folds to a rail of icons and stays that way", async ({ page })
   await expect.poll(async () => (await nav.boundingBox())?.width).toBeLessThan(80);
   // Everything is still one click away: the finding, the report, a new finding.
   await expect(
-    nav.getByRole("link", { name: "F-01 Insecure direct object reference" }),
+    nav.getByRole("link", { name: "F-001 Insecure direct object reference" }),
   ).toBeVisible();
   await expect(nav.getByRole("button", { name: "Add finding" })).toBeVisible();
   await nav.getByRole("link", { name: "Report details" }).click();

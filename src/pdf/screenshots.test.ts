@@ -61,7 +61,7 @@ interface Printed {
 async function print(body: string): Promise<Printed> {
   const project = { ...createProject("Test"), preparedBy: "0xExploitLabs", client: "Repla" };
   const finding = {
-    ...createFinding(project.id, 0),
+    ...createFinding(project.id),
     title: "Bull Board exposed",
     cvss: "6.5",
     body,

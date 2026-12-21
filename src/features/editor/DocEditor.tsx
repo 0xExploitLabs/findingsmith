@@ -470,8 +470,8 @@ function renderIcon(completion: Completion): HTMLElement {
 
 /** Lets the page around the editor add to the document. */
 export interface DocController {
-  /** Appends a `## title` section and puts the cursor under it. */
-  addSection: (title: string) => void;
+  /** Appends a `## title` section, with `text` under it when given, and puts the cursor at its end. */
+  addSection: (title: string, text?: string) => void;
 }
 
 export function DocEditor({
@@ -581,7 +581,7 @@ export function DocEditor({
     view.current = v;
     if (controller) {
       controller.current = {
-        addSection(title) {
+        addSection(title, under) {
           const text = v.state.doc.toString();
           const end = text.length;
           const sep = !text.trim()
@@ -591,7 +591,7 @@ export function DocEditor({
               : text.endsWith("\n")
                 ? "\n"
                 : "\n\n";
-          const insert = `${sep}## ${title}\n\n`;
+          const insert = `${sep}## ${title}\n\n${under ? `${under}\n` : ""}`;
           v.dispatch({
             changes: { from: end, insert },
             selection: { anchor: end + insert.length },

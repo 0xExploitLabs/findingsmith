@@ -4,14 +4,27 @@ import { createFinding } from "./factories";
 
 describe("what a finding still needs", () => {
   it("is everything for a blank finding, whose template is only headings", () => {
-    expect(findingGaps(createFinding("p", 0))).toEqual(["a title", "a write-up", "a CVSS score"]);
+    expect(findingGaps(createFinding("p"))).toEqual([
+      "a title",
+      "a write-up",
+      "affected assets",
+      "a CVSS score",
+    ]);
+  });
+
+  it("asks for affected assets until one is written", () => {
+    const finding = { ...createFinding("p"), assets: ["  "] };
+    expect(findingGaps(finding)).toContain("affected assets");
+    finding.assets = ["https://app.example.com/login"];
+    expect(findingGaps(finding)).not.toContain("affected assets");
   });
 
   it("asks for remediation once there is a write-up without one", () => {
     const finding = {
-      ...createFinding("p", 0),
+      ...createFinding("p"),
       title: "Open redirect",
       cvss: "6.1",
+      assets: ["https://app.example.com/login"],
       body: "## Description\n\nThe `next` parameter is not validated.\n\n## Remediation\n\n",
     };
     expect(findingGaps(finding)).toEqual(["remediation"]);
@@ -20,12 +33,12 @@ describe("what a finding still needs", () => {
   });
 
   it("does not ask an informational finding for a score", () => {
-    const finding = { ...createFinding("p", 0), manualSeverity: "Info" as const };
+    const finding = { ...createFinding("p"), manualSeverity: "Info" as const };
     expect(findingGaps(finding)).not.toContain("a CVSS score");
   });
 
   it("does not ask for a score once the CVSS property is removed", () => {
-    const finding = { ...createFinding("p", 0), properties: [] };
+    const finding = { ...createFinding("p"), properties: [] };
     expect(findingGaps(finding)).not.toContain("a CVSS score");
   });
 

@@ -154,7 +154,7 @@ export function ReportSheet({
   sections,
   parties,
   properties = [],
-  reference = "F-01",
+  reference = "F-001",
   folio = "6 / 12",
   page,
   size = "fit",
@@ -223,9 +223,6 @@ export function ReportSheet({
                     CVSS base score as reported by the assessor.
                   </div>
                 )}
-                <div className="mt-[6px] text-[8px] leading-[1.3] text-ink-muted">
-                  Status: <span className="font-semibold text-ink">Open</span>
-                </div>
               </div>
             </div>
           ) : null}

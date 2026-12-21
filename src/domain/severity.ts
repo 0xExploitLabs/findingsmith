@@ -44,7 +44,11 @@ export function severityRank(severity: Severity): number {
   return SEVERITIES.indexOf(severity);
 }
 
-/** Highest severity first, then highest CVSS score, then manual order. */
+/**
+ * The order findings are listed and printed in: highest severity first, then
+ * highest CVSS score, then number. Manual order settles findings that have no
+ * number yet, while `numberFindings` gives them one.
+ */
 export function compareFindings(a: Finding, b: Finding): number {
   const ra = rate(a);
   const rb = rate(b);
@@ -52,7 +56,7 @@ export function compareFindings(a: Finding, b: Finding): number {
   if (bySeverity !== 0) return bySeverity;
   const byScore = (rb.cvss?.score ?? -1) - (ra.cvss?.score ?? -1);
   if (byScore !== 0) return byScore;
-  return a.order - b.order;
+  return a.number - b.number || a.order - b.order;
 }
 
 /** Report colours, chosen to read on white paper and to stay distinct in greyscale. */

@@ -3,11 +3,11 @@ import { fuzzyFilter, fuzzyScore } from "./fuzzy";
 
 /** The findings of the report where search listed the wrong ones, with their references. */
 const FINDINGS = [
-  "Unauthenticated Bull Board Queue Dashboard Exposure F-02",
-  "X-Forwarded-Host reflected in canonical/hreflang Link headers F-03",
-  "Verbose Stack Traces Disclose Internal Source Paths and Code F-04",
-  "Server-Side Request Forgery (SSRF) via createPlaylist/getPlaylist F-05",
-  "Unauthenticated Device Provisioning via GraphQL Mutation (generateDevice) F-06",
+  "Unauthenticated Bull Board Queue Dashboard Exposure F-002",
+  "X-Forwarded-Host reflected in canonical/hreflang Link headers F-003",
+  "Verbose Stack Traces Disclose Internal Source Paths and Code F-004",
+  "Server-Side Request Forgery (SSRF) via createPlaylist/getPlaylist F-005",
+  "Unauthenticated Device Provisioning via GraphQL Mutation (generateDevice) F-006",
 ];
 
 const search = (query: string) => fuzzyFilter(FINDINGS, query, (t) => t);
@@ -32,7 +32,8 @@ describe("fuzzy search", () => {
 
   it("finds a reference however it is typed", () => {
     expect(search("f05")).toEqual([FINDINGS[3]]);
-    expect(search("F-05")).toEqual([FINDINGS[3]]);
+    expect(search("f5")).toEqual([FINDINGS[3]]);
+    expect(search("F-005")).toEqual([FINDINGS[3]]);
   });
 
   it("forgives one slip in a longer word", () => {
