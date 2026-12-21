@@ -5,7 +5,6 @@ import {
   CircleCheck,
   ExternalLink,
   MoreHorizontal,
-  Plus,
   Undo2,
   X,
 } from "lucide-react";
@@ -35,7 +34,7 @@ import {
   TextArea,
 } from "../../ui/primitives";
 import { RailSection } from "../../ui/Rail";
-import { InlineText } from "../doc/DocParts";
+import { AddButton, InlineText } from "../doc/DocParts";
 import { AssetList } from "./AssetList";
 import { CvssCalculator } from "./CvssCalculator";
 
@@ -87,21 +86,6 @@ export const FindingDetails = memo(
   },
   (a, b) => a.checks === b.checks && a.onChange === b.onChange && sameButText(a.finding, b.finding),
 );
-
-/** A property's "+" button, where the property would be. */
-function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      icon={<Plus />}
-      onClick={onClick}
-      className="-ml-2.5 text-ink-faint"
-    >
-      {label}
-    </Button>
-  );
-}
 
 function SeverityGroup({
   finding,

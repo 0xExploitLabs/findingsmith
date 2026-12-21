@@ -1,7 +1,6 @@
-import { Plus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Button, cx } from "../../ui/primitives";
-import { inlineField } from "../doc/DocParts";
+import { cx } from "../../ui/primitives";
+import { AddButton, inlineField } from "../doc/DocParts";
 
 const EXAMPLES = ["https://app.example.com/login", "10.0.4.12:445", "Password reset"];
 
@@ -92,25 +91,20 @@ export function AssetList({
               }}
               className={cx(
                 inlineField,
-                "w-[calc(100%+1rem)] resize-none overflow-hidden break-all font-mono text-[12px]",
+                "resize-none overflow-hidden break-all font-mono text-[12px]",
               )}
             />
           </li>
         ))}
       </ul>
       {lines[lines.length - 1]?.trim() ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<Plus />}
+        <AddButton
+          label="Add asset"
           onClick={() => {
             onChange([...lines, ""]);
             setFocus({ index: lines.length, caret: 0 });
           }}
-          className="-ml-2.5 text-ink-faint"
-        >
-          Add asset
-        </Button>
+        />
       ) : null}
     </div>
   );
