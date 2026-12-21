@@ -4,6 +4,9 @@ import Lenis from "lenis";
 
 gsap.registerPlugin(ScrollTrigger);
 
+/** The keys a browser scrolls a page with. */
+const SCROLL_KEYS = new Set([" ", "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"]);
+
 export interface SmoothScroll {
   /** Travels to an element, stopping short of the floating header as the scroller's scroll padding says. */
   scrollTo(target: HTMLElement, onArrive?: () => void): void;
@@ -28,6 +31,20 @@ export function startSmoothScroll(scroller: HTMLElement, content: HTMLElement): 
     allowNestedScroll: true,
   });
   lenis.on("scroll", ScrollTrigger.update);
+  // A key that scrolls, or a grab of the scrollbar, takes the page over from a
+  // glide still in flight; otherwise the glide's last steps would fight it.
+  const handOver = () => {
+    if (lenis.isScrolling === "smooth") lenis.reset();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (SCROLL_KEYS.has(e.key)) handOver();
+  };
+  const onPress = (e: PointerEvent) => {
+    // A press on the scroller itself, not on anything in it, is on its scrollbar.
+    if (e.target === scroller) handOver();
+  };
+  window.addEventListener("keydown", onKey, true);
+  scroller.addEventListener("pointerdown", onPress);
   const tick = (seconds: number) => lenis.raf(seconds * 1000);
   gsap.ticker.add(tick);
   // The scroll never jumps ahead to make up for a dropped frame.
@@ -37,6 +54,8 @@ export function startSmoothScroll(scroller: HTMLElement, content: HTMLElement): 
       lenis.scrollTo(target, { duration: 1.1, onComplete: onArrive });
     },
     stop() {
+      window.removeEventListener("keydown", onKey, true);
+      scroller.removeEventListener("pointerdown", onPress);
       gsap.ticker.remove(tick);
       lenis.destroy();
     },
