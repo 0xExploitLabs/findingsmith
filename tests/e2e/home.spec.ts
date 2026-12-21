@@ -102,7 +102,9 @@ test("the report shows its pages in print order, and the scroll moves along them
   expect(await finding.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Report Sans");
 });
 
-test("the first load has neither the Markdown editor nor the PDF renderer", async ({ page }) => {
+test("the landing page loads without the editor or the PDF renderer, and a project without the landing page", async ({
+  page,
+}) => {
   const scripts: string[] = [];
   page.on("request", (r) => {
     if (r.resourceType() === "script") scripts.push(new URL(r.url()).pathname);
@@ -120,6 +122,13 @@ test("the first load has neither the Markdown editor nor the PDF renderer", asyn
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Load test");
   expect(scripts.filter((s) => !landing.has(s)).length).toBeGreaterThan(0);
+
+  // And a project opened on its own loads none of the landing page: not the page, nor the motion it carries.
+  scripts.length = 0;
+  await page.reload();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Load test");
+  await page.waitForLoadState("networkidle");
+  expect(scripts.filter((s) => /Home|Tour|ScrollTrigger|smoothScroll/.test(s))).toEqual([]);
 });
 
 test("with reduced motion the page is at rest: nothing pinned, hidden, eased or flapping", async ({
@@ -236,6 +245,49 @@ test("giving focus back to the header never moves the page", async ({ page }) =>
   await page.keyboard.press("Escape");
   await expect(page.getByRole("banner").getByRole("button", { name: "New project" })).toBeFocused();
   expect(await top()).toBe(before);
+});
+
+test("the keyboard can skip the header, and never stops on a part with nothing to scroll", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(scroller(page)).toHaveClass(/lenis/);
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("button", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("main").getByRole("button", { name: "New project" }).first(),
+  ).toBeFocused();
+
+  // Tab by tab down to the footer: every stop is a link, a button or a question, and the focus is never dropped.
+  const stops = new Set<string>();
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press("Tab");
+    const stop = await page.evaluate(() => {
+      const el = document.activeElement;
+      return { tag: el?.tagName ?? "", footer: Boolean(el?.closest("footer")) };
+    });
+    if (stop.footer) break;
+    stops.add(stop.tag);
+  }
+  expect([...stops].sort()).toEqual(["A", "BUTTON", "SUMMARY"]);
+});
+
+test("the comparison shows all three of its columns on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 760 });
+  await page.goto("/");
+  const table = page.getByRole("table");
+  await table.scrollIntoViewIfNeeded();
+  for (const column of ["Findingsmith", "Self-hosted report platforms"]) {
+    await expect(table.getByRole("columnheader", { name: column })).toBeInViewport({ ratio: 1 });
+  }
+  // Nothing of it lies past an edge to be scrolled to.
+  expect(await table.evaluate((el) => el.scrollWidth - (el.parentElement?.clientWidth ?? 0))).toBe(
+    0,
+  );
 });
 
 test("every picture of the app shows the app, the CVSS calculator among them", async ({ page }) => {
