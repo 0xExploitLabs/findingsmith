@@ -1,0 +1,36 @@
+# Every push to main opens or updates one release pull request that bumps the
+# version in package.json and writes CHANGELOG.md from the commit messages.
+# Merging that pull request tags the commit vX.Y.Z and publishes the GitHub
+# release, so a release happens when a maintainer merges it, not on every push.
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+# One run at a time, and a run that is tagging a release is never cancelled.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release-please:
+    name: Release pull request, tag and release
+    # A fork has no releases of its own to cut.
+    if: github.repository == '0xExploitLabs/findingsmith'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The release branch, the tag and the GitHub release.
+      contents: write
+      # The release pull request and its comment once it is released.
+      pull-requests: write
+      # The "autorelease" labels, which are created on first use.
+      issues: write
+    steps:
+      # The pull request is opened with GITHUB_TOKEN, so GitHub holds its CI
+      # runs until a maintainer presses "Approve workflows to run" on it.
+      - uses: googleapis/release-please-action@v5
