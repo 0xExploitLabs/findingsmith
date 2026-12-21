@@ -123,6 +123,25 @@ test("the keyboard goes from the title into the write-up, then to the rail", asy
   await expect(page.getByLabel("CWE", { exact: true })).toHaveValue("CWE-601");
 });
 
+test("an open menu keeps its place while the page behind it saves", async ({ page }) => {
+  await page.clock.install();
+  await newProject(page);
+  await blankFinding(page, "Open redirect");
+  // The clock is held, so the save of this edit lands exactly while the menu is open.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);
+  await page.getByLabel("Title", { exact: true }).pressSequentially(" in the login");
+  await expect(page.getByText("Saving", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Severity: Medium" }).focus();
+  await page.keyboard.press("Enter");
+  await page.clock.runFor(100);
+  await expect(page.getByRole("menu")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.clock.runFor(2000);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Severity: High" })).toBeFocused();
+});
+
 test("severity follows the CVSS score: 5.3 is Medium", async ({ page }) => {
   await newProject(page);
   await blankFinding(page, "Verbose error messages");

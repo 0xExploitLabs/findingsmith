@@ -501,15 +501,8 @@ export function Menu<T extends string>({
   const panel = useRef<HTMLDivElement | null>(null);
   const pos = useAnchoredPosition(open, anchor, align, width);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: ticking an entry in `values` keeps the highlight where it is
   useEffect(() => {
     if (!open) return;
-    setActive(
-      Math.max(
-        0,
-        items.findIndex((i) => i.value === (value ?? values?.[0])),
-      ),
-    );
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (!panel.current?.contains(t) && !anchor.current?.contains(t)) setOpen(false);
@@ -517,7 +510,22 @@ export function Menu<T extends string>({
     document.addEventListener("mousedown", onDown);
     requestAnimationFrame(() => panel.current?.focus());
     return () => document.removeEventListener("mousedown", onDown);
-  }, [open, items, value]);
+  }, [open]);
+
+  // The highlight starts on the current entry as the menu opens, and from then
+  // on only the keys and the pointer move it: the page redrawing behind an open
+  // menu, as it does when an edit is saved, leaves it where it is.
+  const toggle = () => {
+    if (!open) {
+      setActive(
+        Math.max(
+          0,
+          items.findIndex((i) => i.value === (value ?? values?.[0])),
+        ),
+      );
+    }
+    setOpen(!open);
+  };
 
   const choose = (v: T) => {
     onSelect(v);
@@ -529,7 +537,7 @@ export function Menu<T extends string>({
 
   return (
     <>
-      {trigger({ open, toggle: () => setOpen((o) => !o), ref: anchor })}
+      {trigger({ open, toggle, ref: anchor })}
       {open
         ? createPortal(
             // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useAriaPropsSupportedByRole: the role is a menu, or a listbox when `values` is given
