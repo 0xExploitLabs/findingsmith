@@ -1,6 +1,4 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { readCvss } from "../../domain/cvss";
-import { splitSections } from "../../markdown/sections";
 import { reducedMotion } from "../../ui/motion";
 import { PixelField } from "../../ui/PixelField";
 import { cx } from "../../ui/primitives";
@@ -9,16 +7,16 @@ import { ReportContents, ReportCover, ReportSheet } from "./ReportSheet";
 import {
   SAMPLE_ACCENT,
   SAMPLE_ASSETS,
-  SAMPLE_BODY,
   SAMPLE_CONTENTS,
   SAMPLE_COUNTS,
   SAMPLE_FINDINGS,
   SAMPLE_PARTICULARS,
   SAMPLE_PARTIES,
   SAMPLE_PROPERTIES,
+  SAMPLE_SCORE,
+  SAMPLE_SECTIONS,
   SAMPLE_SUMMARY,
   SAMPLE_TITLE,
-  SAMPLE_VECTOR,
   SAMPLE_VERSIONS,
   SAMPLE_WEAKNESS,
 } from "./sample";
@@ -214,11 +212,6 @@ export function ReportRun() {
 
 /** The six pages, each at the width the run gives a page. */
 function Pages() {
-  const score = useMemo(() => {
-    const read = readCvss(SAMPLE_VECTOR);
-    return read.ok ? read.cvss : null;
-  }, []);
-  const sections = useMemo(() => splitSections(SAMPLE_BODY), []);
   const properties = useMemo(
     () => [
       {
@@ -280,8 +273,8 @@ function Pages() {
       {page(
         <ReportSheet
           title={SAMPLE_TITLE}
-          score={score}
-          sections={sections}
+          score={SAMPLE_SCORE}
+          sections={SAMPLE_SECTIONS}
           parties={SAMPLE_PARTIES}
           properties={properties}
           size="a4"

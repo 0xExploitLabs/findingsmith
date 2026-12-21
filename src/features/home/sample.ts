@@ -1,4 +1,6 @@
+import { readCvss } from "../../domain/cvss";
 import type { FindingStatus, Severity } from "../../domain/types";
+import { splitSections } from "../../markdown/sections";
 import type { VersionEntry } from "./ReportPages";
 import type { ContentsEntry, ReportParties } from "./ReportSheet";
 
@@ -148,6 +150,11 @@ Anyone on the internet can sign in as any user, read and change every record in 
 
 Use **parameterised queries** for every database call, and never build SQL from request data. Give the application's database user only the rights it needs.
 `;
+
+/* What the finding's page is set from: its score, and its write-up section by section. */
+const vector = readCvss(SAMPLE_VECTOR);
+export const SAMPLE_SCORE = vector.ok ? vector.cvss : null;
+export const SAMPLE_SECTIONS = splitSections(SAMPLE_BODY);
 
 /* Document properties, executive summary and findings summary. */
 export const SAMPLE_PROPERTIES: [string, string][] = [
