@@ -1,0 +1,320 @@
+import { expect, type Page, test } from "@playwright/test";
+import {
+  blankFinding,
+  downloadPdf,
+  newProject,
+  pdfRuns,
+  pdfText,
+  slash,
+  storedBodies,
+  storedTitles,
+} from "./helpers";
+
+test("typing a code fence closes it, so the text after stays prose", async ({ page }) => {
+  await newProject(page);
+  await blankFinding(page, "Fences");
+  const editor = page.locator("article .cm-content");
+  await editor.locator(".cm-line").nth(2).click();
+  await page.keyboard.type("```");
+  // The closing fence appears at once: the headings below are still headings.
+  await expect(editor.locator(".cm-lp-h2", { hasText: "Impact" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("echo hi");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("```");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("After the block.");
+
+  await expect(editor.locator(".cm-lp-codeline")).toHaveCount(3);
+  await expect(
+    editor.locator(".cm-line:not(.cm-lp-codeline)", { hasText: "After the block." }),
+  ).toBeVisible();
+});
+
+test("typing / opens a menu of blocks, filtered as you type", async ({ page }) => {
+  await newProject(page);
+  await blankFinding(page, "Slash menu");
+  const editor = page.locator("article .cm-content");
+  await editor.locator(".cm-line").nth(2).click();
+  await page.keyboard.type("/");
+  const menu = page.locator(".cm-tooltip-autocomplete");
+  // The formatting entries lead without a heading; the later groups keep theirs.
+  await expect(menu.getByRole("option", { name: /Heading 1/ })).toBeVisible();
+  await expect(menu).not.toContainText("Basic formatting");
+  await expect(menu).toContainText("Code blocks");
+  await page.keyboard.type("tab");
+  await expect(menu.getByRole("option")).toHaveCount(1);
+  await expect(menu.getByRole("option", { name: /Table/ })).toBeVisible();
+});
+
+test("/table is a table at once, filled in cell by cell with no Markdown in sight", async ({
+  page,
+}) => {
+  await newProject(page);
+  await blankFinding(page, "Tables");
+  const editor = page.locator("article .cm-content");
+  await editor.locator(".cm-line").nth(2).click();
+  await slash(page, "table");
+
+  // The grid is there without moving the cursor away, and the caret is in its first cell.
+  const table = editor.locator(".cm-lp-table table");
+  await expect(table).toBeVisible();
+  await expect(page.getByLabel("Column 1 heading")).toBeFocused();
+  await expect(editor).not.toContainText("|");
+
+  await page.keyboard.type("Target");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Notes");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("app.example.com");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Production");
+  // Tab in the last cell starts a new row.
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("api.example.com");
+  await expect(page.getByLabel("Row 2, column 1")).toBeFocused();
+  await expect(table.locator("tr")).toHaveCount(3);
+  await expect(editor).not.toContainText("|");
+
+  // Undo works from inside a cell, and Escape goes back to the text below.
+  await page.keyboard.press("Control+z");
+  await expect(page.getByLabel("Row 2, column 1")).toHaveText("api.example.co");
+  await page.keyboard.press("Control+Shift+z");
+  await page.keyboard.press("Escape");
+  await page.keyboard.type("Out of scope: third-party services.");
+  await expect(table.locator("tr")).toHaveCount(3);
+  await expect(
+    editor.locator(".cm-line", { hasText: "Out of scope: third-party services." }),
+  ).toBeVisible();
+
+  await page.getByLabel("Row 2, column 2").click();
+  await page.getByRole("button", { name: "Add column" }).click();
+  await page.keyboard.type("Owner");
+  await expect(table.locator("th")).toHaveText(["Target", "Notes", "Owner"]);
+  await page.getByLabel("Row 2, column 1").click();
+  await page.getByRole("button", { name: "Delete row" }).click();
+  await expect(table.locator("tr")).toHaveCount(2);
+
+  // What is saved is an ordinary Markdown table, and it comes back the same after a reload.
+  await expect
+    .poll(() => storedBodies(page))
+    .toContain(
+      "| Target | Notes | Owner |\n| --- | --- | --- |\n| app.example.com | Production |  |\n\n",
+    );
+  await page.reload();
+  const saved = page.locator("article .cm-lp-table table");
+  await expect(saved.locator("th")).toHaveText(["Target", "Notes", "Owner"]);
+  await expect(saved.locator("td")).toHaveText(["app.example.com", "Production", ""]);
+});
+
+test("a table cell shows its Markdown as the text around it does, and the PDF prints it", async ({
+  page,
+}) => {
+  await newProject(page);
+  await blankFinding(page, "Tables with code");
+  const editor = page.locator("article .cm-content");
+  await editor.locator(".cm-line", { hasText: "What is wrong and where" }).click();
+  await slash(page, "table");
+  for (const text of [
+    "Request",
+    "Note",
+    "`GET /api/users/{id}`",
+    "**Any** [user](https://example.com)",
+    "`a|b`",
+    "*any* ~~one~~",
+  ]) {
+    await page.keyboard.type(text);
+    await page.keyboard.press("Tab");
+  }
+  await page.keyboard.press("Escape");
+
+  // Away from the caret a cell reads as rendered Markdown: code, bold, a link, no marks.
+  const code = page.getByLabel("Row 1, column 1");
+  // Read as shown: the marks are still in the cell, hidden.
+  const shown = { useInnerText: true };
+  await expect(code.locator(".cm-lp-code")).toHaveText("GET /api/users/{id}", shown);
+  await expect(code).toHaveJSProperty("innerText", "GET /api/users/{id}");
+  const note = page.getByLabel("Row 1, column 2");
+  await expect(note.locator(".cm-lp-strong")).toHaveText("Any", shown);
+  await expect(note.locator(".cm-lp-link")).toHaveText("user", shown);
+  await expect(note).toHaveJSProperty("innerText", "Any user");
+  await expect(page.getByLabel("Row 2, column 1").locator(".cm-lp-code")).toHaveText("a|b", shown);
+  await expect(page.getByLabel("Row 2, column 2").locator(".cm-lp-em")).toHaveText("any", shown);
+
+  // The cell with the caret shows its Markdown, to be edited exactly.
+  await code.click();
+  await expect(code).toHaveJSProperty("innerText", "`GET /api/users/{id}`");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" `200`");
+  await page.keyboard.press("Escape");
+  await expect(code.locator(".cm-lp-code")).toHaveText(["GET /api/users/{id}", "200"], shown);
+
+  // Underneath it is GFM: the pipe in code is escaped, so the table keeps two columns.
+  await expect
+    .poll(() => storedBodies(page))
+    .toContain(
+      "| `GET /api/users/{id}` `200` | **Any** [user](https://example.com) |\n| `a\\|b` | *any* ~~one~~ |",
+    );
+
+  const path = await downloadPdf(page);
+  const { text } = await pdfText(path);
+  expect(text).toContain("GET /api/users/{id}");
+  expect(text).toContain("a|b");
+  expect(text).not.toContain("`");
+  expect(text).not.toContain("a\\|b");
+  // Code in a cell is sized from the cell's text, a little smaller since mono runs wide.
+  const runs = await pdfRuns(path);
+  const cell = runs.find((r) => r.text.includes("/api/users/{id}"));
+  const cellText = runs.find((r) => r.text.includes("Any"));
+  expect(cell?.size).toBeLessThan(cellText?.size ?? 0);
+});
+
+test("an edit made just before the page reloads is kept", async ({ page }) => {
+  await newProject(page);
+  await blankFinding(page, "First title");
+  await expect.poll(() => storedTitles(page)).toContain("First title");
+  // Well inside the moment the app waits before it saves.
+  await page.getByLabel("Title").fill("Renamed just before reloading");
+  await page.reload();
+  await expect(page.getByLabel("Title")).toHaveValue("Renamed just before reloading");
+});
+
+test("each heading level prints smaller than the one above it", async ({ page }) => {
+  await newProject(page);
+  await blankFinding(page, "Heading levels");
+  const editor = page.locator("article .cm-content");
+  await editor.locator(".cm-line", { hasText: "What is wrong and where" }).click();
+  for (const [mark, name] of [
+    ["#", "Level one"],
+    ["###", "Level three"],
+    ["####", "Level four"],
+    ["#####", "Level five"],
+  ] as const) {
+    await page.keyboard.type(`${mark} ${name}`);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(`Text under ${name.toLowerCase()}.`);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+  }
+
+  const runs = await pdfRuns(await downloadPdf(page));
+  // The largest run of a text: a finding's title is in the contents and the overview too.
+  // A letter-spaced label reads back with a space between its letters.
+  const bare = (text: string) => text.replace(/\s/g, "").toLowerCase();
+  const size = (text: string) => {
+    const found = runs.filter((r) => bare(r.text) === bare(text));
+    expect(found.length, `"${text}" in the PDF`).toBeGreaterThan(0);
+    return Math.max(...found.map((r) => r.size));
+  };
+  // The finding's title, its section, then each level a write-up can use, and the body.
+  const sizes = [
+    size("Heading levels"),
+    size("Description"),
+    size("Level one"),
+    size("Level three"),
+    size("Level four"),
+    size("Level five"),
+  ];
+  for (let i = 1; i < sizes.length; i++) {
+    expect(sizes[i], `step ${i} of ${sizes.join(" > ")}`).toBeLessThan(sizes[i - 1] ?? 0);
+  }
+  // The deepest headings are labels, smaller than the text they head.
+  expect(size("Level five")).toBeLessThan(size("Text under level five."));
+  expect(size("Level four")).toBe(size("Text under level four."));
+});
+
+test("a code block names its language and lets you change it", async ({ page }) => {
+  await newProject(page);
+  await blankFinding(page, "Code blocks");
+  const editor = page.locator("article .cm-content");
+  await editor.locator(".cm-line").nth(2).click();
+  await slash(page, "python");
+  await page.keyboard.type("print(1)");
+  await expect(page.getByRole("button", { name: "Code language: Python" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Code language: Python" }).click();
+  await expect(page.getByRole("option", { name: "Python" })).toBeVisible();
+  await page.getByLabel("Search languages").fill("bas");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Code language: Bash" })).toBeVisible();
+
+  // Away from the block the fences are hidden and the name stays on it.
+  await page.getByLabel("Title", { exact: true }).click();
+  await expect(editor).not.toContainText("```");
+  await expect(editor.locator(".cm-lp-open")).toContainText("Bash");
+
+  // A block typed by hand without a language is plain text until one is picked.
+  await editor.locator(".cm-line", { hasText: /^1\./ }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Run it:");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("```");
+  await page.getByRole("button", { name: "Code language: Plain text" }).click();
+  await page.getByRole("option", { name: "JSON" }).click();
+  await expect(page.getByRole("button", { name: "Code language: JSON" })).toBeVisible();
+});
+
+/** Pastes as a browser does after copying from a web page: HTML, with plain text beside it. */
+async function paste(page: Page, html: string, text: string) {
+  await page.locator("article .cm-content").evaluate(
+    (content, clip) => {
+      const data = new DataTransfer();
+      data.setData("text/html", clip.html);
+      data.setData("text/plain", clip.text);
+      content.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    },
+    { html, text },
+  );
+}
+
+test("text copied from a web page keeps its code, bold, links and lists", async ({ page }) => {
+  await newProject(page);
+  await blankFinding(page, "Host header injection");
+  const editor = page.locator("article .cm-content");
+  await editor.locator(".cm-line", { hasText: "What is wrong and where" }).click();
+
+  // As copied from a chat answer: the header names are inline code.
+  await paste(
+    page,
+    "<p>The server takes the <code>X-Forwarded-Host</code> header provided by the user and blindly copies it into the <code>Link</code> response headers (used for SEO/hreflang). By sending a custom header, an attacker can make the website tell search engines that its official domain is a <strong>malicious site</strong>. (Additionally, 12 URLs in <code>sitemap.xml</code> are dead and return 404).</p>" +
+      "<h2>Proof</h2>" +
+      '<ul><li>See <a href="https://example.com/advisory">the advisory</a></li><li>Retested on <em>staging</em></li></ul>' +
+      '<pre><code class="language-http">GET / HTTP/1.1\nX-Forwarded-Host: evil.example\n</code></pre>',
+    "The server takes the X-Forwarded-Host header provided by the user and blindly copies it into the Link response headers (used for SEO/hreflang). By sending a custom header, an attacker can make the website tell search engines that its official domain is a malicious site. (Additionally, 12 URLs in sitemap.xml are dead and return 404).\nProof\nSee the advisory\nRetested on staging\nGET / HTTP/1.1\nX-Forwarded-Host: evil.example",
+  );
+  await expect
+    .poll(() => storedBodies(page))
+    .toContain(
+      "The server takes the `X-Forwarded-Host` header provided by the user and blindly copies it into the `Link` response headers",
+    );
+  const body = await storedBodies(page);
+  expect(body).toContain("a **malicious site**.");
+  expect(body).toContain("12 URLs in `sitemap.xml` are dead");
+  // A pasted heading sits under the section it lands in, not beside it.
+  expect(body).toContain("### Proof");
+  expect(body).toContain("- See [the advisory](https://example.com/advisory)");
+  expect(body).toContain("- Retested on _staging_");
+  expect(body).toContain("```http\nGET / HTTP/1.1\nX-Forwarded-Host: evil.example\n```");
+  // The editor shows it formatted, not as source.
+  await expect(
+    editor.locator(".cm-line", { hasText: "header provided by the user" }),
+  ).not.toContainText("`");
+
+  // Plain text from a page stays as it was: nothing is escaped.
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await paste(
+    page,
+    "<p>Run SELECT * FROM users_1 [as admin]</p>",
+    "Run SELECT * FROM users_1 [as admin]",
+  );
+  await expect.poll(() => storedBodies(page)).toContain("Run SELECT * FROM users_1 [as admin]");
+
+  // In a code block, a paste is the text as copied.
+  await page.keyboard.press("Enter");
+  await slash(page, "code");
+  await paste(page, "<p>Use <code>curl</code> <b>now</b></p>", "Use curl now");
+  await expect.poll(() => storedBodies(page)).toContain("Use curl now");
+});
