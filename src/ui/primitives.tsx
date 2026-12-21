@@ -384,7 +384,8 @@ export function Badge({
 
 /**
  * A label and its value on one 28px line, as in a details rail. Long values
- * wrap under their own start, never under the label.
+ * wrap under their own start, never under the label. The label column is 96px
+ * wide; a list with short labels narrows it by setting `--property-label`.
  *
  * ```tsx
  * <PropertyRow label="Status">
@@ -406,7 +407,12 @@ export function PropertyRow({
 }) {
   const Label = htmlFor ? "label" : "span";
   return (
-    <div className={cx("grid grid-cols-[96px_minmax(0,1fr)] items-start gap-2", className)}>
+    <div
+      className={cx(
+        "grid grid-cols-[var(--property-label,96px)_minmax(0,1fr)] items-start gap-2",
+        className,
+      )}
+    >
       <Label htmlFor={htmlFor} className="flex h-row items-center truncate text-ui text-ink-muted">
         {label}
       </Label>

@@ -1,5 +1,13 @@
-import { ChevronDown, X } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { X } from "lucide-react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useId,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { cx, IconButton } from "./primitives";
 
 const STORE_KEY = "debrief-rail";
@@ -176,88 +184,88 @@ export function Rail({
   );
 }
 
-function readFolded(key: string): boolean {
-  try {
-    return localStorage.getItem(`debrief-rail-section-${key}`) === "folded";
-  } catch {
-    return false;
-  }
-}
-
 /**
- * A titled group in the rail. Given a `foldKey`, its title folds it away and
- * the choice is remembered in this browser. `action` sits at the end of the
- * title row: a menu, a count, an add button.
+ * A group of the rail's properties, under a quiet title when it has one. It
+ * does not fold: a rail is short enough to read whole. `action` sits at the
+ * end of the title row: a count, an add button.
  *
  * ```tsx
- * <RailSection title="Classification" foldKey="finding-classification" action={<Badge>2</Badge>}>
- *   <PropertyRow label="CWE">CWE-89</PropertyRow>
+ * <RailSection title="Engagement">
+ *   <PropertyRow label="Client">Northwind Traders Ltd</PropertyRow>
  * </RailSection>
  * ```
  */
 export function RailSection({
   title,
   action,
-  foldKey,
   className,
+  ref,
   children,
 }: {
-  title: string;
+  title?: string;
   action?: ReactNode;
-  foldKey?: string;
   className?: string;
+  ref?: Ref<HTMLElement>;
   children: ReactNode;
 }) {
   const id = useId();
-  const [folded, setFolded] = useState(() => (foldKey ? readFolded(foldKey) : false));
-  const fold = () =>
-    setFolded((was) => {
-      try {
-        localStorage.setItem(`debrief-rail-section-${foldKey}`, was ? "open" : "folded");
-      } catch {
-        // Storage blocked: the choice still holds for this visit.
-      }
-      return !was;
-    });
   return (
     <section
-      aria-labelledby={`${id}-title`}
+      ref={ref}
+      aria-labelledby={title ? id : undefined}
       className={cx("border-b border-line px-4 py-3 last:border-b-0", className)}
     >
-      <div className="flex h-6 items-center gap-2">
-        {foldKey ? (
-          <button
-            type="button"
-            id={`${id}-title`}
-            aria-expanded={!folded}
-            aria-controls={`${id}-body`}
-            onClick={fold}
-            className="-ml-1 flex min-w-0 flex-1 items-center gap-1 rounded-[4px] px-1 text-left text-small font-medium text-ink-muted transition-colors duration-(--dur-press) hover:text-ink"
-          >
-            <span className="truncate">{title}</span>
-            <ChevronDown
-              aria-hidden="true"
-              className={cx(
-                "size-3.5 shrink-0 text-ink-faint transition-transform duration-(--dur-menu) ease-(--ease-enter)",
-                folded && "-rotate-90",
-              )}
-            />
-          </button>
-        ) : (
-          <h3
-            id={`${id}-title`}
-            className="min-w-0 flex-1 truncate text-small font-medium text-ink-muted"
-          >
+      {title ? (
+        <div className="mb-1 flex h-6 items-center gap-2">
+          <h3 id={id} className="min-w-0 flex-1 truncate text-small font-medium text-ink-faint">
             {title}
           </h3>
-        )}
-        {action}
-      </div>
-      {folded ? null : (
-        <div id={`${id}-body`} className="mt-2">
-          {children}
+          {action}
         </div>
-      )}
+      ) : null}
+      {children}
     </section>
+  );
+}
+
+/**
+ * The look of a property's value in a rail: plain text at the value column's
+ * edge, a wash under the pointer, a field while it is edited. Text fields,
+ * dates and menu triggers all wear it, so every value is changed by clicking it.
+ */
+export const propertyValue = cx(
+  "-mx-2 block min-h-row w-[calc(100%+1rem)] min-w-0 rounded-control bg-transparent px-2 py-1 text-left text-ui text-ink outline-none transition-colors duration-(--dur-press)",
+  "placeholder:text-ink-faint hover:bg-hover focus:bg-surface-1 focus:outline-1 focus:-outline-offset-1 focus:outline-line-hover focus-visible:outline-2 focus-visible:outline-accent",
+);
+
+/**
+ * A property's value as the button that changes it, for a value chosen from a
+ * menu: the value alone, with no chevron beside it.
+ *
+ * ```tsx
+ * <Menu value={status} items={STATUSES} onSelect={setStatus}
+ *   trigger={({ toggle, ref, open }) => (
+ *     <PropertyButton ref={ref} open={open} onClick={toggle} aria-label={`Status: ${status}`}>
+ *       <StatusLabel status={status} />
+ *     </PropertyButton>
+ *   )} />
+ * ```
+ */
+export function PropertyButton({
+  open,
+  className,
+  children,
+  ...rest
+}: ComponentProps<"button"> & { open: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="menu"
+      aria-expanded={open}
+      {...rest}
+      className={cx(propertyValue, "truncate", open && "bg-hover", className)}
+    >
+      {children}
+    </button>
   );
 }

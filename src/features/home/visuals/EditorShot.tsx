@@ -363,7 +363,7 @@ function DetailsRail() {
           ]}
         />
       </div>
-      <RailSection title="Severity" foldKey="landing-sample-severity">
+      <RailSection title="Severity">
         <div className="flex items-center gap-2">
           <SeverityBadge severity="Critical" />
           <span className="text-ui text-ink-faint">from CVSS</span>
@@ -384,22 +384,22 @@ function DetailsRail() {
           Calculator
         </span>
       </RailSection>
-      <RailSection title="Status" foldKey="landing-sample-status">
+      <RailSection title="Status">
         <span className="inline-flex h-control-sm items-center gap-1 px-1 text-ui">
           <StatusLabel status="Open" className="text-ink" />
           <ChevronDown className="size-3.5 text-ink-faint" />
         </span>
       </RailSection>
-      <RailSection title="Affected assets" foldKey="landing-sample-assets">
+      <RailSection title="Affected assets">
         <p className="break-all font-mono text-small leading-6 text-ink">{first?.asset}</p>
       </RailSection>
-      <RailSection title="Classification" foldKey="landing-sample-classification">
+      <RailSection title="Classification">
         <p className="flex h-row items-center gap-4 text-ui">
           <span className="w-8 text-ink-muted">CWE</span>
           <span className="font-mono text-small text-accent">CWE-89</span>
         </p>
       </RailSection>
-      <RailSection title="Readiness" foldKey="landing-sample-readiness">
+      <RailSection title="Readiness">
         <p className="flex items-center gap-2 text-ui text-ok">
           <ReadyIcon className="size-4 shrink-0" />
           Ready for the report

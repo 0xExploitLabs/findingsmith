@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Button, cx } from "../../ui/primitives";
+import { propertyValue } from "../../ui/Rail";
 
 /**
  * The document's title, at the page-title size: borderless and growing with
@@ -54,15 +55,10 @@ export function Title({
 const proofing = { spellCheck: false, autoCorrect: "off", autoComplete: "off" } as const;
 
 /**
- * The look of a value that is edited in place, as in the details rail: plain
- * text until hovered, a field while focused.
+ * A property's text, edited in place: plain text until hovered or focused. A
+ * long value wraps onto more lines, so it is always shown whole. Enter adds a
+ * line only when the value is `multiline`.
  */
-export const inlineField = cx(
-  "-mx-2 block min-h-row w-[calc(100%+1rem)] min-w-0 rounded-control bg-transparent px-2 py-1 text-ui text-ink outline-none transition-colors duration-(--dur-press)",
-  "placeholder:text-ink-faint hover:bg-hover focus:bg-surface-1 focus:outline-1 focus:-outline-offset-1 focus:outline-line-hover focus-visible:outline-2 focus-visible:outline-accent",
-);
-
-/** Text that reads as plain text until hovered or focused, like a property value. */
 export function InlineText({
   value,
   onChange,
@@ -78,7 +74,7 @@ export function InlineText({
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
-  /** Wraps long text onto more lines instead of scrolling it. */
+  /** Holds several lines, such as a list of names: Enter adds one. */
   multiline?: boolean;
   mono?: boolean;
   label: string;
@@ -89,39 +85,31 @@ export function InlineText({
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   useAutoHeight(area, value);
-  const cls = cx(
-    inlineField,
-    mono && "font-mono text-[12px] placeholder:font-mono",
-    invalid && "text-danger",
-    className,
-  );
-  return multiline ? (
+  return (
     <textarea
       ref={area}
       id={id}
       rows={1}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) =>
+        onChange(multiline ? e.target.value : e.target.value.replace(/\s*\n\s*/g, " "))
+      }
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !multiline && !e.nativeEvent.isComposing) e.preventDefault();
+      }}
       placeholder={placeholder}
       aria-label={label}
       aria-invalid={invalid || undefined}
       // biome-ignore lint/a11y/noAutofocus: focuses a property the user just added
       autoFocus={autoFocus}
       {...proofing}
-      className={cx(cls, "resize-none overflow-hidden")}
-    />
-  ) : (
-    <input
-      id={id}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      // biome-ignore lint/a11y/noAutofocus: focuses a property the user just added
-      autoFocus={autoFocus}
-      {...proofing}
-      className={cls}
+      className={cx(
+        propertyValue,
+        "resize-none overflow-hidden [overflow-wrap:anywhere]",
+        mono && "font-mono text-[12px] placeholder:font-mono",
+        invalid && "text-danger",
+        className,
+      )}
     />
   );
 }
@@ -150,7 +138,7 @@ export function DateInput({
       onChange={(e) => onChange(e.target.value)}
       aria-label={label}
       data-empty={value ? undefined : ""}
-      className={cx(inlineField, "date-input tabular-nums")}
+      className={cx(propertyValue, "date-input tabular-nums")}
     />
   );
 }
