@@ -24,10 +24,11 @@ import { useEffect, useRef } from "react";
 import { storeImage } from "../../data/assets";
 import { headingLines } from "../../markdown/sections";
 import { toast } from "../../ui/toast";
+import { blockEdges } from "./blockEdges";
 import { CODE_LANGUAGES } from "./codeLang";
 import { livePreview, type SectionHints } from "./livePreview";
 import { htmlToMarkdown } from "./pasteHtml";
-import { focusTable, tableEditing } from "./table";
+import { focusTable } from "./table";
 
 /**
  * Colours for code inside fenced blocks, from the brand signal colours.
@@ -318,7 +319,8 @@ const FORMATTING: Block[] = [
   {
     label: "Table",
     detail: "2 by 2",
-    insert: "| Column | Column |\n| --- | --- |\n|  |  |",
+    // Empty cells: the grid shows "Column" in an empty heading until it is named.
+    insert: "|  |  |\n| --- | --- |\n|  |  |",
     table: true,
     icon: ICON.table,
   },
@@ -546,7 +548,7 @@ export function DocEditor({
           markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: false }),
           syntaxHighlighting(codeColours),
           livePreview(hints),
-          tableEditing(),
+          blockEdges(),
           autoCloseFence,
           search({ top: true }),
           autocompletion({
@@ -579,7 +581,8 @@ export function DocEditor({
             { key: "Mod-Shift-k", run: link, preventDefault: true },
             { key: "Mod-Shift-x", run: wrap("~~") },
             indentWithTab,
-            ...defaultKeymap,
+            // Alt with an arrow opens the previous or next finding: it does not move a line too.
+            ...defaultKeymap.filter((b) => b.key !== "Alt-ArrowUp" && b.key !== "Alt-ArrowDown"),
             ...historyKeymap,
             ...searchKeymap,
           ]),

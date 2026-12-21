@@ -1,8 +1,6 @@
-import { redo, undo } from "@codemirror/commands";
+import { isolateHistory, redo, undo } from "@codemirror/commands";
 import { markdownLanguage } from "@codemirror/lang-markdown";
-import { syntaxTree } from "@codemirror/language";
-import type { EditorState, Extension } from "@codemirror/state";
-import { EditorView, keymap, WidgetType } from "@codemirror/view";
+import { type EditorView, WidgetType } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import {
   addColumn,
@@ -270,13 +268,18 @@ function tableAt(view: EditorView, pos: number): HTMLElement | null {
   return null;
 }
 
-/** Writes the table back as Markdown, then puts the caret in the given cell. */
+/**
+ * Writes the table back as Markdown, then puts the caret in the given cell.
+ * Typing in a cell joins the typing before it into one undo step, as it does
+ * in the text; a row or column added or removed is a step of its own.
+ */
 function commit(
   wrap: HTMLElement,
   view: EditorView,
   data: TableData,
   focus?: [number, number],
   select: "start" | "end" | "all" = "end",
+  userEvent = "input",
 ) {
   const state = current(wrap);
   const from = view.posAtDOM(wrap);
@@ -284,7 +287,8 @@ function commit(
   if (next !== state.source) {
     view.dispatch({
       changes: { from, to: from + state.source.length, insert: next },
-      userEvent: "input",
+      userEvent,
+      annotations: userEvent === "input" ? isolateHistory.of("full") : undefined,
     });
   }
   if (!focus) return;
@@ -292,56 +296,37 @@ function commit(
   if (cell) caretTo(cell, select);
 }
 
+/**
+ * Takes the whole table out, as one undo step. The caret is put on the table
+ * first, so that undoing brings the table back with the caret in it.
+ */
 function removeTable(wrap: HTMLElement, view: EditorView) {
   const from = view.posAtDOM(wrap);
   const to = from + current(wrap).source.length;
-  view.dispatch({ changes: { from, to }, selection: { anchor: from }, userEvent: "delete" });
+  view.dispatch({ selection: { anchor: from } });
+  view.dispatch({
+    changes: { from, to },
+    userEvent: "delete",
+    annotations: isolateHistory.of("full"),
+  });
   view.focus();
 }
 
 /**
- * Leaves the table for the text around it. Below, the cursor lands on a line
- * that a blank line separates from the table: a line straight after a table
- * would be read as one more row of it.
+ * Leaves the table for the line above or below it, adding the line when the
+ * table starts or ends the document.
  */
 function leave(wrap: HTMLElement, view: EditorView, side: "before" | "after") {
-  const { doc } = view.state;
   const from = view.posAtDOM(wrap);
-  if (side === "before") {
-    if (from === 0)
-      view.dispatch({ changes: { from: 0, insert: "\n\n" }, selection: { anchor: 0 } });
-    else {
-      const above = doc.lineAt(from - 1);
-      if (above.length === 0 && above.from > 0) {
-        view.dispatch({ selection: { anchor: above.from - 1 }, scrollIntoView: true });
-      } else {
-        view.dispatch({ selection: { anchor: above.to }, scrollIntoView: true });
-      }
-    }
-    view.focus();
-    return;
-  }
   const end = from + current(wrap).source.length;
-  const last = doc.lineAt(end);
-  const gap = last.number < doc.lines ? doc.line(last.number + 1) : null;
-  const target = gap && gap.number < doc.lines ? doc.line(gap.number + 1) : null;
-  if (gap && gap.length === 0 && target) {
-    // Onto the next empty line; before text, onto the gap, where typing starts a paragraph.
-    const anchor = target.length === 0 ? target.from : gap.from;
-    view.dispatch({ selection: { anchor }, scrollIntoView: true });
-  } else if (gap && gap.length === 0) {
-    view.dispatch({
-      changes: { from: gap.to, insert: "\n" },
-      selection: { anchor: gap.to + 1 },
-      scrollIntoView: true,
-    });
-  } else {
-    view.dispatch({
-      changes: { from: end, insert: "\n\n" },
-      selection: { anchor: end + 2 },
-      scrollIntoView: true,
-    });
-  }
+  const edge = side === "before" ? from === 0 : end === view.state.doc.length;
+  const anchor = side === "before" ? Math.max(0, from - 1) : end + 1;
+  view.dispatch({
+    changes: edge ? { from: side === "before" ? 0 : end, insert: "\n" } : undefined,
+    selection: { anchor },
+    scrollIntoView: true,
+    userEvent: edge ? "input" : "select",
+  });
   view.focus();
 }
 
@@ -368,7 +353,12 @@ function onKey(e: KeyboardEvent, wrap: HTMLElement, view: EditorView) {
     if (e.key.toLowerCase() === "y" || e.shiftKey) redo(view);
     else undo(view);
     // Undoing the table itself leaves no cell to be in: the caret goes back to the text.
+    // A row or column that came back or went redrew the grid: the caret stays where it was.
     if (!wrap.isConnected) view.focus();
+    else if (!wrap.contains(document.activeElement)) {
+      const { data } = current(wrap);
+      go(Math.min(r, data.rows.length - 1), Math.min(c, data.align.length - 1), "end");
+    }
   } else if (e.key === "Escape" || (mod && e.key === "Enter")) {
     handled();
     leave(wrap, view, "after");
@@ -392,22 +382,30 @@ function onKey(e: KeyboardEvent, wrap: HTMLElement, view: EditorView) {
     if (r > 0) go(r - 1, c, "end");
     else leave(wrap, view, "before");
   } else if (e.key === "ArrowLeft" && !e.shiftKey && !mod && caretEdges(cell).start) {
-    if (r === 0 && c === 0) return;
     handled();
     const index = r * columns + c - 1;
-    go(Math.floor(index / columns), index % columns, "end");
+    if (index < 0) leave(wrap, view, "before");
+    else go(Math.floor(index / columns), index % columns, "end");
   } else if (e.key === "ArrowRight" && !e.shiftKey && !mod && caretEdges(cell).end) {
-    if (r === rows - 1 && c === columns - 1) return;
     handled();
     const index = r * columns + c + 1;
-    go(Math.floor(index / columns), index % columns, "start");
-  } else if (e.key === "Backspace" && !(cell.textContent ?? "")) {
-    // Backspace in an empty row takes the row away; in an empty table, the table.
+    if (index >= rows * columns) leave(wrap, view, "after");
+    else go(Math.floor(index / columns), index % columns, "start");
+  } else if ((e.key === "Backspace" || e.key === "Delete") && !(cell.textContent ?? "")) {
+    // In an empty cell there is nothing to delete but the row, when all of it is
+    // empty, or the table, when all of that is. The header row never goes alone.
     const live = readCells(wrap, state.data);
-    if (!live.rows[r]?.every((text) => !text.trim())) return;
-    handled();
-    if (r > 0) commit(wrap, view, removeRow(live, r), [r - 1, c]);
-    else if (rows === 1) removeTable(wrap, view);
+    const blank = (cells: string[] | undefined) => !!cells?.every((text) => !text.trim());
+    if (live.rows.every(blank)) {
+      handled();
+      removeTable(wrap, view);
+    } else if (r > 0 && blank(live.rows[r])) {
+      handled();
+      const next = removeRow(live, r);
+      // Backspace goes back to the row above; Delete stays, on the row that moved up.
+      if (e.key === "Backspace") commit(wrap, view, next, [r - 1, c], "end");
+      else commit(wrap, view, next, [Math.min(r, next.rows.length - 1), c], "start");
+    }
   }
 }
 
@@ -425,7 +423,8 @@ export class TableWidget extends WidgetType {
     wrap.addEventListener("keydown", (e) => onKey(e, wrap, view));
     wrap.addEventListener("input", (e) => {
       const state = current(wrap);
-      commit(wrap, view, readCells(wrap, state.data));
+      const typed = (e as InputEvent).inputType?.startsWith("delete") ? "delete" : "input.type";
+      commit(wrap, view, readCells(wrap, state.data), undefined, "end", typed);
       // Typed Markdown takes its look at once; not mid-composition, which owns the DOM.
       const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-r]");
       if (!cell || (e as InputEvent).isComposing) return;
@@ -459,90 +458,25 @@ export class TableWidget extends WidgetType {
   }
 }
 
-/** The table whose Markdown ends at `pos`, when it stands at the start of its lines. */
-function tableEndingAt(state: EditorState, pos: number): { from: number; to: number } | null {
-  for (let node = syntaxTree(state).resolveInner(pos, -1); ; node = node.parent as typeof node) {
-    if (node.name === "Table") {
-      const to = state.doc.lineAt(node.to).to;
-      return to === pos && state.doc.lineAt(node.from).from === node.from
-        ? { from: node.from, to }
-        : null;
-    }
-    if (!node.parent) return null;
-  }
-}
-
-/** Puts the caret in a cell of the table that starts at `pos`. */
+/**
+ * Puts the caret in a cell of the table that starts at `pos`: its first cell,
+ * the first cell of its last row, or its very last cell.
+ */
 export function focusTable(
   view: EditorView,
   pos: number,
-  cell: "first" | "last" = "first",
+  cell: "first" | "last-row" | "last" = "first",
   select: "start" | "end" | "all" = "all",
 ): boolean {
   const wrap = tableAt(view, pos);
   const state = wrap ? mounted.get(wrap) : null;
   if (!wrap || !state) return false;
-  const target = cellAt(wrap, cell === "first" ? 0 : state.data.rows.length - 1, 0);
+  const target = cellAt(
+    wrap,
+    cell === "first" ? 0 : state.data.rows.length - 1,
+    cell === "last" ? state.data.align.length - 1 : 0,
+  );
   if (!target) return false;
   caretTo(target, select);
   return true;
-}
-
-/** Arrow keys walk from the text into a table instead of jumping over it. */
-function step(view: EditorView, forward: boolean): boolean {
-  const { state } = view;
-  const sel = state.selection.main;
-  if (!sel.empty) return false;
-  const here = state.doc.lineAt(sel.head);
-  if (state.doc.lineAt(view.moveVertically(sel, forward).head).number === here.number) return false;
-  if (forward) {
-    if (here.number === state.doc.lines) return false;
-    return focusTable(view, state.doc.line(here.number + 1).from, "first", "end");
-  }
-  if (here.number === 1) return false;
-  const table = tableEndingAt(state, state.doc.line(here.number - 1).to);
-  return table ? focusTable(view, table.from, "last", "end") : false;
-}
-
-/**
- * Text typed on the line straight under a table would become a row of it and
- * vanish into the grid, so that line is kept empty: typing there starts a
- * paragraph one line further down, and Backspace cannot pull text up into it.
- */
-const keepGap = EditorView.inputHandler.of((view, from, to, text) => {
-  if (from !== to || !text.trim()) return false;
-  const { state } = view;
-  const line = state.doc.lineAt(from);
-  if (line.length > 0 || line.number === 1) return false;
-  if (!tableEndingAt(state, state.doc.line(line.number - 1).to)) return false;
-  // The new paragraph gets an empty line below it too, when text follows.
-  const below = line.number < state.doc.lines ? state.doc.line(line.number + 1) : null;
-  view.dispatch({
-    changes: { from, insert: `\n${text}${below?.length ? "\n" : ""}` },
-    selection: { anchor: from + 1 + text.length },
-    userEvent: "input.type",
-  });
-  return true;
-});
-
-function guardBackspace(view: EditorView): boolean {
-  const { state } = view;
-  const sel = state.selection.main;
-  if (!sel.empty) return false;
-  const line = state.doc.lineAt(sel.head);
-  if (sel.head !== line.from || line.length === 0 || line.number < 3) return false;
-  const gap = state.doc.line(line.number - 1);
-  if (gap.length > 0) return false;
-  return !!tableEndingAt(state, state.doc.line(line.number - 2).to);
-}
-
-export function tableEditing(): Extension {
-  return [
-    keepGap,
-    keymap.of([
-      { key: "ArrowDown", run: (view) => step(view, true) },
-      { key: "ArrowUp", run: (view) => step(view, false) },
-      { key: "Backspace", run: guardBackspace },
-    ]),
-  ];
 }

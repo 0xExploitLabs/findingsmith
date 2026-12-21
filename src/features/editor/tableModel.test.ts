@@ -69,9 +69,9 @@ describe("a table as data", () => {
     expect(table.rows).toHaveLength(3);
     table = addColumn(table);
     expect(table.rows.map((r) => r.length)).toEqual([3, 3, 3]);
-    expect(table.rows[0]?.[2]).toBe("Column");
+    expect(table.rows[0]?.[2]).toBe("");
     table = removeColumn(table, 0);
-    expect(table.rows[0]).toEqual(["Notes", "Column"]);
+    expect(table.rows[0]).toEqual(["Notes", ""]);
     expect(removeRow(table, 0)).toBe(table);
     expect(removeRow(table, 2).rows).toHaveLength(2);
     const single = removeColumn(table, 0);

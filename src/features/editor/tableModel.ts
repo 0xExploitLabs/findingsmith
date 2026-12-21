@@ -76,7 +76,7 @@ export function addRow(table: TableData, at = table.rows.length): TableData {
 export function addColumn(table: TableData): TableData {
   return {
     align: [...table.align, ""],
-    rows: table.rows.map((cells, r) => [...cells, r === 0 ? "Column" : ""]),
+    rows: table.rows.map((cells) => [...cells, ""]),
   };
 }
 
