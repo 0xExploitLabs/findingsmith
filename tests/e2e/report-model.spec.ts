@@ -158,6 +158,7 @@ test("the report's metadata is all in the report details rail, set from the keyb
 
   await rail.getByRole("button", { name: "Approach: not stated" }).focus();
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeFocused();
   await page.keyboard.press("Home");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");

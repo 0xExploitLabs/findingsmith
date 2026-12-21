@@ -102,11 +102,13 @@ test("the keyboard goes from the title into the write-up, then to the rail", asy
   // Every property is set from the keyboard.
   await page.getByRole("button", { name: "Severity: Medium" }).focus();
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Severity: High" })).toBeFocused();
   await page.getByRole("button", { name: "Status: Open" }).focus();
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Status: Fixed" })).toBeVisible();
