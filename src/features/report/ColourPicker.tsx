@@ -121,7 +121,7 @@ export function ColourPicker({
         <div
           role="dialog"
           aria-label="Custom colour"
-          className="absolute right-0 top-8 z-20 w-[216px] animate-in rounded-xl border border-line-strong bg-surface-2 p-3 shadow-pop"
+          className="absolute right-0 top-8 z-20 w-[216px] origin-top-right rounded-card border border-line-strong bg-surface-1 p-3 shadow-float animate-menu"
         >
           <div
             ref={square}
@@ -132,7 +132,7 @@ export function ColourPicker({
             onPointerMove={(e) => {
               if (e.buttons) shade(e);
             }}
-            className="relative h-[120px] cursor-crosshair touch-none rounded-lg"
+            className="relative h-[120px] cursor-crosshair touch-none rounded-control"
             style={{
               background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsv.h} 100% 50%))`,
             }}
@@ -157,7 +157,7 @@ export function ColourPicker({
           />
           <div className="mt-3 flex items-center gap-2">
             <span
-              className="size-8 shrink-0 rounded-lg border border-line-strong"
+              className="size-control shrink-0 rounded-control border border-line-strong"
               style={{ background: toHex(hsv) }}
             />
             <input
@@ -175,7 +175,7 @@ export function ColourPicker({
               spellCheck={false}
               autoComplete="off"
               maxLength={7}
-              className="h-8 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface-1 px-2.5 font-mono text-[12.5px] uppercase text-ink outline-none hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent"
+              className="h-control min-w-0 flex-1 rounded-control border border-line-strong bg-surface-1 px-2.5 font-mono text-small uppercase text-ink outline-none hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent"
             />
           </div>
         </div>

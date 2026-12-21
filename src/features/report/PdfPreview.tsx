@@ -133,6 +133,7 @@ export function PdfPreview({
       <div
         role="toolbar"
         aria-label="Zoom"
+        data-floating-bar=""
         className="absolute bottom-4 left-1/2 flex h-10 -translate-x-1/2 items-center gap-0.5 rounded-card border border-line-strong bg-surface-1 px-1 shadow-float"
       >
         <IconButton

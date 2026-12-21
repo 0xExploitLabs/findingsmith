@@ -57,7 +57,7 @@ export async function importFile(file: File) {
     toast(`Imported “${project.name}”`);
     navigate({ name: "project", projectId: project.id, view: "overview" });
   } catch (err) {
-    toast(err instanceof Error ? err.message : "Import failed", "error");
+    toast(err instanceof Error ? err.message : "Could not import the project", "error");
   }
 }
 

@@ -71,7 +71,7 @@ test("each open check goes to its fix, and a finished report is ready to send", 
   await expect(todo).toContainText("Telnet is open. TODO add the banner.");
 
   // Each one opens the place that fixes it, with the field focused.
-  await checks.getByRole("link", { name: "Prepared by is set" }).click();
+  await checks.getByRole("link", { name: "Prepared by is not set" }).click();
   await expect(page.getByLabel("Prepared by", { exact: true })).toBeFocused();
   await page.getByLabel("Prepared by", { exact: true }).fill("Kestrel Security");
   await page.getByLabel("Testing started").fill("2026-03-02");
@@ -79,7 +79,7 @@ test("each open check goes to its fix, and a finished report is ready to send", 
   await page.getByLabel("Client", { exact: true }).fill("Northwind Traders");
 
   await page.locator("#project-nav").getByRole("link", { name: "Preview and export" }).click();
-  await checks.getByRole("link", { name: "Executive summary is written" }).click();
+  await checks.getByRole("link", { name: "Executive summary is not written" }).click();
   await expect(editor).toBeFocused();
   await page.keyboard.type("One finding needs attention.");
 

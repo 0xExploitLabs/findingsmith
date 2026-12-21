@@ -81,7 +81,7 @@ function Logo({
           type="button"
           onClick={() => input.current?.click()}
           className={cx(
-            "flex h-12 flex-1 items-center justify-center overflow-hidden rounded-lg border px-3 text-[13px] transition-colors duration-(--dur-micro)",
+            "flex h-12 flex-1 items-center justify-center overflow-hidden rounded-card border px-3 text-ui transition-colors duration-(--dur-press)",
             url
               ? "border-line-strong bg-sheet hover:border-line-hover"
               : "border-dashed border-line-strong bg-surface-2 text-ink-muted hover:border-line-hover hover:text-ink",

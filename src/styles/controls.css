@@ -36,3 +36,8 @@ a.btn:active {
 a.btn-raised:hover {
   box-shadow: 0 6px 14px -8px rgb(var(--brand-shadow) / 0.45);
 }
+
+/* A toast rises above a bar that floats at the foot of the screen, such as the preview's zoom. */
+body:has([data-floating-bar]) .toaster {
+  bottom: 76px;
+}

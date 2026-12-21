@@ -1,4 +1,4 @@
-import { ChevronDown, CircleAlert, CircleCheck, Info } from "lucide-react";
+import { ChevronDown, CircleAlert, FileCheck, Info, Check as Tick } from "lucide-react";
 import { useState } from "react";
 import { cx } from "../../ui/primitives";
 import { type Check, followCheck } from "./checks";
@@ -8,8 +8,15 @@ import { type Check, followCheck } from "./checks";
  * each open one as a link to its fix, then notices, then the passed ones,
  * folded away.
  */
-export function ChecksPanel({ checks }: { checks: Check[] }) {
-  const [showPassed, setShowPassed] = useState(false);
+export function ChecksPanel({
+  checks,
+  showPassed: passedAtFirst = false,
+}: {
+  checks: Check[];
+  /** Opens with the passed checks unfolded. */
+  showPassed?: boolean;
+}) {
+  const [showPassed, setShowPassed] = useState(passedAtFirst);
   const open = checks.filter((c) => !c.ok);
   const notices = checks.filter((c) => c.notice);
   const passed = checks.filter((c) => c.ok && !c.notice);
@@ -19,7 +26,7 @@ export function ChecksPanel({ checks }: { checks: Check[] }) {
         <p className="text-ui font-medium text-ink">{open.length} to review</p>
       ) : (
         <p className="flex items-center gap-1.5 text-ui font-medium text-ok">
-          <CircleCheck className="size-4 shrink-0" />
+          <FileCheck aria-hidden="true" className="size-4 shrink-0" />
           Ready to send
         </p>
       )}
@@ -55,7 +62,7 @@ export function ChecksPanel({ checks }: { checks: Check[] }) {
             <ul id="checks-passed" className="-mx-2 mt-1">
               {passed.map((c) => (
                 <li key={c.id} className="flex gap-2 px-2 py-1 text-ui text-ink-muted">
-                  <CircleCheck className="mt-0.5 size-4 shrink-0 text-ink-faint" />
+                  <Tick aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink-faint" />
                   {c.label}
                 </li>
               ))}

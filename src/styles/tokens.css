@@ -48,8 +48,8 @@
   --brand-code-wash: 0 0 0 / 0.32;
   --brand-ink: 240 240 246;
   --brand-ink-muted: 166 166 180;
-  /* The quietest text that still reads: 4.5:1 on the page and surfaces 1 and 2. */
-  --brand-ink-faint: 129 129 142;
+  /* The quietest text that still reads: 4.5:1 on the page, surfaces 1 and 2, and a hovered row. */
+  --brand-ink-faint: 142 142 155;
   --brand-ink-inverse: 10 10 14;
   --brand-shadow: 0 0 0;
   /* Dark is the same sky blue as light, lighter and calmer so it does not
@@ -81,7 +81,7 @@
   --brand-code-wash: 98 148 200 / 0.06;
   --brand-ink: 10 10 14;
   --brand-ink-muted: 88 88 102;
-  --brand-ink-faint: 109 109 124;
+  --brand-ink-faint: 98 98 112;
   --brand-ink-inverse: 255 255 255;
   --brand-shadow: 16 44 84;
   /* Light is sky blue: a bright field, and a deeper step of it where the accent
@@ -95,8 +95,8 @@
   --brand-signal-warn: 140 82 0;
   --brand-signal-drop: 178 38 32;
   --sev-critical: 180 35 42;
-  --sev-high: 196 74 18;
-  --sev-medium: 150 100 0;
+  --sev-high: 180 64 10;
+  --sev-medium: 138 92 0;
   --sev-low: 30 110 140;
   --sev-info: 92 104 112;
   --line-alpha: 0.11;
@@ -152,9 +152,6 @@
   --font-display: "Instrument Serif", ui-serif, Georgia, serif;
   --font-report: "Report Sans", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --shadow-pop:
-    0 1px 0 rgb(var(--brand-ink) / 0.06) inset, 0 18px 50px -12px rgb(var(--brand-shadow) / 0.55),
-    0 4px 14px -6px rgb(var(--brand-shadow) / 0.4);
   --shadow-page:
     0 0 0 1px rgb(var(--brand-shadow) / 0.08), 0 2px 4px rgb(var(--brand-shadow) / 0.12),
     0 28px 56px -28px rgb(var(--brand-shadow) / 0.55);
@@ -273,16 +270,6 @@
 @keyframes plot {
   from {
     stroke-dashoffset: 1;
-  }
-}
-
-@keyframes plot-loop {
-  0% {
-    stroke-dashoffset: 1;
-  }
-  55%,
-  100% {
-    stroke-dashoffset: 0;
   }
 }
 

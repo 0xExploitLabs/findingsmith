@@ -130,7 +130,7 @@
 .doc-editor .cm-lp-open {
   position: relative;
   border-top: 1px solid var(--color-line);
-  border-radius: 10px 10px 0 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
   /* The opening fence is the block's header: it carries the language. */
   min-height: 36px;
   padding-top: 8px;
@@ -139,12 +139,12 @@
 }
 .doc-editor .cm-lp-close {
   border-bottom: 1px solid var(--color-line);
-  border-radius: 0 0 10px 10px;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
   padding-bottom: 12px;
   color: var(--color-ink-faint);
 }
 .doc-editor .cm-lp-open.cm-lp-close {
-  border-radius: 10px;
+  border-radius: var(--radius-card);
 }
 .doc-editor .cm-lp-indented {
   min-height: 0;
@@ -207,11 +207,11 @@
   width: 208px;
   padding: 4px;
   border: 1px solid var(--color-line-strong);
-  border-radius: 12px;
-  background: var(--color-surface-2);
-  box-shadow: var(--shadow-pop);
-  font-size: 13px;
-  animation: var(--animate-in);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-1);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-ui);
+  animation: var(--animate-menu);
 }
 .cm-lang-search {
   width: 100%;
@@ -233,9 +233,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 30px;
+  height: 28px;
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: 4px;
   color: var(--color-ink);
   cursor: pointer;
 }
@@ -292,7 +292,7 @@
   border-collapse: separate;
   border-spacing: 0;
   border: 1px solid var(--color-line-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -381,8 +381,8 @@
 .doc-editor .cm-lp-table-foot > .cm-lp-table-add {
   flex: 1;
 }
-.doc-editor .cm-lp-table:is(:hover, :focus-within) .cm-lp-table-add,
-.doc-editor .cm-lp-table-add:focus-visible {
+.doc-editor .cm-lp-table-add:focus-visible,
+.doc-editor .cm-lp-table:is(:hover, :focus-within) .cm-lp-table-add {
   opacity: 1;
 }
 .doc-editor .cm-lp-table-tools {
@@ -405,17 +405,17 @@
   background: var(--color-surface-2);
   color: var(--color-ink);
   border-color: var(--color-line);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
 }
 .doc-editor .cm-searchMatch {
   background: rgb(var(--brand-signal-warn) / 0.25);
 }
 .doc-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete {
-  background: var(--color-surface-2);
+  background: var(--color-surface-1);
   border: 1px solid var(--color-line-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   padding: 4px;
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--shadow-float);
 }
 .doc-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul {
   font-family: var(--font-sans);
@@ -428,12 +428,12 @@
   justify-content: space-between;
   gap: 16px;
   padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 13.5px;
+  border-radius: 4px;
+  font-size: var(--text-ui);
   color: var(--color-ink);
 }
 .doc-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
-  background: var(--color-surface-3);
+  background: var(--color-hover);
   color: var(--color-ink);
 }
 .doc-editor .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li {
@@ -450,7 +450,7 @@
   display: block;
   padding: 8px 10px 4px;
   border-bottom: 0;
-  font-size: 11.5px;
+  font-size: var(--text-small);
   font-weight: 500;
   color: var(--color-ink-faint);
 }
@@ -475,7 +475,7 @@
 .doc-editor .cm-tooltip-autocomplete .cm-completionDetail {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--text-small);
   font-style: normal;
   color: var(--color-ink-faint);
 }

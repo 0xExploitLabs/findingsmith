@@ -81,14 +81,14 @@ test("a finding row shows its ID, severity, status and what it still needs", asy
     /^F-001 SQL injection ?, Critical, Fixed, needs affected assets$/,
   );
   await expect(rows.nth(1)).toHaveAccessibleName(
-    /^F-002 Verbose errors ?, Medium, needs a write-up, affected assets and a CVSS score$/,
+    /^F-002 Verbose errors ?, Medium, needs a write-up, remediation, affected assets and a CVSS score$/,
   );
   await expect(rows.nth(0)).toContainText("F-001");
   // The marker says what is missing when the pointer is on it.
   const needs = list.getByRole("link").nth(1).locator("[aria-hidden=true]").last();
   await needs.hover();
   await expect(page.locator("[role=tooltip]")).toHaveText(
-    "Needs a write-up, affected assets and a CVSS score",
+    "Needs a write-up, remediation, affected assets and a CVSS score",
   );
 
   // The open finding is marked, and a severity chip filters the list until clicked again.

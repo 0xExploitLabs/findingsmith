@@ -1,5 +1,5 @@
 import { ASSET_REF } from "../../data/assets";
-import { findingGaps } from "../../domain/completeness";
+import { findingGaps, listInWords } from "../../domain/completeness";
 import { rate } from "../../domain/severity";
 import { isRetest } from "../../domain/status";
 import type { Finding, Project } from "../../domain/types";
@@ -119,25 +119,28 @@ export function reportChecks(
   });
   const nameOf = (f: Finding) => refs.get(f.id) || f.title || "A finding";
 
-  const field = (id: FieldName, label: string, value: string) =>
-    list.push({ id, ok: !!value.trim(), label, ...toDetails({ field: id }) });
-  field("client", "Client is set", project.client);
-  field("preparedBy", "Prepared by is set", project.preparedBy);
-  field("reportDate", "Report date is set", project.reportDate);
-  field("startDate", "Testing period is set", project.startDate);
+  // Each check reads as what is true: "Client is set" once passed, "Client is not set" while open.
+  const field = (id: FieldName, name: string, value: string) => {
+    const ok = !!value.trim();
+    list.push({ id, ok, label: `${name} is ${ok ? "" : "not "}set`, ...toDetails({ field: id }) });
+  };
+  field("client", "Client", project.client);
+  field("preparedBy", "Prepared by", project.preparedBy);
+  field("reportDate", "Report date", project.reportDate);
+  field("startDate", "Testing period", project.startDate);
 
   const sections = splitSections(project.body);
-  const section = (id: string, label: string, pattern: RegExp, title: string) => {
+  const section = (id: string, name: string, pattern: RegExp, title: string) => {
     const found = findSection(sections, pattern);
     list.push({
       id,
       ok: !!found,
-      label,
+      label: `${name} is ${found ? "" : "not "}written`,
       ...toDetails(found || hasHeading(project.body, title) ? { section: title } : { start: true }),
     });
   };
-  section("summary", "Executive summary is written", /summary|overview/i, "Executive summary");
-  section("scope", "Scope is written", /scope/i, "Scope");
+  section("summary", "Executive summary", /summary|overview/i, "Executive summary");
+  section("scope", "Scope", /scope/i, "Scope");
 
   // The template's example values, left in place.
   let examples = 0;
@@ -163,7 +166,7 @@ export function reportChecks(
     list.push({
       id: `gaps-${f.id}`,
       ok: false,
-      label: `${nameOf(f)} needs ${gaps.join(", ")}`,
+      label: `${nameOf(f)} needs ${listInWords(gaps)}`,
       ...toFinding(f, gapTarget(f, gaps[0] ?? "")),
     });
   }
