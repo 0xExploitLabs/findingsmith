@@ -49,7 +49,7 @@ export function registerFonts(root = ""): void {
  * punctuation in it, such as a hash, is broken every 16 as well, so it wraps
  * instead of running off the page.
  */
-export function breakLongWords(word: string): string[] {
+function breakLongWords(word: string): string[] {
   if (word.length <= 22) return [word];
   const pieces = word.split(/(?<=[/&?=.:_,;-])/);
   const out: string[] = [];

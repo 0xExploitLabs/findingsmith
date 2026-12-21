@@ -2,13 +2,6 @@
   stroke-dasharray: 1;
   animation: plot var(--t, 0.8s) var(--ease-out) var(--d, 0s) both;
 }
-.plot-loop {
-  stroke-dasharray: 1;
-  animation: plot-loop 1.8s var(--ease-out) var(--d, 0s) infinite both;
-}
-.fade-late {
-  animation: fade-in var(--t, 0.5s) var(--ease-out) var(--d, 0s) both;
-}
 
 /* The entrance every landing section shares: it rises 12px and fades in the
    first time it scrolls into view (data-shown), staggered 60ms a step in a

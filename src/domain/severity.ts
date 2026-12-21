@@ -40,7 +40,7 @@ export function rate(finding: Pick<Finding, "cvss" | "manualSeverity" | "overrid
   return { severity: finding.manualSeverity, source: "manual", cvss: null, cvssSeverity: null };
 }
 
-export function severityRank(severity: Severity): number {
+function severityRank(severity: Severity): number {
   return SEVERITIES.indexOf(severity);
 }
 
