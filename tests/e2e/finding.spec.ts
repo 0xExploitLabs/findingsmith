@@ -1,9 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { blankFinding, downloadPdf, newProject, pdfText } from "./helpers";
 
-/** The rail's readiness list, the lines still to do and the ones done. */
-function readiness(page: Page) {
-  return page.getByRole("list", { name: "What the report needs" });
+/** What the finding still lacks, in the top bar beside its ID. Not there when it lacks nothing. */
+function needs(page: Page) {
+  return page.locator("header").getByRole("button", { name: /^Needs/ });
 }
 
 test("a blank finding says what each section is for, and what it still needs", async ({ page }) => {
@@ -11,15 +11,16 @@ test("a blank finding says what each section is for, and what it still needs", a
   await page.getByRole("button", { name: "Add finding" }).click();
   await page.getByRole("menuitem", { name: /Blank finding/ }).click();
   const article = page.locator("article");
-  const bar = page.locator("header");
-  await expect(bar).toContainText("Needs 5");
-  await expect(readiness(page).getByRole("listitem")).toHaveText([
-    "Titleto do",
-    "Write-upto do",
-    "Remediationto do",
-    "Affected assetsto do",
-    "CVSS scoreto do",
+  await expect(needs(page)).toHaveText("Needs 5 things");
+  await needs(page).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Title",
+    "Write-up",
+    "Remediation",
+    "Affected assets",
+    "CVSS score",
   ]);
+  await page.keyboard.press("Escape");
   // The five sections most reports share, in their order.
   await expect(article.locator(".cm-lp-h2")).toHaveText([
     "Description",
@@ -38,15 +39,19 @@ test("a blank finding says what each section is for, and what it still needs", a
   await editor.locator(".cm-line", { hasText: "What is wrong and where" }).click();
   await page.keyboard.type("The next parameter is not validated.");
   await expect(editor).not.toContainText("What is wrong and where");
-  await expect(bar).toContainText("Needs 3");
-  await expect(readiness(page)).toContainText("Remediationto do");
+  await expect(needs(page)).toHaveText("Needs 3 things");
   await editor.locator(".cm-line", { hasText: "How to fix it" }).click();
   await page.keyboard.type("Allow only relative paths.");
   await page.getByLabel("CVSS vector or score").fill("6.1");
-  await expect(bar).toContainText("Needs 1");
-  await page.getByLabel("Affected asset 1").fill("https://app.example.com/login");
-  await expect(page.getByRole("region", { name: "Readiness" })).toHaveText(/Ready for the report$/);
-  await expect(bar.getByRole("img", { name: "Ready for the report" })).toBeVisible();
+  // The last thing is named, and choosing it goes to where it is filled in.
+  await expect(needs(page)).toHaveText("Needs affected assets");
+  await needs(page).click();
+  await page.getByRole("menuitem", { name: "Affected assets" }).click();
+  await expect(page.getByLabel("Affected asset 1")).toBeFocused();
+  await page.keyboard.type("https://app.example.com/login");
+  // A complete finding says nothing: no count, no tick, no "ready".
+  await expect(needs(page)).toHaveCount(0);
+  await expect(page.getByText(/ready/i)).toHaveCount(0);
 });
 
 test("the writing starts under the title, with every property in the rail", async ({ page }) => {
@@ -67,10 +72,12 @@ test("the writing starts under the title, with every property in the rail", asyn
     article.locator(".cm-line", { hasText: /^An unauthenticated attacker/ }),
   ).toBeInViewport();
 
+  // One list of properties, in the order a finding is filled in, with nothing to fold.
   const rail = page.getByRole("complementary", { name: "Finding details" });
-  for (const group of ["Severity", "Status", "Affected assets", "Classification", "Readiness"]) {
-    await expect(rail.getByRole("region", { name: group })).toBeInViewport();
+  for (const property of ["Severity", "CVSS", "Assets", "CWE", "CVE", "Status"]) {
+    await expect(rail.getByText(property, { exact: true })).toBeInViewport();
   }
+  await expect(rail.locator("[aria-expanded]:not([aria-haspopup])")).toHaveCount(0);
   await expect(rail.getByLabel("CWE", { exact: true })).toHaveValue("CWE-89");
   await expect(rail.getByRole("link", { name: "Open CWE-89 on cwe.mitre.org" })).toHaveAttribute(
     "href",
@@ -116,9 +123,7 @@ test("the keyboard goes from the title into the write-up, then to the rail", asy
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Status: Fixed" })).toBeVisible();
-  await page.getByRole("button", { name: "CWE", exact: true }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByLabel("CWE", { exact: true })).toBeFocused();
+  await page.getByLabel("CWE", { exact: true }).focus();
   await page.keyboard.type("CWE-601");
   await expect(page.getByLabel("CWE", { exact: true })).toHaveValue("CWE-601");
 });
@@ -145,18 +150,19 @@ test("an open menu keeps its place while the page behind it saves", async ({ pag
 test("severity follows the CVSS score: 5.3 is Medium", async ({ page }) => {
   await newProject(page);
   await blankFinding(page, "Verbose error messages");
-  const severity = page.getByRole("region", { name: "Severity" });
-  await expect(severity).toContainText("until scored");
+  const rail = page.getByRole("complementary", { name: "Finding details" });
+  await expect(rail).toContainText("until scored");
 
   const cvss = page.getByLabel("CVSS vector or score");
   await cvss.fill("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N");
-  await expect(page.getByTitle("CVSS 3.1")).toHaveText("5.3");
-  await expect(severity).toContainText("Medium");
-  await expect(severity).toContainText("from CVSS");
+  // The score stands beside the rating it gave.
+  await expect(page.getByRole("button", { name: "Severity: Medium" })).toBeVisible();
+  await expect(rail.getByText(/^CVSS score 5\.3$/)).toBeVisible();
+  await expect(rail).not.toContainText("until scored");
 
   // A bare score from another tool is rated the same way.
   await cvss.fill("9.1");
-  await expect(severity).toContainText("Critical");
+  await expect(page.getByRole("button", { name: "Severity: Critical" })).toBeVisible();
   await cvss.fill("not a vector");
   await expect(page.getByText("Not a valid vector or score")).toBeVisible();
 });
@@ -166,8 +172,8 @@ test("rating a scored finding differently needs a reason", async ({ page }) => {
   await page.getByRole("main").getByRole("button", { name: "Add from the library" }).click();
   await page.getByLabel("Search the library").fill("IDOR");
   await page.getByRole("dialog").getByRole("button", { name: "Add finding" }).click();
-  const severity = page.getByRole("region", { name: "Severity" });
-  await expect(severity).toContainText("Medium");
+  const rail = page.getByRole("complementary", { name: "Finding details" });
+  await expect(page.getByRole("button", { name: "Severity: Medium" })).toBeVisible();
 
   // The menu is the five ratings, each a dot and a name, with the current one marked.
   await page.getByRole("button", { name: "Severity: Medium" }).click();
@@ -186,27 +192,23 @@ test("rating a scored finding differently needs a reason", async ({ page }) => {
   await dialog.getByLabel("Reason").fill("Invoices include full card holder addresses.");
   await save.click();
 
-  await expect(severity).toContainText("High");
-  await expect(severity).toContainText("adjusted from Medium");
-  await expect(severity).toContainText("Why High:");
+  await expect(page.getByRole("button", { name: "Severity: High" })).toBeVisible();
+  await expect(rail).toContainText(
+    "Adjusted from Medium: Invoices include full card holder addresses.",
+  );
 
   await page.getByRole("button", { name: "Use CVSS" }).click();
-  await expect(severity).toContainText("from CVSS");
+  await expect(page.getByRole("button", { name: "Severity: Medium" })).toBeVisible();
+  await expect(rail).not.toContainText("Adjusted from");
 });
 
-test("severity, status and affected assets stay; CVSS, CWE and CVE can leave the finding", async ({
+test("every property has its row from the start; only the CVSS score can leave the finding", async ({
   page,
 }) => {
   await newProject(page);
   await blankFinding(page, "Open redirect");
   const rail = page.getByRole("complementary", { name: "Finding details" });
-  await expect(rail.getByRole("region")).toHaveText([
-    /^Severity/,
-    /^Status/,
-    /^Affected assets/,
-    /^Classification/,
-    /^Readiness/,
-  ]);
+  await expect(rail).toContainText(/Severity.*CVSS.*Assets.*CWE.*CVE.*Status/s);
   // Empty fields show a real value as their example, not an instruction.
   await expect(page.getByLabel("Affected asset 1")).toHaveAttribute(
     "placeholder",
@@ -216,35 +218,85 @@ test("severity, status and affected assets stay; CVSS, CWE and CVE can leave the
     "placeholder",
     "CVSS:3.1/AV:N/… or 9.8",
   );
+  await expect(page.getByLabel("CWE", { exact: true })).toHaveAttribute("placeholder", "CWE-79");
+  await expect(page.getByLabel("CVE", { exact: true })).toHaveAttribute(
+    "placeholder",
+    "CVE-2021-44228",
+  );
 
   // A rated finding keeps its severity when its CVSS score goes.
   await page
     .getByLabel("CVSS vector or score")
     .fill("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N");
-  const severity = rail.getByRole("region", { name: "Severity" });
   await expect(page.getByRole("button", { name: "Severity: Medium" })).toBeVisible();
-  await expect(severity).toContainText("from CVSS");
-  await page.getByRole("button", { name: "Severity options" }).click();
-  await page.getByRole("menuitem", { name: "Remove CVSS" }).click();
+  await page.getByRole("button", { name: "Remove CVSS" }).click();
   await expect(page.getByLabel("CVSS vector or score")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Severity: Medium" })).toBeVisible();
-  await expect(severity).toContainText("set by you");
+  await expect(rail).toContainText("Not scored");
   // Without CVSS, the finding no longer asks for a score.
-  await expect(readiness(page)).not.toContainText("CVSS score");
+  await needs(page).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Write-up",
+    "Remediation",
+    "Affected assets",
+  ]);
+  await page.keyboard.press("Escape");
 
   // Removed stays removed.
   await page.reload();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Open redirect");
   await expect(page.getByLabel("CVSS vector or score")).toHaveCount(0);
 
-  // Each comes back from its button.
-  await page.getByRole("button", { name: "CWE", exact: true }).click();
-  await expect(page.getByLabel("CWE", { exact: true })).toBeFocused();
-  await page.keyboard.type("CWE-601");
-  await page.getByRole("button", { name: "Remove CWE" }).click();
-  await expect(page.getByLabel("CWE", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "CVSS", exact: true }).click();
+  // It comes back from the value that says it is not scored.
+  await page.getByRole("button", { name: "Add CVSS" }).click();
   await expect(page.getByLabel("CVSS vector or score")).toBeFocused();
+});
+
+test("a long CVSS vector wraps between its metrics, never inside one", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await newProject(page);
+  await blankFinding(page, "Open redirect");
+  const rail = page.getByRole("complementary", { name: "Finding details" });
+  const cvss = page.getByLabel("CVSS vector or score");
+  await cvss.fill("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N");
+  await page.getByLabel("Title", { exact: true }).focus();
+
+  // The whole vector is shown, on more than one line, and each metric sits on one of them.
+  for (const metric of ["CVSS:3.1/", "AV:N/", "AC:L/", "PR:N/", "UI:R/", "S:C/", "C:L/", "I:L/"]) {
+    const shown = rail.getByText(metric, { exact: true });
+    await expect(shown).toBeVisible();
+    // As tall as one line: a metric cut in two would stand on two.
+    expect((await shown.boundingBox())?.height).toBeLessThan(30);
+  }
+  const tops = await rail
+    .getByText(/^(CVSS:3\.1\/|A:N)$/)
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(2);
+  // Clicking it edits it as one line of text.
+  await rail.getByText("AV:N/", { exact: true }).click({ force: true });
+  await expect(cvss).toBeFocused();
+});
+
+test("the sections of a finding are one menu in the top bar, and choosing one goes to it", async ({
+  page,
+}) => {
+  await newProject(page);
+  await blankFinding(page, "Open redirect");
+  // A short window, so the last section starts out of sight.
+  await page.setViewportSize({ width: 1440, height: 420 });
+  const references = page.locator("article .cm-lp-h2", { hasText: "References" });
+  await expect(references).not.toBeInViewport();
+  // Nothing floats over the write-up: the outline is a button beside the other actions.
+  await page.locator("header").getByRole("button", { name: "On this page" }).click();
+  await expect(page.getByRole("menuitemradio")).toHaveText([
+    "Description",
+    "Impact",
+    "Steps to reproduce",
+    "Remediation",
+    "References",
+  ]);
+  await page.getByRole("menuitemradio", { name: "References" }).click();
+  await expect(references).toBeInViewport();
 });
 
 test("the CVSS calculator builds the vector, and the severity follows", async ({ page }) => {
@@ -265,7 +317,7 @@ test("the CVSS calculator builds the vector, and the severity follows", async ({
   await expect(page.getByLabel("CVSS vector or score")).toHaveValue(
     "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
   );
-  await expect(page.getByRole("region", { name: "Severity" })).toContainText("Critical");
+  await expect(page.getByRole("button", { name: "Severity: Critical" })).toBeVisible();
 });
 
 test("private notes are a tab of the rail and never reach the PDF", async ({ page }) => {
