@@ -7,33 +7,37 @@ test("a new project opens on the library, and the report's own text has a place 
   await newProject(page);
   const nav = page.locator("#project-nav");
   const main = page.getByRole("main");
-  await expect(
-    main.getByRole("heading", { name: "Start from a finding that is already written" }),
-  ).toBeVisible();
-  // The sidebar lists findings; the report's text is no longer an entry above them.
-  await expect(nav).not.toContainText("Summary, scope and details");
+  await expect(main.getByRole("heading", { name: "Add the first finding" })).toBeVisible();
+  // The sidebar shows the report's shape: overview, report details and its sections, then the rest.
   await expect(nav.getByRole("navigation", { name: "Report" }).getByRole("link")).toHaveText([
+    "Overview",
     "Report details",
-    "Export PDF",
+    "Executive summary",
+    "Scope",
+    "Methodology",
   ]);
+  await expect(nav.getByText("No findings yet")).toBeVisible();
+  await expect(
+    nav.getByRole("navigation", { name: "Library and export" }).getByRole("link"),
+  ).toHaveText([/^Preview and export/]);
 
-  // A category opens the library on that category, a starting point on that finding.
-  await main.getByRole("button", { name: /^Authentication/ }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("option")).toHaveCount(8);
-  await page.keyboard.press("Escape");
+  // A starting point opens the library on that finding.
   await main.getByRole("button", { name: /^SQL injection/ }).click();
+  const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "SQL injection" })).toBeVisible();
   await dialog.getByRole("button", { name: "Add finding" }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("SQL injection");
 
-  // The overview now lists the finding, and leads on to the report's two sides.
-  await nav.getByRole("link", { name: "External web application test" }).click();
-  await expect(main.getByRole("link", { name: /SQL injection/ })).toContainText("Critical");
-  await expect(main).toContainText("Executive summary to write");
-  await main.getByRole("link", { name: "Report details" }).click();
+  // The overview now lists the finding, and says what the report still needs.
+  await nav.getByRole("link", { name: "Overview" }).click();
+  await expect(main.getByRole("row", { name: /SQL injection/ })).toContainText("Critical");
+  const report = main.getByRole("region", { name: "Report" });
+  await expect(report).toContainText("Executive summary is written");
+  await report.getByRole("link", { name: "Executive summary is written" }).click();
   await expect(page).toHaveURL(/\/details$/);
-  await expect(page.getByRole("heading", { name: "Report", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
+    "Report details",
+  );
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue(
     "External web application test",
   );
@@ -43,7 +47,36 @@ test("a new project opens on the library, and the report's own text has a place 
   await page.keyboard.type("The application held up well.");
   await expect(editor).not.toContainText("What was tested, how it held up");
 
-  await page.getByRole("link", { name: "PDF", exact: true }).click();
+  await nav.getByRole("link", { name: "Preview and export" }).click();
   await expect(page).toHaveURL(/\/report$/);
   await expect(page.getByText("Executive summary is written")).toBeVisible();
+});
+
+test("the sidebar's sections follow the report's headings and open the editor there", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await newProject(page);
+  const nav = page.locator("#project-nav");
+  const sections = nav.getByRole("list", { name: "Report sections" });
+  await nav.getByRole("link", { name: "Report details" }).click();
+  const editor = page.locator("article .cm-content");
+  await editor.locator(".cm-line", { hasText: "Methodology" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" and tools");
+  await expect(sections.getByRole("link")).toHaveText([
+    "Executive summary",
+    "Scope",
+    "Methodology and tools",
+  ]);
+  // A long section pushes the last one below the fold; its link brings it back.
+  await editor.locator(".cm-line", { hasText: "What was tested" }).click();
+  await page.keyboard.type("Line\n".repeat(40));
+  const heading = editor.locator(".cm-line", { hasText: "Methodology and tools" });
+  await page.getByRole("link", { name: "Overview" }).click();
+  await sections.getByRole("link", { name: "Methodology and tools" }).click();
+  await expect(page).toHaveURL(/\/details$/);
+  await expect(heading).toBeInViewport();
+  const top = (await heading.boundingBox())?.y ?? 0;
+  expect(top).toBeLessThan(200);
 });

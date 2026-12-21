@@ -26,7 +26,7 @@ test("a project card stacks a page per finding behind its cover, and they follow
   await newProject(page);
   for (const name of ["IDOR", "SQL injection"]) {
     await page.getByRole("button", { name: "Add finding" }).click();
-    await page.getByRole("menuitem", { name: /From library/ }).click();
+    await page.getByRole("menuitem", { name: /From the library/ }).click();
     await page.getByLabel("Search the library").fill(name);
     await page.getByRole("dialog").getByRole("button", { name: "Add finding" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);

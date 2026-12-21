@@ -24,6 +24,8 @@ export function useWorkspace(projectId: string) {
 
   const dirtyProject = useRef<Project | null>(null);
   const dirtyFindings = useRef(new Map<string, Finding>());
+  /** Deleted findings, so a failed write is never retried into bringing one back. */
+  const removed = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flush = useCallback(async () => {
@@ -42,6 +44,13 @@ export function useWorkspace(projectId: string) {
       db.clearPending(mark);
       setSaveState("saved");
     } catch (err) {
+      // What failed stays to be written, by a retry or the next change, unless newer edits replaced it.
+      if (p && !dirtyProject.current) dirtyProject.current = p;
+      for (const f of fs) {
+        if (!dirtyFindings.current.has(f.id) && !removed.current.has(f.id)) {
+          dirtyFindings.current.set(f.id, f);
+        }
+      }
       setSaveState("error");
       toast(`Could not save: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
@@ -129,6 +138,7 @@ export function useWorkspace(projectId: string) {
   const removeFinding = useCallback(
     async (id: string) => {
       dirtyFindings.current.delete(id);
+      removed.current.add(id);
       await db.deleteFinding(id);
       setFindings((prev) => prev.filter((f) => f.id !== id));
       touchProject();
@@ -170,6 +180,12 @@ export function useWorkspace(projectId: string) {
     touchProject();
   }, [touchProject]);
 
+  /** Writes again what could not be saved. */
+  const retrySave = useCallback(() => {
+    setSaveState("saving");
+    void flush();
+  }, [flush]);
+
   return {
     project,
     findings,
@@ -182,6 +198,7 @@ export function useWorkspace(projectId: string) {
     reorder,
     renumberFindings,
     flush,
+    retrySave,
   };
 }
 

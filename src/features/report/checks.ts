@@ -10,6 +10,26 @@ export interface Check {
   link?: string;
 }
 
+/**
+ * What a finding still needs, kept per finding: a finding is replaced, never
+ * changed, when it is edited, so the answer holds until it is. Parsing every
+ * write-up of a large report on each check would take most of a second.
+ */
+const gapsCache = new WeakMap<Finding, string[]>();
+export function gapsOf(finding: Finding): string[] {
+  let gaps = gapsCache.get(finding);
+  if (!gaps) {
+    gaps = findingGaps(finding);
+    gapsCache.set(finding, gaps);
+  }
+  return gaps;
+}
+
+/** Whether `gapsOf` would answer at once, without parsing. */
+export function hasGapsCached(finding: Finding): boolean {
+  return gapsCache.has(finding);
+}
+
 /** What a reader would miss in the report as it stands, and what is already in place. */
 export function reportChecks(
   project: Project,
@@ -25,7 +45,7 @@ export function reportChecks(
     link: details,
   });
   for (const f of findings) {
-    const gaps = findingGaps(f);
+    const gaps = gapsOf(f);
     if (gaps.length > 0) {
       list.push({
         ok: false,

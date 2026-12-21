@@ -1,52 +1,65 @@
 import {
-  ArrowRight,
   BookOpen,
   CircleAlert,
   CircleCheck,
+  Copy,
   Download,
   FileDown,
   FilePlus2,
-  FileText,
   ListOrdered,
   MoreHorizontal,
+  PencilLine,
   Trash2,
 } from "lucide-react";
-import { type ReactNode, useMemo } from "react";
-import { LIBRARY, LIBRARY_CATEGORIES, type LibraryEntry } from "../../data/library";
+import { useMemo, useRef } from "react";
+import { LIBRARY, type LibraryEntry } from "../../data/library";
 import { download, exportProject, safeFilename } from "../../data/transfer";
-import { findingGaps, listInWords } from "../../domain/completeness";
+import { listInWords } from "../../domain/completeness";
 import { formatScore, scoreVector } from "../../domain/cvss";
 import { compareFindings, rate } from "../../domain/severity";
 import { type Finding, type Project, SEVERITIES } from "../../domain/types";
 import { href } from "../../state/router";
-import { PixelCorner } from "../../ui/motion";
-import { PixelField } from "../../ui/PixelField";
-import { MOD_KEY } from "../../ui/platform";
-import { Button, cx, IconButton, Kbd, Menu, SEVERITY_CLASS } from "../../ui/primitives";
-import { countSeverities } from "../../ui/SeverityMix";
+import {
+  Button,
+  cx,
+  IconButton,
+  Kbd,
+  LinkButton,
+  Menu,
+  SEVERITY_CLASS,
+  SeverityLabel,
+  StatusLabel,
+} from "../../ui/primitives";
+import { countSeverities, type SeverityCounts } from "../../ui/SeverityMix";
+import { Tooltip } from "../../ui/Tooltip";
 import { toast } from "../../ui/toast";
 import { Title } from "../doc/DocParts";
-import { STATUS_DOT } from "../finding/FindingEditor";
 import type { LibraryStart } from "../library/LibraryDialog";
 import { relative } from "../projects/shared";
-import { reportChecks } from "../report/checks";
+import { SHORTCUTS } from "./shortcuts";
+import type { Readiness } from "./useReadiness";
 
 /** The findings most engagements open with, offered by name on an empty project. */
 const STARTERS = ["sqli", "xss-stored", "idor", "csrf", "no-lockout", "security-headers"]
   .map((id) => LIBRARY.find((e) => e.id === id))
   .filter((e): e is LibraryEntry => !!e);
 
+/** How many open checks the overview lists before it points to the preview for the rest. */
+const CHECKS_SHOWN = 6;
+
 /**
- * A project's home: its findings at a glance, or, before there are any, the
- * library that most of them can start from. The report's own text and the PDF
- * are one step away at the foot.
+ * A project's overview: where the report stands and what is next. Its
+ * findings at a glance, or, before there are any, the library most of them
+ * can start from; and beside them what the report still needs.
  */
 export function ProjectHome({
   project,
   findings,
   refs,
+  readiness,
   onChange,
   onDelete,
+  onDuplicate,
   onRenumber,
   onNewFinding,
   onOpenLibrary,
@@ -54,250 +67,342 @@ export function ProjectHome({
   project: Project;
   findings: Finding[];
   refs: Map<string, string>;
+  readiness: Readiness | null;
   onChange: (patch: Partial<Project>) => void;
   onDelete: () => void;
+  onDuplicate: () => void;
   onRenumber: () => void;
   onNewFinding: () => void;
   onOpenLibrary: (start?: LibraryStart) => void;
 }) {
   const ordered = useMemo(() => [...findings].sort(compareFindings), [findings]);
   const counts = useMemo(() => countSeverities(findings), [findings]);
-  const checks = useMemo(() => reportChecks(project, findings, refs), [project, findings, refs]);
-  const issues = checks.filter((c) => !c.ok).length;
-  const summary = checks.find((c) => c.label.startsWith("Executive summary"))?.ok;
+  const head = useRef<HTMLDivElement>(null);
+  const meta = [
+    project.client,
+    period(project.startDate, project.endDate),
+    `edited ${relative(project.updatedAt)}`,
+  ].filter(Boolean);
 
   return (
-    <div className="relative min-h-full overflow-hidden">
-      {/* The overview's pixel field, still: it thins out behind the project's name. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[150px]">
-        <PixelField shape="fall" cell={18} still plain />
-      </div>
-      <article className="relative mx-auto w-full max-w-[920px] px-6 pb-16 pt-[118px] sm:px-10">
-        <div className="relative flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="mb-1.5 text-[12.5px] text-ink-muted">
-              {[project.client, `Edited ${relative(project.updatedAt)}`]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            <Title
-              value={project.name}
-              onChange={(name) => onChange({ name })}
-              placeholder="Untitled project"
-              display
-            />
-          </div>
-          <Menu
-            align="end"
-            width={230}
-            trigger={({ toggle, ref, open }) => (
-              <IconButton
-                ref={ref}
-                label="Project actions"
-                onClick={toggle}
-                aria-expanded={open}
-                className="mt-1"
-              >
-                <MoreHorizontal />
-              </IconButton>
-            )}
-            items={[
-              { value: "export", label: "Export project file", icon: <Download /> },
-              { value: "renumber", label: "Renumber findings", icon: <ListOrdered /> },
-              { value: "delete", label: "Delete project", icon: <Trash2 />, danger: true },
-            ]}
-            onSelect={async (v) => {
-              if (v === "delete") return onDelete();
-              if (v === "renumber") return onRenumber();
+    // Sized by its own width, not the screen's: beside the sidebar a tablet is as narrow as a phone.
+    <div className="@container mx-auto w-full max-w-[1288px] px-4 pb-16 pt-8 sm:px-8">
+      <div ref={head} className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <Title
+            value={project.name}
+            onChange={(name) => onChange({ name })}
+            placeholder="Untitled project"
+            compact
+          />
+          <p className="mt-1 text-ui text-ink-muted">{meta.join(" · ")}</p>
+        </div>
+        <Menu
+          align="end"
+          width={220}
+          trigger={({ toggle, ref, open }) => (
+            <IconButton ref={ref} label="Project actions" onClick={toggle} aria-expanded={open}>
+              <MoreHorizontal />
+            </IconButton>
+          )}
+          items={[
+            { value: "rename", label: "Rename", icon: <PencilLine /> },
+            { value: "duplicate", label: "Duplicate", icon: <Copy /> },
+            { value: "export", label: "Export project file", icon: <Download /> },
+            { value: "renumber", label: "Renumber findings", icon: <ListOrdered /> },
+            { value: "delete", label: "Delete project", icon: <Trash2 />, danger: true },
+          ]}
+          onSelect={async (v) => {
+            if (v === "rename") {
+              const title = head.current?.querySelector("textarea");
+              title?.focus();
+              title?.select();
+            } else if (v === "duplicate") onDuplicate();
+            else if (v === "renumber") onRenumber();
+            else if (v === "delete") onDelete();
+            else {
               download(
                 await exportProject(project),
                 `${safeFilename(project.name)}.findingsmith.json`,
               );
               toast("Project exported");
-            }}
-          />
+            }
+          }}
+        />
+      </div>
+
+      <div className="mt-8 grid items-start gap-x-10 gap-y-8 @[1100px]:grid-cols-[minmax(0,1fr)_288px]">
+        <div className="min-w-0 max-w-table">
+          {findings.length === 0 ? (
+            <FirstFinding onNewFinding={onNewFinding} onOpenLibrary={onOpenLibrary} />
+          ) : (
+            <>
+              <SeverityCountsRow counts={counts} total={findings.length} />
+              <FindingsTable
+                projectId={project.id}
+                findings={ordered}
+                refs={refs}
+                gaps={readiness?.gaps ?? null}
+                onNewFinding={onNewFinding}
+                onOpenLibrary={onOpenLibrary}
+              />
+            </>
+          )}
         </div>
-
-        {findings.length === 0 ? (
-          <FirstFinding onNewFinding={onNewFinding} onOpenLibrary={onOpenLibrary} />
-        ) : (
-          <section
-            aria-labelledby="findings-title"
-            // Sized by its own width, not the screen's: beside the sidebar a tablet is as narrow as a phone.
-            className="@container relative mt-7"
-          >
-            <ul className="grid grid-cols-5 gap-1 @xl:gap-2.5" aria-label="Findings by severity">
-              {SEVERITIES.map((severity) => (
-                <li
-                  key={severity}
-                  // Narrow, the tile is centred, so "Medium" fits even on a 320 pixel phone.
-                  className="rounded-2xl bg-surface-1 px-1 pb-3 pt-2.5 text-center @xl:px-4 @xl:pb-3.5 @xl:pt-3 @xl:text-left"
-                >
-                  <p
-                    className={cx(
-                      "font-display text-[34px] italic leading-none @xl:text-[44px]",
-                      counts[severity] === 0 && "text-ink-faint",
-                    )}
-                  >
-                    {counts[severity]}
-                  </p>
-                  <p className="mt-2 flex items-center justify-center gap-1.5 text-[11px] text-ink-muted @xl:justify-start @xl:text-[12.5px]">
-                    <span
-                      className={cx(
-                        "hidden size-[7px] shrink-0 rounded-[2px] @xl:block",
-                        SEVERITY_CLASS[severity].dot,
-                        counts[severity] === 0 && "opacity-40",
-                      )}
-                    />
-                    <span className="truncate">{severity}</span>
-                  </p>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <h2 id="findings-title" className="grow whitespace-nowrap text-[13px] text-ink-faint">
-                {findings.length} finding{findings.length === 1 ? "" : "s"}, gravest first
-              </h2>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="primary"
-                  icon={<BookOpen />}
-                  onClick={() => onOpenLibrary()}
-                >
-                  Add from library
-                </Button>
-                <Button size="sm" icon={<FilePlus2 />} onClick={onNewFinding}>
-                  Blank finding
-                </Button>
-              </div>
-            </div>
-            <ul className="mt-3 overflow-hidden rounded-2xl bg-surface-1">
-              {ordered.map((f) => {
-                const r = rate(f);
-                const gaps = findingGaps(f);
-                return (
-                  <li key={f.id} className="border-b border-line last:border-b-0">
-                    <a
-                      href={href({ name: "finding", projectId: project.id, findingId: f.id })}
-                      className="flex items-center gap-4 px-4 py-3.5 transition-colors sm:px-5 duration-(--dur-micro) hover:bg-hover"
-                    >
-                      <span className="w-11 shrink-0 font-mono text-[12px] text-ink-faint max-sm:hidden">
-                        {refs.get(f.id)}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span
-                          className={cx(
-                            "line-clamp-2 text-[14px] font-medium leading-snug sm:line-clamp-1",
-                            !f.title && "text-ink-muted",
-                          )}
-                        >
-                          {f.title || "Untitled finding"}
-                        </span>
-                        <span className="mt-0.5 block truncate text-[12.5px] text-ink-faint">
-                          {gaps.length > 0
-                            ? `Needs ${listInWords(gaps)}`
-                            : [f.assets[0], f.cwe].filter(Boolean).join(" ") || "Complete"}
-                        </span>
-                      </span>
-                      {f.status !== "Open" ? (
-                        <span className="flex shrink-0 items-center gap-2 text-[12.5px] text-ink-muted max-sm:hidden">
-                          <span className={cx("size-2 rounded-full", STATUS_DOT[f.status])} />
-                          {f.status}
-                        </span>
-                      ) : null}
-                      <span className="flex w-[92px] shrink-0 items-center gap-2 text-[13px]">
-                        <span
-                          className={cx("size-2 rounded-[2px]", SEVERITY_CLASS[r.severity].dot)}
-                        />
-                        {r.severity}
-                        {r.cvss ? (
-                          <span className="ml-auto font-mono text-[12px] text-ink-faint">
-                            {formatScore(r.cvss.score)}
-                          </span>
-                        ) : null}
-                      </span>
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-
-        <section aria-labelledby="report-title" className="mt-10">
-          <h2 id="report-title" className="text-[13px] text-ink-faint">
-            {findings.length === 0 ? "Then, the report" : "The report"}
-          </h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <ReportCard
-              href={href({ name: "project", projectId: project.id, view: "details" })}
-              icon={<FileText />}
-              title="Report details"
-              text="What the report says before the findings: its title, the dates, the executive summary, scope and methodology."
-              ok={!!summary}
-              status={summary ? "Executive summary written" : "Executive summary to write"}
-            />
-            <ReportCard
-              href={href({ name: "project", projectId: project.id, view: "report" })}
-              icon={<FileDown />}
-              title="Export PDF"
-              text="The typeset report, as it will be sent: preview it, set its colour and logo, and download it."
-              ok={issues === 0}
-              status={issues === 0 ? "Ready to send" : `${issues} to review`}
-            />
-          </div>
-        </section>
-      </article>
+        <ReportPanel projectId={project.id} readiness={readiness} />
+      </div>
     </div>
   );
 }
 
-function ReportCard({
-  href: to,
-  icon,
-  title,
-  text,
-  ok,
-  status,
+/** "12 Nov to 3 Dec 2026", or one end when only one is set. */
+function period(start: string, end: string): string {
+  const day = (iso: string, year: boolean) => {
+    const d = new Date(`${iso}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      ...(year ? { year: "numeric" } : {}),
+    });
+  };
+  if (start && end) {
+    const sameYear = start.slice(0, 4) === end.slice(0, 4);
+    return `${day(start, !sameYear)} to ${day(end, true)}`;
+  }
+  if (start) return `from ${day(start, true)}`;
+  if (end) return `until ${day(end, true)}`;
+  return "";
+}
+
+/** The five counts as figures over their names, and one bar of them in proportion. */
+function SeverityCountsRow({ counts, total }: { counts: SeverityCounts; total: number }) {
+  return (
+    <section aria-label="Severity">
+      <ul className="grid grid-cols-5 gap-x-2 @[480px]:gap-x-4" aria-label="Findings by severity">
+        {SEVERITIES.map((s) => (
+          <li key={s} className="min-w-0">
+            <p
+              className={cx(
+                "text-[22px] font-semibold leading-7 tabular-nums",
+                counts[s] === 0 ? "text-ink-faint" : "text-ink",
+              )}
+            >
+              {counts[s]}
+            </p>
+            <p
+              className={cx(
+                "flex items-center gap-1.5 text-small",
+                counts[s] === 0 ? "text-ink-faint" : "text-ink-muted",
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cx(
+                  "hidden size-2 shrink-0 rounded-full @[480px]:block",
+                  SEVERITY_CLASS[s].dot,
+                  counts[s] === 0 && "opacity-40",
+                )}
+              />
+              <span className="truncate">{s}</span>
+            </p>
+          </li>
+        ))}
+      </ul>
+      <div aria-hidden="true" className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full">
+        {SEVERITIES.filter((s) => counts[s] > 0).map((s) => (
+          <span
+            key={s}
+            className={SEVERITY_CLASS[s].dot}
+            style={{ width: `${(counts[s] / total) * 100}%` }}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function FindingsTable({
+  projectId,
+  findings,
+  refs,
+  gaps,
+  onNewFinding,
+  onOpenLibrary,
 }: {
-  href: string;
-  icon: ReactNode;
-  title: string;
-  text: string;
-  ok: boolean;
-  status: string;
+  projectId: string;
+  findings: Finding[];
+  refs: Map<string, string>;
+  gaps: ReadonlyMap<string, string[]> | null;
+  onNewFinding: () => void;
+  onOpenLibrary: (start?: LibraryStart) => void;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-2xl bg-surface-1 p-5 transition-[translate,box-shadow] duration-(--dur-medium) ease-(--ease-out) hover:-translate-y-0.5 hover:shadow-page">
-      <PixelCorner />
-      <span className="flex size-9 items-center justify-center rounded-lg bg-surface-2 text-ink-muted [&_svg]:size-[18px]">
-        {icon}
-      </span>
-      <a
-        href={to}
-        className="mt-4 flex items-center gap-1.5 rounded-sm text-[15px] font-semibold tracking-[-0.01em] after:absolute after:inset-0 after:rounded-2xl [&_svg]:size-4 [&_svg]:text-ink-faint [&_svg]:transition-transform [&_svg]:duration-(--dur-short) [&_svg]:ease-(--ease-out) group-hover:[&_svg]:translate-x-0.5"
-      >
-        {title}
-        <ArrowRight />
-      </a>
-      <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">{text}</p>
-      <p
-        className={cx(
-          "mt-4 flex items-center gap-1.5 text-[12.5px] [&_svg]:size-3.5",
-          ok ? "text-ok" : "text-warn",
-        )}
-      >
-        {ok ? <CircleCheck /> : <CircleAlert />}
-        {status}
-      </p>
-    </div>
+    <section aria-labelledby="findings-title" className="@container/table mt-10">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="findings-title" className="mr-auto text-ui font-semibold">
+          Findings{" "}
+          <span className="font-normal tabular-nums text-ink-faint">{findings.length}</span>
+        </h2>
+        <Button size="sm" variant="primary" icon={<BookOpen />} onClick={() => onOpenLibrary()}>
+          Add from the library
+        </Button>
+        <Button size="sm" icon={<FilePlus2 />} onClick={onNewFinding}>
+          Blank finding
+        </Button>
+      </div>
+      <table className="mt-3 w-full table-fixed border-separate border-spacing-0 text-ui">
+        <thead className="sticky top-0 z-[1] bg-surface-1">
+          <tr className="text-left text-small text-ink-faint [&>th]:h-8 [&>th]:border-b [&>th]:border-line [&>th]:font-medium">
+            <th scope="col" className="w-[68px] pl-2 @max-[440px]/table:hidden">
+              ID
+            </th>
+            <th scope="col" className="pl-2">
+              Title
+            </th>
+            <th scope="col" className="w-[92px] pl-2">
+              Severity
+            </th>
+            <th scope="col" className="w-14 pr-3 text-right @max-[600px]/table:hidden">
+              CVSS
+            </th>
+            <th scope="col" className="w-[136px] pl-2 @max-[720px]/table:hidden">
+              Status
+            </th>
+            <th scope="col" className="w-8">
+              <span className="sr-only">Ready</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {findings.map((f) => {
+            const r = rate(f);
+            const needs = gaps?.get(f.id);
+            return (
+              <tr
+                key={f.id}
+                className="relative transition-colors duration-(--dur-press) hover:bg-hover [&>td]:h-9 [&>td]:border-b [&>td]:border-line"
+              >
+                <td className="pl-2 font-mono text-small text-ink-faint @max-[440px]/table:hidden">
+                  {refs.get(f.id)}
+                </td>
+                <td className="pl-2">
+                  {/* The title keeps its width; the first affected asset gets what is left. */}
+                  <span className="flex min-w-0 items-baseline gap-3">
+                    <a
+                      href={href({ name: "finding", projectId, findingId: f.id })}
+                      className={cx(
+                        "max-w-full shrink-0 truncate outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent",
+                        f.title ? "text-ink" : "text-ink-muted",
+                      )}
+                    >
+                      {f.title || "Untitled finding"}
+                    </a>
+                    {f.assets.length > 0 ? (
+                      <span className="min-w-0 truncate font-mono text-small text-ink-faint @max-[600px]/table:hidden">
+                        <span className="sr-only">Affected: </span>
+                        {f.assets[0]}
+                        {f.assets.length > 1 ? ` +${f.assets.length - 1}` : ""}
+                      </span>
+                    ) : null}
+                  </span>
+                </td>
+                <td className="pl-2 text-ink-muted">
+                  <SeverityLabel severity={r.severity} />
+                </td>
+                <td className="pr-3 text-right font-mono text-small text-ink-muted @max-[600px]/table:hidden">
+                  {r.cvss ? formatScore(r.cvss.score) : ""}
+                </td>
+                <td className="pl-2 @max-[720px]/table:hidden">
+                  <StatusLabel status={f.status} className="align-middle" />
+                </td>
+                <td className="text-center">
+                  <ReadyMark gaps={needs} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+/** A finding's readiness at a glance: a tick, or a hollow ring that says what it needs. */
+function ReadyMark({ gaps }: { gaps: string[] | undefined }) {
+  if (!gaps) return null;
+  // Above the row's link, so the tooltip shows; a click still lands on the row.
+  return gaps.length > 0 ? (
+    <Tooltip
+      label={`Needs ${listInWords(gaps)}`}
+      className="relative z-[1] inline-flex align-middle"
+    >
+      <span
+        role="img"
+        aria-label={`Needs ${listInWords(gaps)}`}
+        className="flex size-4 items-center justify-center before:size-2 before:rounded-full before:border-[1.5px] before:border-ink-faint"
+      />
+    </Tooltip>
+  ) : (
+    <Tooltip label="Ready for the report" className="relative z-[1] inline-flex align-middle">
+      <CircleCheck role="img" aria-label="Ready for the report" className="size-4 text-ink-faint" />
+    </Tooltip>
+  );
+}
+
+/** What the report still needs before it is sent, each line a link to where it is fixed. */
+function ReportPanel({ projectId, readiness }: { projectId: string; readiness: Readiness | null }) {
+  const open = readiness?.checks.filter((c) => !c.ok) ?? [];
+  const more = open.length - CHECKS_SHOWN;
+  const preview = href({ name: "project", projectId, view: "report" });
+  return (
+    <section
+      aria-labelledby="report-title"
+      className="rounded-card border border-line p-4 @[1100px]:sticky @[1100px]:top-6"
+    >
+      <h2 id="report-title" className="text-ui font-semibold">
+        Report
+      </h2>
+      {readiness === null ? (
+        <p className="mt-1 text-ui text-ink-faint">Checking the report</p>
+      ) : open.length === 0 ? (
+        <p className="mt-1 flex items-center gap-1.5 text-ui text-ok">
+          <CircleCheck className="size-4 shrink-0" />
+          Ready to send
+        </p>
+      ) : (
+        <>
+          <p className="mt-0.5 text-ui text-ink-muted">{open.length} to review before sending</p>
+          <ul className="-mx-2 mt-2">
+            {open.slice(0, CHECKS_SHOWN).map((c) => (
+              <li key={c.label}>
+                <a
+                  href={c.link ?? preview}
+                  className="flex gap-2 rounded-control px-2 py-1 text-ui text-ink transition-colors duration-(--dur-press) hover:bg-hover"
+                >
+                  <CircleAlert className="mt-0.5 size-4 shrink-0 text-warn" />
+                  <span className="min-w-0">{c.label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          {more > 0 ? (
+            <a href={preview} className="mt-1 block text-ui text-ink-muted hover:text-ink">
+              and {more} more
+            </a>
+          ) : null}
+        </>
+      )}
+      <LinkButton href={preview} size="sm" icon={<FileDown />} className="mt-4 w-full">
+        Preview and export
+      </LinkButton>
+    </section>
   );
 }
 
 /**
  * The empty project. Most findings have been written before, so the library
- * leads: what an entry holds, six to start from by name, and every category.
+ * leads: both ways to add one, then six to start from by name.
  */
 function FirstFinding({
   onNewFinding,
@@ -306,141 +411,56 @@ function FirstFinding({
   onNewFinding: () => void;
   onOpenLibrary: (start?: LibraryStart) => void;
 }) {
-  const counts = useMemo(() => {
-    const c = new Map<string, number>();
-    for (const e of LIBRARY) c.set(e.category, (c.get(e.category) ?? 0) + 1);
-    return c;
-  }, []);
   return (
-    <section aria-labelledby="first-title" className="mt-7">
-      <div className="group relative overflow-hidden rounded-2xl bg-surface-1 px-6 py-8 sm:px-9 sm:py-10">
-        <PixelCorner />
-        <div className="grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_248px]">
-          <div>
-            <p className="text-[13px] text-ink-faint">No findings yet</p>
-            <h2
-              id="first-title"
-              className="mt-2 font-display text-[40px] italic leading-[1.02] tracking-[-0.02em] sm:text-[52px]"
-            >
-              Start from a finding that is already written
-            </h2>
-            <p className="mt-4 max-w-[52ch] text-[14.5px] leading-relaxed text-ink-muted">
-              The library holds {LIBRARY.length} findings, each with its description, impact,
-              remediation, references and a CVSS vector. Add one, then change what is different on
-              this engagement.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-2.5">
-              <Button variant="primary" icon={<BookOpen />} onClick={() => onOpenLibrary()}>
-                Browse the library
-              </Button>
-              <Button icon={<FilePlus2 />} onClick={onNewFinding}>
-                Start blank
-              </Button>
-              <span className="ml-1 flex items-center gap-1.5 text-[12px] text-ink-faint max-sm:hidden">
-                <Kbd>{MOD_KEY} Alt L</Kbd> opens the library anywhere
-              </span>
-            </div>
-          </div>
-          <LibraryFan />
-        </div>
+    <section aria-labelledby="first-title">
+      <h2 id="first-title" className="text-section">
+        Add the first finding
+      </h2>
+      <p className="mt-1 max-w-[62ch] text-ui text-ink-muted">
+        The library holds {LIBRARY.length} written findings, each with its remediation and a CVSS
+        vector. Start from one and change what differs on this engagement.
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button variant="primary" icon={<BookOpen />} onClick={() => onOpenLibrary()}>
+          Add from the library
+        </Button>
+        <Kbd className="mr-2 @max-[560px]:hidden">{SHORTCUTS.library.keys}</Kbd>
+        <Button icon={<FilePlus2 />} onClick={onNewFinding}>
+          Blank finding
+        </Button>
       </div>
 
-      <h3 className="mt-8 text-[13px] text-ink-faint">Where most reports begin</h3>
-      <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+      <h3 className="mt-10 text-small font-medium text-ink-faint">Where most reports begin</h3>
+      <ul className="mt-2 border-t border-line" aria-label="Starter findings">
         {STARTERS.map((entry) => {
           const score = scoreVector(entry.vector);
           return (
-            <li key={entry.id}>
+            <li key={entry.id} className="border-b border-line">
               <button
                 type="button"
                 onClick={() => onOpenLibrary({ entryId: entry.id })}
-                className="group flex h-full w-full flex-col rounded-xl bg-surface-1 px-4 py-3.5 text-left transition-[translate,box-shadow] duration-(--dur-short) ease-(--ease-out) hover:-translate-y-0.5 hover:shadow-page"
+                className="flex h-9 w-full items-center gap-3 px-2 text-left text-ui transition-colors duration-(--dur-press) hover:bg-hover"
               >
-                <span className="text-[14px] font-medium leading-snug">{entry.title}</span>
-                <span className="mt-2 flex items-center gap-2 text-[12.5px] text-ink-faint">
-                  {score ? (
-                    <>
-                      <span
-                        className={cx("size-2 rounded-full", SEVERITY_CLASS[score.severity].dot)}
-                      />
-                      <span className="text-ink-muted">{score.severity}</span>
-                      <span className="font-mono text-[12px]">{formatScore(score.score)}</span>
-                    </>
-                  ) : null}
-                  <span className="ml-auto font-mono text-[12px]">{entry.cwe}</span>
+                <span className="min-w-0 flex-1 truncate text-ink">{entry.title}</span>
+                {score ? (
+                  <>
+                    <SeverityLabel
+                      severity={score.severity}
+                      className="w-[84px] shrink-0 text-ink-muted @max-[440px]:hidden"
+                    />
+                    <span className="w-8 shrink-0 text-right font-mono text-small text-ink-muted">
+                      {formatScore(score.score)}
+                    </span>
+                  </>
+                ) : null}
+                <span className="w-[68px] shrink-0 text-right font-mono text-small text-ink-faint @max-[560px]:hidden">
+                  {entry.cwe}
                 </span>
               </button>
             </li>
           );
         })}
       </ul>
-
-      <ul className="mt-4 flex flex-wrap gap-1.5" aria-label="Library categories">
-        {LIBRARY_CATEGORIES.filter((c) => counts.get(c)).map((category) => (
-          <li key={category}>
-            <button
-              type="button"
-              onClick={() => onOpenLibrary({ category })}
-              className="flex h-7 items-center gap-1.5 rounded-full border border-line-strong px-2.5 text-[12.5px] text-ink-muted transition-colors duration-(--dur-micro) hover:border-line-hover hover:bg-hover hover:text-ink"
-            >
-              {category}
-              <span className="tabular-nums text-ink-faint">{counts.get(category)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
     </section>
-  );
-}
-
-/** Three library entries as a fanned hand of cards: what "already written" looks like. */
-function LibraryFan() {
-  const cards = STARTERS.slice(0, 3);
-  const pose = [
-    "-rotate-[7deg] -translate-x-9 translate-y-2 group-hover:-rotate-[11deg] group-hover:-translate-x-14",
-    "rotate-[1deg] -translate-y-1 group-hover:-translate-y-3",
-    "rotate-[8deg] translate-x-9 translate-y-3 group-hover:rotate-[12deg] group-hover:translate-x-14",
-  ];
-  return (
-    <div aria-hidden="true" className="relative mx-auto h-[196px] w-[168px] max-md:hidden">
-      {cards.map((entry, i) => {
-        const score = scoreVector(entry.vector);
-        return (
-          <div
-            key={entry.id}
-            className={cx(
-              "sheet absolute inset-0 rounded-[10px] bg-sheet p-3.5 shadow-page transition-transform duration-(--dur-medium) ease-(--ease-out)",
-              pose[i],
-            )}
-            style={{ zIndex: i === 1 ? 2 : 1 }}
-          >
-            <span
-              className={cx(
-                "inline-flex h-[18px] items-center rounded px-1.5 font-report text-[9px] font-bold text-white",
-                score && SEVERITY_CLASS[score.severity].dot,
-              )}
-            >
-              {score?.severity} {score ? formatScore(score.score) : ""}
-            </span>
-            <p className="mt-2 font-report text-[12.5px] font-extrabold leading-[1.2] text-sheet-ink">
-              {entry.title}
-            </p>
-            <p className="mt-1 font-mono text-[8.5px] text-sheet-muted">{entry.cwe}</p>
-            {["Description", "Impact", "Remediation"].map((label, n) => (
-              <div key={label} className="mt-2.5">
-                <p className="font-report text-[7px] font-bold uppercase tracking-[0.8px] text-sheet-accent">
-                  {label}
-                </p>
-                <span className="mt-1 block h-[3px] rounded-full bg-sheet-rule" />
-                <span
-                  className="mt-1 block h-[3px] rounded-full bg-sheet-rule"
-                  style={{ width: `${[72, 54, 86][n]}%` }}
-                />
-              </div>
-            ))}
-          </div>
-        );
-      })}
-    </div>
   );
 }

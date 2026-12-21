@@ -34,3 +34,33 @@ export function splitSections(markdown: string): Section[] {
 export function findSection(sections: Section[], pattern: RegExp): Section | undefined {
   return sections.find((s) => pattern.test(s.title));
 }
+
+export interface HeadingLine {
+  /** The heading's text, without its markup. */
+  title: string;
+  /** Its line in the document, from 0. */
+  line: number;
+}
+
+/**
+ * Every `##` heading of a document and the line it is on, empty sections
+ * included: the document's outline as it is being written. A line scan, not a
+ * parse, since it runs as the text is typed; fenced code is skipped.
+ */
+export function headingLines(markdown: string): HeadingLine[] {
+  const out: HeadingLine[] = [];
+  let fence: string | null = null;
+  markdown.split("\n").forEach((text, line) => {
+    const open = /^ {0,3}(`{3,}|~{3,})/.exec(text);
+    if (open?.[1]) {
+      if (!fence) fence = open[1];
+      else if (open[1][0] === fence[0] && open[1].length >= fence.length) fence = null;
+      return;
+    }
+    if (fence) return;
+    const heading = /^ {0,3}## +(.*?)(?: +#+)? *$/.exec(text);
+    const title = heading?.[1]?.replace(/[*_`]+/g, "").trim();
+    if (title) out.push({ title, line });
+  });
+  return out;
+}

@@ -11,7 +11,7 @@ import {
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { APP_NAME } from "../../brand";
 import * as db from "../../data/db";
-import { download, exportProject, importProject, safeFilename } from "../../data/transfer";
+import { download, exportProject, safeFilename } from "../../data/transfer";
 import { findingRef } from "../../domain/numbering";
 import { compareFindings, rate, SEVERITY_HEX } from "../../domain/severity";
 import type { Project } from "../../domain/types";
@@ -23,7 +23,14 @@ import { SheetMark } from "../../ui/Plot";
 import { Button, Dialog, Field, IconButton, Menu, TextInput } from "../../ui/primitives";
 import { countSeverities, SeverityMix } from "../../ui/SeverityMix";
 import { toast } from "../../ui/toast";
-import { type ProjectRow, relative, SiteShell, useProjectActions, useProjects } from "./shared";
+import {
+  duplicateProject,
+  type ProjectRow,
+  relative,
+  SiteShell,
+  useProjectActions,
+  useProjects,
+} from "./shared";
 
 /** Every project in this browser: open one to write, or go straight to its report. */
 export function Projects() {
@@ -57,11 +64,9 @@ export function Projects() {
       },
     });
 
-  /** A copy with ids of its own, made the way a project file is imported. */
   const duplicate = async (project: Project) => {
     try {
-      const copy = await importProject(await (await exportProject(project)).text());
-      await db.putProject({ ...copy, name: `${project.name || "Untitled project"} (copy)` });
+      await duplicateProject(project);
       await reload();
       toast("Project duplicated");
     } catch (err) {

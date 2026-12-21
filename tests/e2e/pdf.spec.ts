@@ -4,7 +4,7 @@ import { newProject, pdfText, setClient } from "./helpers";
 test("the PDF is a clean report: no Markdown, no watermark", async ({ page }) => {
   await newProject(page);
   await setClient(page, "Northwind Traders");
-  await page.locator("#project-nav").getByRole("button", { name: "Browse the library" }).click();
+  await page.locator("#project-nav").getByRole("button", { name: "From the library" }).click();
   await page.getByLabel("Search the library").fill("IDOR");
   await page.getByRole("dialog").getByRole("button", { name: "Add finding" }).click();
 
@@ -30,7 +30,7 @@ test("the PDF is a clean report: no Markdown, no watermark", async ({ page }) =>
   await page.locator(".cm-line", { hasText: "What was tested, how it held up" }).click();
   await page.keyboard.type("Three findings need attention before the next release.");
 
-  await page.getByRole("link", { name: "PDF", exact: true }).click();
+  await page.locator("#project-nav").getByRole("link", { name: "Preview and export" }).click();
   await page.getByLabel("Prepared by").fill("Kestrel Security");
   await expect(page.getByText("Ready", { exact: true })).toBeVisible();
   await expect(page.locator('iframe[title="Report preview"]')).toBeVisible({ timeout: 30_000 });

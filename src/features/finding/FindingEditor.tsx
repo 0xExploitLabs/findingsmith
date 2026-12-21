@@ -180,7 +180,7 @@ export function FindingEditor({
       </article>
 
       {notesOpen ? (
-        <aside className="sticky top-0 flex h-screen w-[340px] shrink-0 flex-col border-l border-line bg-surface-1">
+        <aside className="sticky top-0 flex h-[calc(100dvh-var(--spacing-topbar))] w-[340px] shrink-0 flex-col border-l border-line bg-surface-1">
           <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line pl-5 pr-2">
             <span className="text-[13px] font-semibold">Private notes</span>
             <span className="text-[12px] text-ink-faint">never in the report</span>

@@ -22,6 +22,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { tags as t } from "@lezer/highlight";
 import { useEffect, useRef } from "react";
 import { storeImage } from "../../data/assets";
+import { headingLines } from "../../markdown/sections";
 import { toast } from "../../ui/toast";
 import { CODE_LANGUAGES } from "./codeLang";
 import { livePreview, type SectionHints } from "./livePreview";
@@ -472,6 +473,8 @@ function renderIcon(completion: Completion): HTMLElement {
 export interface DocController {
   /** Appends a `## title` section, with `text` under it when given, and puts the cursor at its end. */
   addSection: (title: string, text?: string) => void;
+  /** Scrolls the `## title` section to the top and puts the cursor at the end of its heading. */
+  revealSection: (title: string) => void;
 }
 
 export function DocEditor({
@@ -598,6 +601,16 @@ export function DocEditor({
             scrollIntoView: true,
           });
           v.focus();
+        },
+        revealSection(title) {
+          const heading = headingLines(v.state.doc.toString()).find((h) => h.title === title);
+          if (!heading) return;
+          const line = v.state.doc.line(heading.line + 1);
+          v.dispatch({
+            selection: { anchor: line.to },
+            effects: EditorView.scrollIntoView(line.from, { y: "start", yMargin: 24 }),
+          });
+          v.contentDOM.focus({ preventScroll: true });
         },
       };
     }

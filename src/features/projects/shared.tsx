@@ -2,7 +2,7 @@ import { FileUp, Plus } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { APP_NAME, ORG_EMAIL, ORG_LINKS, ORG_NAME, ORG_URL, REPO_URL } from "../../brand";
 import * as db from "../../data/db";
-import { importProject } from "../../data/transfer";
+import { exportProject, importProject } from "../../data/transfer";
 import { createProject } from "../../domain/factories";
 import type { Finding, Project } from "../../domain/types";
 import { href, navigate, type Route } from "../../state/router";
@@ -34,6 +34,14 @@ export function useProjects() {
     void reload();
   }, [reload]);
   return { rows, reload };
+}
+
+/** A copy of a project with ids of its own, made the way a project file is imported. */
+export async function duplicateProject(project: Project): Promise<Project> {
+  const copy = await importProject(await (await exportProject(project)).text());
+  const named = { ...copy, name: `${project.name || "Untitled project"} (copy)` };
+  await db.putProject(named);
+  return named;
 }
 
 export function relative(iso: string): string {

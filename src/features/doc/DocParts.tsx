@@ -8,12 +8,12 @@ export function Title({
   onChange,
   focusWhenEmpty,
   placeholder,
-  display,
+  compact,
 }: {
   value: string;
   onChange: (value: string) => void;
-  /** Set in the display face, for a page that opens on its name. */
-  display?: boolean;
+  /** At the page-title size, 24px, for a page that is not a document. */
+  compact?: boolean;
   /** Focus the title when a document with this id opens and has no title yet. */
   focusWhenEmpty?: string;
   placeholder: string;
@@ -42,9 +42,7 @@ export function Title({
       aria-label="Title"
       className={cx(
         "block w-full resize-none overflow-hidden bg-transparent text-pretty text-ink outline-none placeholder:text-ink-faint",
-        display
-          ? "font-display text-[44px] italic leading-[1.05] tracking-[-0.02em] sm:text-[60px]"
-          : "text-[34px] font-semibold leading-[1.16] tracking-[-0.025em]",
+        compact ? "text-title" : "text-[34px] font-semibold leading-[1.16] tracking-[-0.025em]",
       )}
     />
   );

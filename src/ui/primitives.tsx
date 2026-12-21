@@ -1,4 +1,14 @@
-import { Check, ChevronDown, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  CircleCheck,
+  CircleDashed,
+  CircleDot,
+  CircleDotDashed,
+  CircleMinus,
+  type LucideIcon,
+  X,
+} from "lucide-react";
 import {
   type ComponentProps,
   type InputHTMLAttributes,
@@ -6,12 +16,22 @@ import {
   type TextareaHTMLAttributes,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import type { Severity } from "../domain/types";
+import type { FindingStatus, Severity } from "../domain/types";
+import { useAnchoredPosition } from "./anchor";
+import { useTooltip } from "./Tooltip";
+
+/*
+ * The building blocks of every screen inside a project, styled to the tokens
+ * in src/styles/tokens.css (see docs/specs/revamp/01-design-system.md). Extend
+ * a primitive here rather than restyle it on one screen.
+ *
+ * Elsewhere in src/ui: `Tooltip` and `useTooltip` (Tooltip.tsx), `Rail`,
+ * `RailSection` and `useRail` (Rail.tsx), `Tabs` and `TabPanel` (Tabs.tsx).
+ */
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ");
@@ -19,6 +39,28 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
+function buttonClass(variant: Variant, size: "sm" | "md", className?: string): string {
+  return cx(
+    "inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control text-ui font-medium transition-[background-color,border-color,color,scale] duration-(--dur-press) ease-(--ease-enter) enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 [&_svg]:size-4 [&_svg]:shrink-0",
+    size === "sm" ? "h-control-sm px-2.5" : "h-control px-3",
+    variant === "primary" && "bg-accent text-ink-inverse hover:bg-accent-deep disabled:bg-accent",
+    variant === "secondary" &&
+      "border border-line-strong bg-surface-1 text-ink hover:border-line-hover hover:bg-hover disabled:border-line-strong disabled:bg-surface-1",
+    variant === "ghost" && "text-ink-muted hover:bg-hover hover:text-ink disabled:bg-transparent",
+    variant === "danger" &&
+      "border border-danger-line bg-danger-soft text-danger hover:bg-danger-soft-hover",
+    className,
+  );
+}
+
+/**
+ * Primary is the accent fill, for the one main action on a screen; secondary
+ * has a border; ghost has none until hovered. `sm` is 28px tall, `md` 32px.
+ *
+ * ```tsx
+ * <Button variant="primary" icon={<Download />}>Download PDF</Button>
+ * ```
+ */
 export function Button({
   variant = "secondary",
   size = "md",
@@ -32,48 +74,97 @@ export function Button({
   icon?: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      {...rest}
-      className={cx(
-        "btn inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-[10px] font-medium disabled:cursor-not-allowed disabled:opacity-55 [&_svg]:size-4 [&_svg]:shrink-0",
-        size === "sm" ? "h-8 px-3 text-[13px]" : "h-9 px-3.5 text-[13.5px]",
-        variant === "primary" &&
-          "btn-primary bg-accent text-ink-inverse enabled:hover:bg-accent-deep",
-        variant === "secondary" &&
-          "btn-raised border border-line-strong bg-surface-1 text-ink enabled:hover:border-line-hover",
-        variant === "ghost" && "text-ink-muted enabled:hover:bg-hover enabled:hover:text-ink",
-        variant === "danger" &&
-          "border border-danger-line bg-danger-soft text-danger enabled:hover:bg-danger-soft-hover",
-        className,
-      )}
-    >
+    <button type="button" {...rest} className={buttonClass(variant, size, className)}>
       {icon}
       {children}
     </button>
   );
 }
 
-export function IconButton({
-  label,
+/**
+ * A link that looks like a `Button`, for an action that goes somewhere.
+ *
+ * ```tsx
+ * <LinkButton href={href({ name: "project", projectId, view: "report" })}>Preview and export</LinkButton>
+ * ```
+ */
+export function LinkButton({
+  variant = "secondary",
+  size = "md",
+  icon,
   className,
   children,
   ...rest
-}: ComponentProps<"button"> & { label: string }) {
+}: ComponentProps<"a"> & {
+  variant?: Variant;
+  size?: "sm" | "md";
+  icon?: ReactNode;
+}) {
+  return (
+    <a {...rest} className={buttonClass(variant, size, className)}>
+      {icon}
+      {children}
+    </a>
+  );
+}
+
+/**
+ * A button that is only an icon. Its label is its accessible name and shows
+ * as a tooltip, with the shortcut when it has one. 28px by default.
+ *
+ * ```tsx
+ * <IconButton label="Fold sidebar" shortcut={`${MOD_KEY} \\`} onClick={fold}>
+ *   <PanelLeftClose />
+ * </IconButton>
+ * ```
+ */
+export function IconButton({
+  label,
+  shortcut,
+  tooltipSide,
+  className,
+  children,
+  ref,
+  ...rest
+}: ComponentProps<"button"> & {
+  label: string;
+  /** Shown in the tooltip, as it is written: "Ctrl \\". */
+  shortcut?: string;
+  tooltipSide?: "bottom" | "top" | "right";
+}) {
+  const { anchor, tooltip } = useTooltip<HTMLButtonElement>(label, {
+    shortcut,
+    side: tooltipSide,
+    ref,
+  });
   return (
     <button
       type="button"
       aria-label={label}
-      title={label}
+      aria-keyshortcuts={shortcut ? ariaShortcut(shortcut) : undefined}
       {...rest}
+      {...anchor}
+      onPointerDown={(e) => {
+        anchor.onPointerDown();
+        rest.onPointerDown?.(e);
+      }}
       className={cx(
-        "inline-flex size-8 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color,scale] duration-(--dur-short) ease-(--ease-out) enabled:hover:bg-hover enabled:hover:text-ink enabled:active:scale-90 enabled:active:bg-press disabled:cursor-not-allowed disabled:opacity-55 [&_svg]:size-4",
+        "inline-flex size-control-sm shrink-0 items-center justify-center rounded-control text-ink-muted transition-[background-color,color,scale] duration-(--dur-press) ease-(--ease-enter) enabled:hover:bg-hover enabled:hover:text-ink enabled:active:scale-95 enabled:active:bg-press disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4",
         className,
       )}
     >
       {children}
+      {tooltip}
     </button>
   );
+}
+
+/** "Ctrl Alt L" as aria-keyshortcuts writes it: "Control+Alt+L". */
+function ariaShortcut(shortcut: string): string {
+  return shortcut
+    .split(" ")
+    .map((k) => ({ Ctrl: "Control", "⌘": "Meta", "↑": "ArrowUp", "↓": "ArrowDown" })[k] ?? k)
+    .join("+");
 }
 
 /** Text inputs never spell-check: reports are full of hostnames, payloads and non-English words. */
@@ -90,7 +181,7 @@ export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputE
       {...noProofing}
       {...rest}
       className={cx(
-        "h-9 w-full rounded-lg border border-line-strong bg-surface-1 px-3 text-[13.5px] text-ink outline-none transition-colors duration-(--dur-micro) placeholder:text-ink-faint hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55",
+        "h-control w-full rounded-control border border-line-strong bg-surface-1 px-2.5 text-ui text-ink outline-none transition-colors duration-(--dur-press) placeholder:text-ink-faint hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55",
         className,
       )}
     />
@@ -103,13 +194,20 @@ export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
       {...noProofing}
       {...rest}
       className={cx(
-        "w-full resize-y rounded-lg border border-line-strong bg-surface-1 px-3 py-2 text-[13.5px] leading-relaxed text-ink outline-none transition-colors duration-(--dur-micro) placeholder:text-ink-faint hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55",
+        "w-full resize-y rounded-control border border-line-strong bg-surface-1 px-2.5 py-1.5 text-ui text-ink outline-none transition-colors duration-(--dur-press) placeholder:text-ink-faint hover:border-line-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55",
         className,
       )}
     />
   );
 }
 
+/**
+ * A labelled control: the label above, a hint below.
+ *
+ * ```tsx
+ * <Field label="Prepared by">{(id) => <TextInput id={id} placeholder="Kestrel Security" />}</Field>
+ * ```
+ */
 export function Field({
   label,
   hint,
@@ -123,12 +221,12 @@ export function Field({
 }) {
   const id = useId();
   return (
-    <div className={cx("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-[12px] font-medium text-ink-muted">
+    <div className={cx("flex flex-col gap-1", className)}>
+      <label htmlFor={id} className="text-small font-medium text-ink-muted">
         {label}
       </label>
       {children(id)}
-      {hint ? <p className="text-[12px] text-ink-faint">{hint}</p> : null}
+      {hint ? <p className="text-small text-ink-faint">{hint}</p> : null}
     </div>
   );
 }
@@ -161,12 +259,16 @@ export const SEVERITY_CLASS: Record<Severity, { text: string; dot: string; soft:
   },
 };
 
+/**
+ * Severity where it is the subject, such as a finding's own rating: a soft
+ * badge in its colour, with the word.
+ */
 export function SeverityBadge({ severity, className }: { severity: Severity; className?: string }) {
   const c = SEVERITY_CLASS[severity];
   return (
     <span
       className={cx(
-        "inline-flex h-6 items-center rounded-md border px-2 text-[12.5px] font-semibold",
+        "inline-flex h-6 items-center rounded-control border px-2 text-small font-semibold",
         c.soft,
         c.text,
         className,
@@ -177,49 +279,159 @@ export function SeverityBadge({ severity, className }: { severity: Severity; cla
   );
 }
 
-/** Positions a floating element under its anchor, flipping above when there is no room. */
 /**
- * Where a popup sits next to its anchor: below it, or above when there is
- * more room there, its start or end aligned with the anchor's. The position
- * is all in offsets, never in a transform, so an opening animation that
- * moves the popup a little starts from where it will stay.
+ * Severity in a list: a filled dot and the word, never the colour alone.
+ * `bare` leaves the word out, for a row that names the severity elsewhere
+ * (in its accessible name, or a tooltip).
+ *
+ * ```tsx
+ * <SeverityLabel severity="High" />
+ * ```
  */
-function useAnchoredPosition(
-  open: boolean,
-  anchor: React.RefObject<HTMLElement | null>,
-  align: "start" | "end",
-  width: number,
-) {
-  const [pos, setPos] = useState<{
-    top?: number;
-    bottom?: number;
-    left: number;
-    maxHeight: number;
-  }>({ top: 0, left: 0, maxHeight: 320 });
-  useLayoutEffect(() => {
-    if (!open) return;
-    const place = () => {
-      const r = anchor.current?.getBoundingClientRect();
-      if (!r) return;
-      const below = window.innerHeight - r.bottom - 12;
-      const above = r.top - 12;
-      const flip = below < 220 && above > below;
-      const left = align === "end" ? r.right - width : r.left;
-      setPos({
-        ...(flip ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }),
-        left: Math.max(8, Math.min(left, window.innerWidth - width - 8)),
-        maxHeight: Math.max(160, flip ? above : below),
-      });
-    };
-    place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
-    };
-  }, [open, anchor, align, width]);
-  return pos;
+export function SeverityLabel({
+  severity,
+  bare,
+  className,
+}: {
+  severity: Severity;
+  bare?: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={cx("inline-flex min-w-0 items-center gap-1.5", className)}>
+      <span
+        aria-hidden="true"
+        className={cx("size-2 shrink-0 rounded-full", SEVERITY_CLASS[severity].dot)}
+      />
+      {bare ? null : <span className="truncate">{severity}</span>}
+    </span>
+  );
+}
+
+/** Each status's icon: a status is always an icon and its word. */
+export const STATUS_ICON: Record<FindingStatus, LucideIcon> = {
+  Open: CircleDot,
+  "Partially fixed": CircleDotDashed,
+  Fixed: CircleCheck,
+  "Risk accepted": CircleMinus,
+  "Not retested": CircleDashed,
+};
+
+/**
+ * A finding's status as an icon and its word, in the muted ink.
+ *
+ * ```tsx
+ * <StatusLabel status="Fixed" />
+ * ```
+ */
+export function StatusLabel({ status, className }: { status: FindingStatus; className?: string }) {
+  const Icon = STATUS_ICON[status];
+  return (
+    <span className={cx("inline-flex min-w-0 items-center gap-1.5 text-ink-muted", className)}>
+      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+      <span className="truncate">{status}</span>
+    </span>
+  );
+}
+
+type Tone = "neutral" | "accent" | "ok" | "warn" | "danger";
+
+const TONE: Record<Tone, string> = {
+  neutral: "bg-surface-3 text-ink-muted",
+  accent: "bg-[rgb(var(--brand-accent)/0.14)] text-accent",
+  ok: "bg-ok-soft text-ok",
+  warn: "bg-warn-soft text-warn",
+  danger: "bg-danger-soft text-danger",
+};
+
+/**
+ * A small count or state beside a label: "2" checks to review, "Ready".
+ *
+ * ```tsx
+ * <Badge tone="warn">2</Badge>
+ * ```
+ */
+export function Badge({
+  tone = "neutral",
+  className,
+  children,
+}: {
+  tone?: Tone;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={cx(
+        "inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[4px] px-1.5 text-[11px] font-semibold tabular-nums",
+        TONE[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
+ * A label and its value on one 28px line, as in a details rail. Long values
+ * wrap under their own start, never under the label.
+ *
+ * ```tsx
+ * <PropertyRow label="Status">
+ *   <StatusLabel status="Open" />
+ * </PropertyRow>
+ * ```
+ */
+export function PropertyRow({
+  label,
+  htmlFor,
+  className,
+  children,
+}: {
+  label: string;
+  /** The id of the control the value holds, so the label focuses it. */
+  htmlFor?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const Label = htmlFor ? "label" : "span";
+  return (
+    <div className={cx("grid grid-cols-[96px_minmax(0,1fr)] items-start gap-2", className)}>
+      <Label htmlFor={htmlFor} className="flex h-row items-center truncate text-ui text-ink-muted">
+        {label}
+      </Label>
+      <div className="flex min-h-row min-w-0 items-center text-ui text-ink">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * What a place shows before it holds anything: one line that says so, an
+ * optional sentence, and the actions that fill it. No illustration.
+ *
+ * ```tsx
+ * <EmptyState title="No findings yet" actions={<Button size="sm">Blank finding</Button>} />
+ * ```
+ */
+export function EmptyState({
+  title,
+  children,
+  actions,
+  className,
+}: {
+  title: ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cx("flex flex-col items-start gap-1", className)}>
+      <p className="text-ui font-medium text-ink">{title}</p>
+      {children ? <div className="text-ui text-ink-muted">{children}</div> : null}
+      {actions ? <div className="mt-2 flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </div>
+  );
 }
 
 export interface MenuItem<T extends string> {
@@ -235,7 +447,21 @@ export interface MenuItem<T extends string> {
 /**
  * A dropdown menu rendered in a portal so it is never clipped by a scrolling
  * parent. Given `values`, it is a list to tick several entries in: it stays
- * open while picking, and `onSelect` toggles the entry.
+ * open while picking, and `onSelect` toggles the entry. It grows from the
+ * corner nearest its trigger.
+ *
+ * ```tsx
+ * <Menu
+ *   align="end"
+ *   items={[{ value: "delete", label: "Delete finding", icon: <Trash2 />, danger: true }]}
+ *   onSelect={remove}
+ *   trigger={({ toggle, ref, open }) => (
+ *     <IconButton ref={ref} label="Finding actions" onClick={toggle} aria-expanded={open}>
+ *       <MoreHorizontal />
+ *     </IconButton>
+ *   )}
+ * />
+ * ```
  */
 export function Menu<T extends string>({
   trigger,
@@ -305,14 +531,22 @@ export function Menu<T extends string>({
               tabIndex={-1}
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
+                  // The menu closes; a dialog or drawer around its trigger stays.
+                  e.preventDefault();
+                  e.stopPropagation();
                   setOpen(false);
                   anchor.current?.focus();
+                } else if (e.key === "Tab") {
+                  setOpen(false);
                 } else if (e.key === "ArrowDown") {
                   e.preventDefault();
                   setActive((a) => (a + 1) % items.length);
                 } else if (e.key === "ArrowUp") {
                   e.preventDefault();
                   setActive((a) => (a - 1 + items.length) % items.length);
+                } else if (e.key === "Home" || e.key === "End") {
+                  e.preventDefault();
+                  setActive(e.key === "Home" ? 0 : items.length - 1);
                 } else if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
                   const item = items[active];
@@ -326,12 +560,12 @@ export function Menu<T extends string>({
                 left: pos.left,
                 width,
                 maxHeight: pos.maxHeight,
+                transformOrigin: pos.origin,
               }}
-              // Only a fade: every entry is where it stays from the first frame, so a quick click lands.
-              className="z-[200] overflow-y-auto rounded-xl border border-line-strong bg-surface-2 p-1 shadow-pop outline-none animate-fade"
+              className="z-[200] overflow-y-auto rounded-card border border-line-strong bg-surface-1 p-1 shadow-float outline-none animate-menu"
             >
               {heading ? (
-                <div className="px-2.5 pb-1 pt-1.5 text-[12px] font-medium text-ink-faint">
+                <div className="px-2 pb-1 pt-1 text-small font-medium text-ink-faint">
                   {heading}
                 </div>
               ) : null}
@@ -345,10 +579,11 @@ export function Menu<T extends string>({
                       ? { role: "menuitem" }
                       : { role: "menuitemradio", "aria-checked": value === item.value })}
                   key={item.value}
+                  tabIndex={-1}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => choose(item.value)}
                   className={cx(
-                    "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-[13.5px] [&_svg]:size-4 [&_svg]:shrink-0",
+                    "flex min-h-row w-full items-center gap-2 rounded-[4px] px-2 py-1 text-left text-ui [&_svg]:size-4 [&_svg]:shrink-0",
                     i === active && "bg-hover",
                     item.danger ? "text-danger" : "text-ink",
                   )}
@@ -361,13 +596,11 @@ export function Menu<T extends string>({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{item.label}</span>
                     {item.hint ? (
-                      <span className="mt-0.5 block text-[12px] leading-snug text-ink-faint">
-                        {item.hint}
-                      </span>
+                      <span className="block text-small text-ink-faint">{item.hint}</span>
                     ) : null}
                   </span>
                   {item.detail ? (
-                    <span className="max-w-[60%] shrink-0 truncate text-[12px] text-ink-faint">
+                    <span className="max-w-[60%] shrink-0 truncate text-small text-ink-faint">
                       {item.detail}
                     </span>
                   ) : null}
@@ -382,6 +615,16 @@ export function Menu<T extends string>({
   );
 }
 
+/**
+ * The trigger of a menu that holds a choice: the current value and a chevron.
+ *
+ * ```tsx
+ * <Menu value={sort} items={SORTS} onSelect={setSort}
+ *   trigger={({ toggle, ref, open }) => (
+ *     <SelectButton ref={ref} open={open} onClick={toggle} label="By severity" />
+ *   )} />
+ * ```
+ */
 export function SelectButton({
   label,
   open,
@@ -394,7 +637,7 @@ export function SelectButton({
       aria-expanded={open}
       {...rest}
       className={cx(
-        "inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] text-ink transition-colors hover:bg-hover",
+        "inline-flex h-control-sm items-center gap-1 rounded-control px-2 text-ui text-ink transition-colors duration-(--dur-press) hover:bg-hover",
         open && "bg-hover",
         className,
       )}
@@ -405,6 +648,16 @@ export function SelectButton({
   );
 }
 
+/**
+ * A modal dialog: it fades and rises into place, holds focus, and closes on
+ * Escape or a click outside.
+ *
+ * ```tsx
+ * <Dialog open onClose={close} title="Delete this finding?" footer={<Button>Delete</Button>}>
+ *   It will be removed from the project.
+ * </Dialog>
+ * ```
+ */
 export function Dialog({
   open,
   onClose,
@@ -486,10 +739,7 @@ export function Dialog({
         aria-label="Close dialog"
         tabIndex={-1}
         onClick={onClose}
-        className={cx(
-          "absolute inset-0 cursor-default bg-scrim backdrop-blur-[3px]",
-          !palette && "animate-fade",
-        )}
+        className={cx("absolute inset-0 cursor-default bg-scrim", !palette && "animate-scrim")}
       />
       <div
         ref={panel}
@@ -498,28 +748,28 @@ export function Dialog({
         tabIndex={-1}
         style={{ maxWidth: width }}
         className={cx(
-          "relative flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface-1 shadow-pop outline-none",
-          !palette && "animate-in",
+          "relative flex max-h-full w-full flex-col overflow-hidden rounded-dialog border border-line-strong bg-surface-1 shadow-float outline-none",
+          !palette && "animate-dialog",
         )}
       >
         {bare ? (
           children
         ) : (
           <>
-            <div className="flex items-start gap-4 px-6 pb-4 pt-5">
+            <div className="flex items-start gap-4 px-5 pb-3 pt-4">
               <div className="min-w-0 flex-1">
-                <h2 className="text-[16px] font-semibold tracking-[-0.01em]">{title}</h2>
+                <h2 className="text-[15px] font-semibold leading-6">{title}</h2>
                 {description ? (
-                  <p className="mt-1 text-[13px] text-ink-muted">{description}</p>
+                  <p className="mt-0.5 text-ui text-ink-muted">{description}</p>
                 ) : null}
               </div>
-              <IconButton label="Close" onClick={onClose} className="-mr-2 -mt-1">
+              <IconButton label="Close" onClick={onClose} className="-mr-1.5">
                 <X />
               </IconButton>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-5">{children}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
             {footer ? (
-              <div className="flex items-center justify-end gap-2 border-t border-line bg-surface-2/60 px-6 py-3.5">
+              <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
                 {footer}
               </div>
             ) : null}
@@ -531,9 +781,15 @@ export function Dialog({
   );
 }
 
-export function Kbd({ children }: { children: ReactNode }) {
+/** A key, as in a shortcut: <Kbd>Ctrl K</Kbd>. */
+export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <kbd className="rounded border border-line-strong bg-surface-2 px-1.5 py-px font-mono text-[10.5px] text-ink-muted">
+    <kbd
+      className={cx(
+        "inline-flex h-[18px] items-center rounded-[4px] border border-line px-1 font-mono text-[11px] leading-none text-ink-faint",
+        className,
+      )}
+    >
       {children}
     </kbd>
   );

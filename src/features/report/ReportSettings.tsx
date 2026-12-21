@@ -17,7 +17,7 @@ export function ReportSettings({
   onChange: (patch: Partial<Project>) => void;
 }) {
   return (
-    <div className="space-y-4 px-5 py-4">
+    <div className="space-y-4">
       <Row label="Prepared by">
         <TextInput
           value={project.preparedBy}
