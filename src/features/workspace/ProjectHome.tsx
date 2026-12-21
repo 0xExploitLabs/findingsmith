@@ -3,7 +3,6 @@ import {
   CircleAlert,
   Copy,
   Download,
-  FileCheck,
   FileDown,
   FilePlus2,
   ListOrdered,
@@ -26,6 +25,7 @@ import {
   Kbd,
   LinkButton,
   Menu,
+  ReadyIcon,
   SEVERITY_CLASS,
   SeverityLabel,
   StatusLabel,
@@ -344,7 +344,7 @@ function ReadyMark({ gaps }: { gaps: string[] | undefined }) {
     </Tooltip>
   ) : (
     <Tooltip label="Ready for the report" className="relative z-[1] inline-flex align-middle">
-      <FileCheck role="img" aria-label="Ready for the report" className="size-4 text-ok" />
+      <ReadyIcon role="img" aria-label="Ready for the report" className="size-4 text-ok" />
     </Tooltip>
   );
 }
@@ -366,7 +366,7 @@ function ReportPanel({ projectId, readiness }: { projectId: string; readiness: R
         <p className="mt-1 text-ui text-ink-faint">Checking the report</p>
       ) : open.length === 0 ? (
         <p className="mt-1 flex items-center gap-1.5 text-ui text-ok">
-          <FileCheck aria-hidden="true" className="size-4 shrink-0" />
+          <ReadyIcon aria-hidden="true" className="size-4 shrink-0" />
           Ready to send
         </p>
       ) : (

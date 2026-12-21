@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronUp,
   Code,
-  FileCheck,
   FileDown,
   FileText,
   Heading,
@@ -25,6 +24,7 @@ import { Fragment, type ReactNode } from "react";
 import {
   cx,
   Kbd,
+  ReadyIcon,
   SEVERITY_CLASS,
   SeverityBadge,
   SeverityLabel,
@@ -327,7 +327,7 @@ function TopBar({ compact }: { compact: boolean }) {
         </>
       )}
       <span className="px-1 text-ui font-medium text-ink">F-001</span>
-      <FileCheck aria-hidden="true" className="mx-1 size-3.5 text-ok" />
+      <ReadyIcon aria-hidden="true" className="mx-1 size-3.5 text-ok" />
       <span className="ml-1 flex text-ink-muted">
         <span className="flex size-control-sm items-center justify-center opacity-40">
           <ChevronUp className="size-4" />
@@ -401,7 +401,7 @@ function DetailsRail() {
       </RailSection>
       <RailSection title="Readiness" foldKey="landing-sample-readiness">
         <p className="flex items-center gap-2 text-ui text-ok">
-          <FileCheck className="size-4 shrink-0" />
+          <ReadyIcon className="size-4 shrink-0" />
           Ready for the report
         </p>
       </RailSection>

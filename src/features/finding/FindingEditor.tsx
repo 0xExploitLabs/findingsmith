@@ -3,7 +3,6 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
-  FileCheck,
   FileText,
   MoreHorizontal,
   Trash2,
@@ -18,6 +17,7 @@ import {
   cx,
   IconButton,
   Menu,
+  ReadyIcon,
   SEVERITY_CLASS,
   SeverityBadge,
   StatusLabel,
@@ -121,7 +121,7 @@ export function FindingEditor({
               </span>
             ) : (
               <span role="img" aria-label="Ready for the report" className="flex px-1 text-ok">
-                <FileCheck className="size-3.5" />
+                <ReadyIcon className="size-3.5" />
               </span>
             )}
           </Tooltip>
