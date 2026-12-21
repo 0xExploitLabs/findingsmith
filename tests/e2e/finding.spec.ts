@@ -89,9 +89,13 @@ test("the keyboard goes from the title into the write-up, then to the rail", asy
   );
 
   // Escape lets Tab leave the write-up; the section buttons, then the rail.
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Summary" })).toBeFocused();
+  // CodeMirror lets Tab out for a short while after Escape, so a slow machine tries again.
+  await expect(async () => {
+    await page.locator("article .cm-content").focus();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Summary" })).toBeFocused({ timeout: 500 });
+  }).toPass();
   const rail = page.getByRole("complementary", { name: "Finding details" });
   for (let i = 0; i < 12; i++) {
     if (await rail.evaluate((el) => el.contains(document.activeElement))) break;
