@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { assetUrl, storeImage } from "../../data/assets";
 import type { Project } from "../../domain/types";
 import { cx, IconButton } from "../../ui/primitives";
+import { RailSection } from "../../ui/Rail";
 import { toast } from "../../ui/toast";
 import { ColourPicker } from "./ColourPicker";
 
@@ -17,8 +18,8 @@ export function ReportSettings({
   onChange: (patch: Partial<Project>) => void;
 }) {
   return (
-    <div className="space-y-4">
-      <Row label="Colour">
+    <>
+      <RailSection title="Colour">
         <div className="flex flex-wrap items-center gap-1.5">
           {ACCENTS.map((c) => (
             <button
@@ -28,7 +29,8 @@ export function ReportSettings({
               aria-pressed={project.accent.toLowerCase() === c.toLowerCase()}
               onClick={() => onChange({ accent: c })}
               className={cx(
-                "size-6 rounded-full border-2 transition-transform hover:scale-110",
+                // The hairline keeps a swatch near the page's own colour in sight.
+                "size-6 rounded-full border-2 ring-1 ring-inset ring-line-strong transition-transform duration-(--dur-press) hover:scale-110",
                 project.accent.toLowerCase() === c.toLowerCase()
                   ? "border-ink"
                   : "border-transparent",
@@ -42,18 +44,9 @@ export function ReportSettings({
             onChange={(accent) => onChange({ accent })}
           />
         </div>
-      </Row>
+      </RailSection>
       <Logo project={project} onChange={onChange} />
-    </div>
-  );
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="mb-1.5 text-[12px] font-medium text-ink-muted">{label}</div>
-      {children}
-    </div>
+    </>
   );
 }
 
@@ -75,7 +68,7 @@ function Logo({
     };
   }, [project.logoAssetId]);
   return (
-    <Row label="Logo">
+    <RailSection title="Logo">
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -126,6 +119,6 @@ function Logo({
           }
         }}
       />
-    </Row>
+    </RailSection>
   );
 }

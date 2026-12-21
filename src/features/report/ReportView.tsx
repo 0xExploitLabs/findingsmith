@@ -142,10 +142,8 @@ export function ReportView({
           <ChecksPanel checks={checks} />
         </TabPanel>
         <TabPanel id="report-rail" value="design" current={tab}>
-          <div className="px-4 py-3">
-            <ReportSettings project={project} onChange={onChange} />
-          </div>
-          <p className="border-t border-line px-4 py-3 text-small text-ink-faint">
+          <ReportSettings project={project} onChange={onChange} />
+          <p className="px-4 py-3 text-small text-ink-faint">
             The PDF is made in this browser. Private notes are never included.
           </p>
         </TabPanel>

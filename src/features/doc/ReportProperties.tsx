@@ -3,8 +3,8 @@ import { type ReactNode, useId } from "react";
 import { APPROACHES, CLASSIFICATIONS, type Project, type VersionEntry } from "../../domain/types";
 import { addVersion } from "../../domain/versions";
 import { type FieldName, fieldId } from "../../state/focus";
-import { IconButton, Menu, PropertyRow, SelectButton } from "../../ui/primitives";
-import { RailSection } from "../../ui/Rail";
+import { IconButton, Menu, PropertyRow } from "../../ui/primitives";
+import { PropertyButton, RailSection } from "../../ui/Rail";
 import { AddButton, DateInput, InlineText } from "./DocParts";
 
 type Patch = (patch: Partial<Project>) => void;
@@ -21,7 +21,7 @@ export function ReportProperties({ project, onChange }: { project: Project; onCh
   });
   return (
     <>
-      <RailSection title="Engagement" foldKey="report-engagement">
+      <RailSection title="Engagement">
         <Row label="Client" field="client">
           {(id) => (
             <InlineText
@@ -65,7 +65,7 @@ export function ReportProperties({ project, onChange }: { project: Project; onCh
         </Row>
       </RailSection>
 
-      <RailSection title="Document" foldKey="report-document">
+      <RailSection title="Document">
         <Row label="Report date" field="reportDate">
           {(id) => (
             <DateInput
@@ -113,7 +113,7 @@ export function ReportProperties({ project, onChange }: { project: Project; onCh
         </Row>
       </RailSection>
 
-      <RailSection title="People" foldKey="report-people">
+      <RailSection title="People">
         <Row label="Prepared by" field="preparedBy">
           {(id) => (
             <InlineText
@@ -193,14 +193,15 @@ function Choice<T extends string>({
       items={options.map((o) => ({ value: o, label: o || empty }))}
       onSelect={onChange}
       trigger={({ toggle, ref, open }) => (
-        <SelectButton
+        <PropertyButton
           ref={ref}
           open={open}
           onClick={toggle}
           aria-label={`${label}: ${value || empty.toLowerCase()}`}
-          label={<span className={value ? undefined : "text-ink-faint"}>{value || empty}</span>}
-          className="-ml-2"
-        />
+          className={value ? undefined : "text-ink-faint"}
+        >
+          {value || empty}
+        </PropertyButton>
       )}
     />
   );
@@ -216,7 +217,7 @@ function VersionHistory({ project, onChange }: { project: Project; onChange: Pat
   const edit = (i: number, patch: Partial<VersionEntry>) =>
     onChange({ history: history.map((h, n) => (n === i ? { ...h, ...patch } : h)) });
   return (
-    <RailSection title="Version history" foldKey="report-history">
+    <RailSection title="Version history">
       {history.length > 0 ? (
         <ol className="mb-1 divide-y divide-line">
           {history.map((h, i) => {
