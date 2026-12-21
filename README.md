@@ -14,7 +14,12 @@ There is no account and no server: your projects live in your browser and never 
 Made by [0xExploitLabs](https://0xexploitlabs.org).
 Use it at [findingsmith.0xexploitlabs.org](https://findingsmith.0xexploitlabs.org).
 
-![A finding open in Findingsmith, with its properties and write-up](docs/workspace.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/workspace-dark.png">
+    <img src="docs/workspace.png" alt="A finding open in Findingsmith: the write-up under its title, and its severity, status and affected assets in the rail beside it" width="100%">
+  </picture>
+</p>
 
 ## Why
 
@@ -27,32 +32,51 @@ Because nothing is uploaded, you can use it on an engagement without asking anyo
 ## What you get
 
 - **An editor that feels like a notes app.**
-  Findings are Markdown with live preview: the markup hides itself and the text looks like the report.
+  A finding is a Markdown write-up with live preview: the markup hides itself and the text looks like the report.
+  The writing starts under the title, and severity, status and the rest sit in a rail beside it.
   Type `/` for headings, tables, checklists, images and code blocks in any language.
   A table is a grid you fill in cell by cell, and an empty section tells you what belongs in it.
   Text pasted from a web page or a chat answer keeps its inline code, bold, links, lists, tables and code blocks.
 - **Evidence where it belongs.**
   Paste or drop screenshots straight into a finding.
-  HTTP requests and responses get their own highlighted blocks.
-- **A library of 50 findings.**
-  SQL injection, stored XSS, IDOR, weak TLS and the rest come pre-written with a description, impact, remediation, references, a CWE and a CVSS vector.
-  Add one and change what is different on your engagement.
+  `/request` adds a highlighted HTTP request and response pair.
+- **Affected assets as one list.**
+  Each finding lists the URLs, hosts or `host:port` pairs it affects, one per line.
+  Paste several lines and each becomes an asset.
+- **IDs that stay.**
+  A finding gets its ID, such as `F-003`, when you create it and keeps it when the severity changes or another finding is deleted.
+  The prefix is yours to set, and you can renumber the report on purpose before the first delivery.
+- **A library of 102 findings.**
+  The entries cover web, API, network, Active Directory, cloud and mobile tests.
+  Each comes with a description, impact, remediation, references, a CWE and a CVSS vector.
+  Search by name, CWE or tag, filter by kind of test, severity or category, tick several and add them in one action.
+- **Your own entries.**
+  Save a finding you wrote to the library and it is offered in every project, without its assets, steps or screenshots.
+  Edit, duplicate and delete your entries, and export them to a file to move them to another browser.
 - **Severity you can defend.**
   Paste a CVSS 3.1 or 4.0 vector, build one in the calculator, or type a bare score.
   The severity follows the score, so a 5.3 is always Medium.
   Rate a finding differently and the report prints both ratings and your reason.
+  A finding that should not be scored can drop CVSS and keep its severity.
 - **A report, not a printout.**
-  The PDF has a cover, linked contents, an executive summary with a risk overview, a findings table, one section per finding and a severity appendix.
+  The PDF has a cover, a document properties page, linked contents, an executive summary with a risk overview, a findings summary, one section per finding and a severity appendix.
   You choose its colour and logo.
   No tool name or watermark appears anywhere in the file.
+- **A preview that keeps its place.**
+  The preview shows the PDF page by page with zoom, and stays on the page you were reading while the report changes.
 - **Checks before you send.**
-  Findingsmith tells you which findings still lack a title, a write-up, remediation or a score.
+  The checks list what the report still lacks: a client or date that is not set, a missing executive summary, a finding without remediation or affected assets, example text or a `TODO` left in a section, a screenshot that did not load.
+  Each one links to the field or line that fixes it, and none of them blocks the download.
+- **Retests.**
+  Set a finding to Fixed, Partially fixed, Risk accepted or Not retested, and the report prints each finding's status.
+  A first report leaves the status out.
 - **Your data stays yours.**
   Everything is stored in your browser's IndexedDB.
   Export a project to one file to back it up or move it to another browser.
   Private notes on a finding are never printed.
 - **Fast to move around.**
-  Ctrl+K (Cmd+K on macOS) jumps to any finding or command, and Ctrl+\ folds the sidebar away.
+  Ctrl+K (Cmd+K on macOS) jumps to any finding, section or command, and lists every shortcut beside its command.
+  Alt+Up and Alt+Down move between findings, Ctrl+\ folds the sidebar and Ctrl+. folds the details rail.
   Light and dark themes, and a layout that works on a phone.
 
 ## How it compares
@@ -67,6 +91,7 @@ Findingsmith is for a tester who wants to open a tab and write.
 | Works offline           | Yes                               | Only on the network that reaches the server |
 | Writing                 | Markdown with live preview        | Web forms or Markdown fields                |
 | Output                  | Typeset PDF                       | DOCX or PDF from templates                  |
+| Finding library         | 102 entries, plus your own        | A shared library on the server              |
 | Team collaboration      | Export and share a project file   | Built in                                    |
 
 If several people edit one report at the same time, a server-based tool fits better.
@@ -76,14 +101,28 @@ If you work alone or cannot let client data leave your machine, Findingsmith is 
 
 A project has two kinds of document.
 
-**Report details** hold what comes before the findings: the title, the dates, and sections such as the executive summary, scope and methodology.
+**Report details** hold what comes before the findings.
+The rail keeps the report's metadata in one place: client, testing period, approach, report date, document version, classification, ID prefix, who prepared and reviewed the report, and a version history.
+The text holds sections such as the executive summary, scope and methodology.
 Each `## Heading` becomes a numbered section of the report.
-A section with "summary" in its title opens the report next to the risk overview, and one titled "Conclusion" closes it after the findings.
+A section with "summary" in its title opens the report next to the risk overview.
+Sections titled "Conclusion" or "Strategic recommendations" print after the findings.
 
 **Findings** work the same way.
 Their `##` sections, usually Description, Impact, Steps to reproduce, Remediation and References, are printed in the order you write them.
+Summary, Prerequisites, Proof of concept and Retest results can be added to any finding.
 Sections left empty are skipped.
-Findings are ordered by severity and numbered `F-01`, `F-02` and so on.
+Each finding prints its ID, severity, CVSS score and vector, affected assets, CWE and CVE above its write-up.
+
+The PDF prints its pages in this order:
+
+1. The cover, with the client, the dates and how many findings of each severity there are.
+2. Document properties: the metadata that is set, the version history, and the confidentiality statement and disclaimer when the report has them.
+3. Contents, with every section and finding linked to its page.
+4. The executive summary and the other sections, in the order written.
+5. The findings summary: every finding by ID, severity and score.
+6. The detailed findings, most severe first, each under the ID it was given.
+7. The closing sections and the severity appendix.
 
 ## Severity scale
 
@@ -124,7 +163,7 @@ Good places to start:
 
 - **The finding library.**
   Add a finding you write up often, or improve the wording of an existing one.
-  Entries live in `src/data/library.ts` and each one needs a CVSS 3.1 vector.
+  Entries live in `src/data/library.ts`, and each one needs a kind of test, a category and a CVSS 3.1 vector.
 - **The PDF.**
   Layout and typography improvements to the report in `src/pdf`.
 - **Bugs and rough edges.**
