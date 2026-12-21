@@ -122,7 +122,7 @@ test("the first load has neither the Markdown editor nor the PDF renderer", asyn
   expect(scripts.filter((s) => !landing.has(s)).length).toBeGreaterThan(0);
 });
 
-test("with reduced motion the page is at rest: nothing pinned, hidden or flapping", async ({
+test("with reduced motion the page is at rest: nothing pinned, hidden, eased or flapping", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -130,29 +130,196 @@ test("with reduced motion the page is at rest: nothing pinned, hidden or flappin
   await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
   await page.locator("#report").scrollIntoViewIfNeeded();
   const state = await page.evaluate(() => ({
-    faint: [...document.querySelectorAll(".rise-in")].filter(
-      (el) => getComputedStyle(el).opacity !== "1",
-    ).length,
+    // Nothing waits to arrive: every part that would is at full strength, whole and in its place.
+    waiting: [
+      ...document.querySelectorAll(
+        "[data-reveal], [data-reveal] > *, [data-hero], [data-line] > *",
+      ),
+    ].filter((el) => {
+      const style = getComputedStyle(el);
+      return style.opacity !== "1" || style.clipPath !== "none" || style.transform !== "none";
+    }).length,
     // Not held: the section is no taller than what it shows.
     pinned: (document.getElementById("report")?.style.height ?? "") !== "",
     beating: [...document.querySelectorAll(".cicada-wing")].filter(
       (el) => getComputedStyle(el).animationName !== "none",
     ).length,
   }));
-  expect(state).toEqual({ faint: 0, pinned: false, beating: 0 });
+  expect(state).toEqual({ waiting: 0, pinned: false, beating: 0 });
   // The pages can still be read, by scrolling the row itself.
   const run = page.locator(".report-run");
   expect(await run.evaluate((el) => getComputedStyle(el).overflowX)).toBe("auto");
-});
 
-test("the page moves with the wheel at once: no smoothing lags behind it", async ({ page }) => {
-  await page.goto("/");
+  // And the wheel is not eased: the page has moved the whole distance by the next frame or two.
+  await scroller(page).evaluate((el) => el.scrollTo(0, 0));
   await page.mouse.move(700, 450);
   await page.mouse.wheel(0, 600);
-  // Native scrolling has moved the whole distance by the next frame or two.
   await expect
     .poll(() => scroller(page).evaluate((el) => el.scrollTop), { timeout: 500 })
     .toBe(600);
+});
+
+test("the wheel is eased: the page glides the whole distance instead of jumping", async ({
+  page,
+}) => {
+  await page.goto("/");
+  // Once the first screen has arrived, and the code that eases the wheel with it.
+  await expect(scroller(page)).toHaveClass(/lenis/);
+  await page.mouse.move(700, 450);
+  await page.mouse.wheel(0, 600);
+  // A frame later it is on its way, and it ends exactly where the wheel sent it.
+  const early = await scroller(page).evaluate(
+    (el) => new Promise<number>((done) => requestAnimationFrame(() => done(el.scrollTop))),
+  );
+  expect(early).toBeLessThan(600);
+  await expect.poll(() => scroller(page).evaluate((el) => Math.round(el.scrollTop))).toBe(600);
+
+  // The keyboard scrolls natively, with no click in the page first, and the wheel carries on from where the keys left it.
+  await expect(page.getByRole("heading", { name: "Questions" })).toBeAttached();
+  const end = await scroller(page).evaluate((el) => el.scrollHeight - el.clientHeight);
+  await page.keyboard.press("End");
+  await expect.poll(() => scroller(page).evaluate((el) => Math.round(el.scrollTop))).toBe(end);
+  await page.mouse.wheel(0, -300);
+  await expect
+    .poll(() => scroller(page).evaluate((el) => Math.round(el.scrollTop)))
+    .toBe(end - 300);
+});
+
+test("a link to a part of the page, followed or reloaded, lands on it with nothing left hidden", async ({
+  page,
+}) => {
+  await page.goto("/#library");
+  const heading = page.getByRole("heading", { name: /^A library of \d+ findings$/ });
+  await expect(heading).toBeInViewport();
+  await page.reload();
+  await expect(heading).toBeInViewport();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          [
+            ...document.querySelectorAll("#library [data-reveal], #library [data-reveal] > *"),
+          ].filter((el) => {
+            const style = getComputedStyle(el);
+            return style.opacity !== "1" || style.clipPath !== "none";
+          }).length,
+      ),
+    )
+    .toBe(0);
+});
+
+test("the header marks the part being read, and follows the page there", async ({ page }) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.locator("[aria-current]")).toHaveCount(0);
+  await nav.getByRole("link", { name: "Report", exact: true }).click();
+  await expect(nav.getByRole("link", { name: "Report", exact: true })).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  await expect(page).toHaveURL(/#report$/);
+  // The keyboard carries on from the part it went to.
+  await expect(page.locator("#report")).toBeFocused();
+  await nav.getByRole("link", { name: "Features", exact: true }).click();
+  await expect(nav.locator("[aria-current]")).toHaveText("Features");
+});
+
+test("giving focus back to the header never moves the page", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("heading", { name: "Checks before you send" }).scrollIntoViewIfNeeded();
+  const top = () => scroller(page).evaluate((el) => Math.round(el.scrollTop));
+  await expect.poll(top).toBeGreaterThan(900);
+  const before = await top();
+  // The header's button opens the dialog; closing it hands the focus back to the button.
+  await page.getByRole("banner").getByRole("button", { name: "New project" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("banner").getByRole("button", { name: "New project" })).toBeFocused();
+  expect(await top()).toBe(before);
+});
+
+test("every picture of the app shows the app, the CVSS calculator among them", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+  const cvss = page.getByRole("figure", { name: /^The CVSS calculator/ });
+  for (const part of [
+    "CVSS 3.1 calculator",
+    "9.8",
+    "Critical",
+    "Attack vector",
+    "Use this vector",
+  ]) {
+    await expect(cvss).toContainText(part);
+  }
+  // No frame on the page is empty: each holds text, at a height worth showing.
+  const pictures = await page.locator("main figure:visible [inert]").evaluateAll((frames) =>
+    frames.map((frame) => ({
+      words: (frame.textContent ?? "").trim().length,
+      height: Math.round(frame.getBoundingClientRect().height),
+    })),
+  );
+  expect(pictures.length).toBeGreaterThanOrEqual(6);
+  for (const picture of pictures) {
+    expect(picture.words).toBeGreaterThan(20);
+    expect(picture.height).toBeGreaterThan(80);
+  }
+});
+
+test("a pixel divider meets the report's colour field without a line between them", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const report = page.locator("#report");
+  await report.scrollIntoViewIfNeeded();
+  // The edge of each divider that touches the field: every pixel solid, and all one colour.
+  const edges = () =>
+    page.evaluate(() => {
+      const field = document.getElementById("report");
+      const edge = (
+        canvas: HTMLCanvasElement | null | undefined,
+        y: (c: HTMLCanvasElement) => number,
+      ) => {
+        const data = canvas
+          ?.getContext("2d")
+          ?.getImageData(0, canvas ? y(canvas) : 0, canvas?.width ?? 1, 1).data;
+        if (!data) return -1;
+        let open = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] !== 255 || data[i] !== data[0] || data[i + 1] !== data[1]) open++;
+        }
+        return open;
+      };
+      return [
+        edge(field?.previousElementSibling?.querySelector("canvas"), (c) => c.height - 1),
+        edge(field?.nextElementSibling?.querySelector("canvas"), () => 0),
+      ];
+    });
+  // The field drifts with time and with the scroll, so it is read at several of both.
+  for (const delta of [0, 140, -90, 260, -200, 60]) {
+    await page.mouse.move(700, 450);
+    await page.mouse.wheel(0, delta);
+    await page.waitForTimeout(300);
+    expect(await edges()).toEqual([0, 0]);
+  }
+  // And the dividers lap the field, so no line of the page shows between them at any zoom.
+  const gaps = await report.evaluate((field) => {
+    const box = field.getBoundingClientRect();
+    return [
+      box.top - (field.previousElementSibling?.getBoundingClientRect().bottom ?? 0),
+      (field.nextElementSibling?.getBoundingClientRect().top ?? 0) - box.bottom,
+    ];
+  });
+  for (const gap of gaps) expect(gap).toBeLessThan(0);
+});
+
+test("a card shows its pixel corner under the pointer", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByRole("listitem").filter({ hasText: "Add a finding" });
+  await card.scrollIntoViewIfNeeded();
+  const pixel = card.locator(".pixel-corner i").first();
+  await expect(pixel).toHaveCSS("opacity", "0");
+  await card.hover();
+  await expect(pixel).toHaveCSS("opacity", "1");
 });
 
 test("the cloud is different on every load and never covers the words", async ({ page }) => {
@@ -201,6 +368,7 @@ test("the cloud is different on every load and never covers the words", async ({
     pictures.add(picture);
   }
   await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   pictures.add((await read()).picture);
   expect(pictures.size).toBe(4);
 });
@@ -272,13 +440,16 @@ test("the source code is a click away, and the header fits a phone", async ({ pa
     repo,
   );
 
-  // Every pill of the header stays inside the screen, with the page's margin to spare.
+  // The header's bar stays inside the screen with a margin to spare, and holds all it shows.
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 700 });
+    const bar = await page.locator(".site-bar").boundingBox();
+    expect(bar?.x).toBeGreaterThanOrEqual(12);
+    expect((bar?.x ?? 0) + (bar?.width ?? width)).toBeLessThanOrEqual(width - 12);
     const right = await page
-      .locator("header nav, header span.rounded-full")
-      .evaluateAll((pills) => Math.max(...pills.map((p) => p.getBoundingClientRect().right)));
-    expect(right).toBeLessThanOrEqual(width - 24);
+      .locator(".site-bar :is(a, button):visible")
+      .evaluateAll((parts) => Math.max(...parts.map((part) => part.getBoundingClientRect().right)));
+    expect(right).toBeLessThanOrEqual((bar?.x ?? 0) + (bar?.width ?? 0) - 8);
     await expect(page.getByRole("button", { name: /Switch to/ })).toBeInViewport();
   }
 });
