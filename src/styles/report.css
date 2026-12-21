@@ -1,3 +1,46 @@
+/* A sheet of the report: always paper white with the light palette, whatever
+   the theme around it, because that is how it prints. */
+.sheet {
+  --color-ink: var(--color-sheet-ink);
+  --color-ink-muted: var(--color-sheet-muted);
+  --color-ink-faint: var(--color-sheet-muted);
+  --color-accent: var(--color-sheet-accent);
+  --color-line: var(--color-sheet-rule);
+  --color-line-strong: var(--color-sheet-rule);
+  --color-code: var(--color-sheet-wash);
+  --color-surface-2: var(--color-sheet-wash);
+  --brand-ink: 11 24 27;
+  --brand-accent: 3 104 119;
+  --brand-signal-warn: 138 82 0;
+  --brand-signal-drop: 178 38 31;
+  --brand-signal-add: 34 106 48;
+  color: var(--color-ink);
+}
+/* The hue slider of the report's colour picker: a rainbow track and a plain thumb. */
+.hue-slider {
+  appearance: none;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: pointer;
+}
+.hue-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid rgb(0 0 0 / 0.35);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+.hue-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid rgb(0 0 0 / 0.35);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
 /* Markdown on a sheet, with the sizes src/pdf/markdown.tsx prints. One CSS
    pixel is one PDF point; the sheet is zoomed as a whole. */
 .sheet .sheet-prose {
