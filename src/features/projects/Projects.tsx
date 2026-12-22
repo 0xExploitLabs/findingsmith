@@ -32,6 +32,7 @@ import {
 } from "../../ui/primitives";
 import { countSeverities } from "../../ui/SeverityMix";
 import { toast } from "../../ui/toast";
+import { AgentSetup } from "../agent-setup/AgentSetup";
 import { SiteShell } from "./SiteShell";
 import {
   downloadProject,
@@ -262,6 +263,7 @@ export function Projects() {
             ) : null}
           </div>
         )}
+        {rows ? <AgentSetup className="mt-6" /> : null}
       </section>
       {actions.parts}
       {dialog}
