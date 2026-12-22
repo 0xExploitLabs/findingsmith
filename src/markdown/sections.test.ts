@@ -104,6 +104,34 @@ describe("writing one section while a code block is being typed", () => {
   });
 });
 
+describe("a closed code block that shows a heading and another fence", () => {
+  const shown = "```markdown\n## Impact\n```json\n{}\n```\n\nAfter it.";
+
+  it("keeps them: the section with that heading is the one outside of it", () => {
+    const doc = `## Description\n\n${shown}\n\n## Impact\n\n\n\n## Steps\n\n\`\`\`\nid\n\`\`\`\n`;
+    const written = withSection(doc, "Impact", "Bad.");
+    expect(written).toBe(doc.replace("## Impact\n\n\n\n", "## Impact\n\nBad.\n\n"));
+    expect(splitSections(written).map((s) => [s.title, s.markdown])).toEqual([
+      ["Description", shown],
+      ["Impact", "Bad."],
+      ["Steps", "```\nid\n```"],
+    ]);
+  });
+});
+
+describe("a code block with thousands of fences in it", () => {
+  const fences = Array.from({ length: 4000 }, (_, i) => `\`\`\`x${i}`).join("\n");
+
+  it.each([
+    ["closed", `${fences}\n\`\`\``],
+    ["left open", fences],
+  ])("is read at once when it is %s", (_, block) => {
+    const start = performance.now();
+    withSection(`## Description\n\n${block}\n\n## Impact\n\n## Steps\n`, "Impact", "Bad.");
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});
+
 describe("writing one section", () => {
   const doc =
     "## Description\n\n\n\n## Impact\n\nOld.\n\n### Detail\n\nOlder.\n\n## References\n\n";

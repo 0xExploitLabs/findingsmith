@@ -128,6 +128,15 @@ describe("a section an agent writes", () => {
     expect(draftSection({ section: "Impact", text: code }).text).toBe(code);
   });
 
+  it("is refused when a code block shows another one within the same fence", () => {
+    const shown = "# Notes\n## Impact\n```json\n{}\n```";
+    expect(() =>
+      draftSection({ section: "Description", text: `\`\`\`markdown\n${shown}\n\nAfter.` }),
+    ).toThrow("a longer fence");
+    const longer = `\`\`\`\`markdown\n${shown}\n\`\`\`\`\n\nAfter.`;
+    expect(draftSection({ section: "Description", text: longer }).text).toBe(longer);
+  });
+
   it.each([
     "The folder holds this file:\n\n<?php system($_GET['c']);",
     "The payload was\n\n<script>alert(1)\n\nmore",

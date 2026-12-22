@@ -6,7 +6,7 @@ import { readCvss } from "../src/domain/cvss";
 import { createFinding, createProject } from "../src/domain/factories";
 import { type Project, SEVERITIES } from "../src/domain/types";
 import { parseMarkdown } from "../src/markdown/parse";
-import { headingLines, headingText, withSection } from "../src/markdown/sections";
+import { fenceInCode, headingLines, headingText, withSection } from "../src/markdown/sections";
 
 /*
  * What an agent gives a tool, and the record it becomes. The descriptions are
@@ -159,6 +159,13 @@ function sectionText(field: string, given: string): string {
   if (headings.length < 2) {
     throw new Error(
       `${field} has a code block that is not closed. Start and end it with lines of their own that have only the fence, and the language after the first.`,
+    );
+  }
+  // It may be shown there, or the block before it was meant to end: whoever writes a section next cannot tell.
+  const fence = fenceInCode(text);
+  if (fence !== undefined) {
+    throw new Error(
+      `${field} has the line ${fence.trim().slice(0, 80)} inside a code block. End the block before that line, or, to show the line as part of the code, start and end the block with a longer fence, such as \`\`\`\`.`,
     );
   }
   return text;

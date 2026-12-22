@@ -51,8 +51,10 @@ function fenceOf(text: string): { marks: string; info: string } | undefined {
 interface Fences {
   /** The lines where a code block starts. */
   starts: number[];
-  /** One of the blocks was not closed: the document ends in code, or another block starts within one. */
-  unclosed: boolean;
+  /** The document ends in a code block. */
+  open: boolean;
+  /** The first line in a block that would start another: the block shows it, or was not closed before it. */
+  inner: string | undefined;
 }
 
 /**
@@ -66,7 +68,7 @@ function eachProseLine(
 ): Fences {
   const starts: number[] = [];
   let open: string | null = null;
-  let unclosed = false;
+  let inner: string | undefined;
   for (const [line, text] of markdown.split("\n").entries()) {
     const fence = ignored?.has(line) ? undefined : fenceOf(text);
     if (open === null) {
@@ -75,12 +77,16 @@ function eachProseLine(
         starts.push(line);
       } else visit(text, line);
     } else if (fence?.marks.startsWith(open)) {
-      if (fence.info) unclosed = true;
+      if (fence.info) inner ??= text;
       else open = null;
     }
   }
-  return { starts, unclosed: unclosed || open !== null };
+  return { starts, open: open !== null, inner };
 }
+
+/** The first line of fenced code that would start a block of its own; undefined when there is none. */
+export const fenceInCode = (markdown: string): string | undefined =>
+  eachProseLine(markdown, () => {}).inner;
 
 /** A heading's text without its markup. An underscore inside a word is none. */
 export const headingText = (markup: string): string =>
@@ -114,24 +120,40 @@ export function headingLines(markdown: string): HeadingLine[] {
   return scanHeadings(markdown).headings;
 }
 
+/** How many open blocks are looked for. A tester types one at a time, and each costs a scan for every block. */
+const GUESSES = 5;
+
 /**
  * The same for whoever writes into a document that is being typed: a code
  * block that is not closed yet does not swallow the headings under it. Its
  * fence pairs with the next block's, so which one is open is not to be seen
  * from the fences: it is the one that hides the most headings, or else the last.
+ *
+ * Where every block does end, one that holds another fence may as well be whole
+ * and show it. It is, unless it hides headings that the document has nowhere else.
  */
 function headingLinesWhileTyped(markdown: string): HeadingLine[] {
   const ignored = new Set<number>();
-  for (;;) {
-    const { headings, starts, unclosed } = scanHeadings(markdown, ignored);
-    if (!unclosed) return headings;
+  let { headings, starts, open, inner } = scanHeadings(markdown);
+  for (let guess = 0; guess < GUESSES && (open || inner !== undefined); guess++) {
     const without = starts.map((line) => ({
       line,
-      count: scanHeadings(markdown, new Set([...ignored, line])).headings.length,
+      ...scanHeadings(markdown, new Set([...ignored, line])),
     }));
-    const open = without.reduce((a, b) => (b.count >= a.count ? b : a));
-    ignored.add(open.line);
+    const next = without.reduce((a, b) => (b.headings.length >= a.headings.length ? b : a));
+    if (!open && !findsOnlyNew(headings, next.headings)) break;
+    ignored.add(next.line);
+    ({ headings, starts, open, inner } = next);
   }
+  return headings;
+}
+
+/** Whether a guess finds headings that were hidden, and none that is there already. */
+function findsOnlyNew(seen: HeadingLine[], found: HeadingLine[]): boolean {
+  const lines = new Set(seen.map((h) => h.line));
+  const titles = new Set(seen.map((h) => h.title.toLowerCase()));
+  const hidden = found.filter((h) => !lines.has(h.line));
+  return hidden.length > 0 && hidden.every((h) => !titles.has(h.title.toLowerCase()));
 }
 
 /** A `##` heading of a document with the lines under it, or what comes before the first heading. */
