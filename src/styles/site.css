@@ -180,23 +180,7 @@
   }
 }
 
-/* The bar leaves as the page is read downwards and returns as it turns upwards.
-   It fades where it stands, lifting a little: its controls stay inside the
-   window, so the keyboard reaching one of them does not move the page. */
-.site-bar {
-  transition:
-    opacity 240ms var(--ease-out),
-    translate 240ms var(--ease-out);
-}
-.site-bar[data-away] {
-  opacity: 0;
-  translate: 0 -8px;
-  transition:
-    opacity 180ms var(--ease-enter),
-    translate 180ms var(--ease-enter);
-}
-
-/* Two bars that cross into the close control, in place. */
+/* The menu button's two bars cross into the close control, in place. */
 .menu-button > span {
   position: absolute;
   top: calc(50% - 1px);
@@ -224,23 +208,82 @@
   rotate: -45deg;
 }
 
-/* The menu is drawn down over the page from under the bar, as the page's pictures
-   are uncovered, and goes back up quicker; either can be turned round midway. */
+/* The keyboard's ring is drawn inside what it is on, in that thing's own ink:
+   it stays within its piece, and shows on the field's blue as on the page. */
+.site-bar :focus-visible {
+  outline-color: currentColor;
+  outline-offset: -2px;
+}
+
+/* The bar's one action is a block of the field's blue, a shade deeper under the pointer. */
+@media (hover: hover) {
+  .bar-action:hover {
+    background-color: color-mix(in oklab, rgb(var(--brand-field)) 86%, rgb(var(--brand-on-field)));
+  }
+}
+
+/* Over an open menu the bar's pieces give up their boxes and stand on the
+   sheet in its ink: each once the sheet is under it, and back at once as it goes. */
+.bar-piece {
+  transition:
+    background-color 80ms linear,
+    border-color 80ms linear,
+    color 80ms linear;
+}
+.site-bar[data-menu] .bar-piece {
+  border-color: transparent;
+  background-color: transparent;
+  color: rgb(var(--brand-on-field));
+  transition-duration: 60ms;
+  transition-delay: 70ms;
+}
+.site-bar[data-menu] .bar-piece:has(.menu-button) {
+  transition-delay: 0s;
+}
+.site-bar[data-menu] .menu-button {
+  background-color: rgb(var(--brand-on-field) / 0.1);
+}
+
+/* Behind the sheet the page gives way to its own colour, once the sheet
+   covers most of it, and is back before the sheet has gone. */
+.menu-back {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 100ms linear,
+    visibility 0s 100ms;
+}
+.site-bar[data-menu] .menu-back {
+  visibility: visible;
+  opacity: 1;
+  transition:
+    opacity 180ms linear 80ms,
+    visibility 0s;
+}
+
+/* The menu is a sheet that grows out of the menu button and shuts back into
+   it, quicker; either can be turned round midway. The button is 44px square
+   and sits 6px inside the sheet's top right corner. */
 .site-menu {
   visibility: hidden;
-  clip-path: inset(0 0 100% 0);
+  opacity: 0;
+  clip-path: inset(12px 12px calc(100% - 44px) calc(100% - 44px) round 6px);
   transition:
     clip-path 200ms var(--ease-enter),
+    opacity 80ms linear 120ms,
     visibility 0s 200ms;
 }
 .site-menu[data-open] {
   visibility: visible;
-  clip-path: inset(0 0 0 0);
+  opacity: 1;
+  clip-path: inset(0 round 12px);
   transition:
-    clip-path 320ms var(--ease-out),
+    clip-path 340ms var(--ease-out),
+    opacity 0s,
     visibility 0s;
 }
-/* Its lines step up into place one after another; on the way out they go with it. */
+/* Its lines step up into place one after another, once the sheet is under
+   them; on the way out they go with it. */
 .site-menu li:nth-child(2) {
   --step: 1;
 }
@@ -260,31 +303,27 @@
   opacity: 0;
   translate: 0 14px;
   transition:
-    opacity 200ms var(--ease-enter),
+    opacity 100ms linear,
     translate 0s 200ms;
 }
 .site-menu[data-open] .menu-step {
   opacity: 1;
   translate: 0 0;
   transition:
-    opacity 280ms var(--ease-out) calc(40ms + var(--step, 0) * 35ms),
-    translate 280ms var(--ease-out) calc(40ms + var(--step, 0) * 35ms);
+    opacity 300ms var(--ease-out) calc(90ms + var(--step, 0) * 40ms),
+    translate 300ms var(--ease-out) calc(90ms + var(--step, 0) * 40ms);
 }
-/* With reduced motion nothing travels: the menu and its lines fade. */
+/* With reduced motion nothing travels: the sheet and its lines fade. */
 @media (prefers-reduced-motion: reduce) {
-  .site-menu {
-    clip-path: none;
-    opacity: 0;
+  .site-menu,
+  .site-menu[data-open] {
+    clip-path: inset(0 round 12px);
     transition:
       opacity 160ms linear,
       visibility 0s 160ms;
   }
   .site-menu[data-open] {
-    clip-path: none;
-    opacity: 1;
-    transition:
-      opacity 160ms linear,
-      visibility 0s;
+    transition-delay: 0s;
   }
   .menu-step {
     translate: none;

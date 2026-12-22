@@ -1,13 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
+import { newProject } from "./helpers";
 
 /** The landing page scrolls inside its own frame, not the window. */
 const scroller = (page: Page) => page.locator("[data-scroller]");
 const scrolled = (page: Page) => scroller(page).evaluate((el) => Math.round(el.scrollTop));
 const mark = (page: Page) =>
   page.getByRole("banner").getByRole("link", { name: "Findingsmith, home" });
-/** The bar is in sight, or has left the page to its reader. */
-const barShows = (page: Page, shows: boolean) =>
-  expect(page.getByRole("banner")).toHaveCSS("opacity", shows ? "1" : "0");
+/** The field's blue, and the ink that is set on it. */
+const FIELD = "rgb(41, 163, 255)";
+const ON_FIELD = "rgb(6, 22, 40)";
 const menu = (page: Page) => page.getByRole("dialog", { name: "Menu" });
 const menuButton = (page: Page) => page.getByRole("banner").getByRole("button", { name: "Menu" });
 
@@ -19,45 +20,50 @@ async function open(page: Page, width = 1440) {
   await page.mouse.move(width / 2, 450);
 }
 
-test("the bar leaves as the page is read down, returns as it turns up, and stays while in use", async ({
-  page,
-}) => {
+test("the bar stays where it is while the page is read, down and up", async ({ page }) => {
   await open(page);
-  await page.mouse.wheel(0, 600);
-  await barShows(page, false);
-  // Gone, it is not in the pointer's way: the page under it takes the click.
-  const under = await mark(page).evaluate((el) => {
-    const box = el.getBoundingClientRect();
-    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    return Boolean(hit?.closest("main"));
-  });
-  expect(under).toBe(true);
-  await page.mouse.wheel(0, -100);
-  await barShows(page, true);
-
-  // The pointer on it holds it, and so does the keyboard in it.
-  await mark(page).hover();
-  await page.mouse.wheel(0, 600);
+  const top = async () => (await mark(page).boundingBox())?.y;
+  const before = await top();
+  await page.mouse.wheel(0, 1500);
+  await expect.poll(() => scrolled(page)).toBe(1500);
+  expect(await top()).toBe(before);
+  await expect(mark(page)).toBeInViewport({ ratio: 1 });
+  await page.mouse.wheel(0, -400);
   await expect.poll(() => scrolled(page)).toBe(1100);
-  await barShows(page, true);
-  await page.mouse.move(720, 450);
-  await mark(page).focus();
-  await page.mouse.wheel(0, 600);
-  await expect.poll(() => scrolled(page)).toBe(1700);
-  await barShows(page, true);
+  expect(await top()).toBe(before);
 });
 
-test("with reduced motion the bar stays where it is", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  // Once the page is as long as it gets.
-  await expect(page.getByRole("heading", { name: "Questions" })).toBeAttached();
-  await page.mouse.move(720, 450);
-  await page.mouse.wheel(0, 600);
-  await expect.poll(() => scrolled(page)).toBe(600);
-  // Long enough for it to have gone, had it been going.
-  await page.waitForTimeout(500);
-  await barShows(page, true);
+test("the bar is three pieces with the page between them, at every width that shows its links", async ({
+  page,
+}) => {
+  await newProject(page);
+  for (const width of [768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const header = page.getByRole("banner");
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await expect(header.getByRole("link", { name: "Projects" })).toBeVisible();
+    const boxes = [];
+    for (const piece of [
+      mark(page),
+      nav,
+      header.getByRole("button", { name: "New project" }).locator("xpath=.."),
+    ]) {
+      await expect(piece).toBeInViewport({ ratio: 1 });
+      boxes.push(await piece.boundingBox());
+    }
+    const [name, parts, actions] = boxes;
+    if (!name || !parts || !actions) throw new Error("a piece of the bar has no box");
+    // In that order, on one line, each clear of the next.
+    expect(parts.x - (name.x + name.width)).toBeGreaterThanOrEqual(8);
+    expect(actions.x - (parts.x + parts.width)).toBeGreaterThanOrEqual(8);
+    expect(new Set(boxes.map((box) => box && box.y + box.height / 2)).size).toBe(1);
+    // Nothing reaches past the window's side.
+    expect(
+      await scroller(page).evaluate((el) => el.scrollWidth - el.clientWidth),
+      `at ${width}px`,
+    ).toBe(0);
+  }
 });
 
 test("the keyboard finds the skip link in sight, and the bar after it, wherever the page has been read to", async ({
@@ -66,60 +72,38 @@ test("the keyboard finds the skip link in sight, and the bar after it, wherever 
   await open(page);
   await page.mouse.wheel(0, 1500);
   await expect.poll(() => scrolled(page)).toBe(1500);
-  await barShows(page, false);
   await page.keyboard.press("Tab");
   const skip = page.getByRole("button", { name: "Skip to content" });
   await expect(skip).toBeFocused();
   await expect(skip).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Tab");
   await expect(mark(page)).toBeFocused();
-  await barShows(page, true);
   // Reaching it has not moved the page.
   expect(await scrolled(page)).toBe(1500);
 });
 
-test("the bar's highlight goes to the link under the pointer and rests on the part being read", async ({
+test("a link under the pointer is a block of the field's blue in its ink, and the part being read is marked", async ({
   page,
 }) => {
   await open(page);
   const nav = page.getByRole("navigation", { name: "Main" });
-  /** The link the highlight is drawn behind, or null while it does not show. */
-  const lit = () =>
-    nav.evaluate((el) => {
-      const light = el.querySelector("span[aria-hidden]");
-      if (!light || getComputedStyle(light).opacity !== "1") return null;
-      // It is as wide as the group and cut down to one link: top, right, bottom, left.
-      const [, right, , left] = getComputedStyle(light).clipPath.match(/[\d.]+(?=px)/g) ?? [];
-      const box = light.getBoundingClientRect();
-      const [from, to] = [box.left + Number(left), box.right - Number(right)];
-      const under = [...el.querySelectorAll("a")].find((link) => {
-        const at = link.getBoundingClientRect();
-        return Math.abs(at.left - from) < 0.5 && Math.abs(at.right - to) < 0.5;
-      });
-      return under?.textContent ?? "between links";
-    });
   const link = (name: string) => nav.getByRole("link", { name, exact: true });
-  const away = () => page.mouse.move(720, 450);
 
-  expect(await lit()).toBeNull();
+  await expect(link("Library")).not.toHaveCSS("background-color", FIELD);
   await link("Library").hover();
-  await expect.poll(lit).toBe("Library");
-  await away();
-  await expect.poll(lit).toBeNull();
+  await expect(link("Library")).toHaveCSS("background-color", FIELD);
+  await expect(link("Library")).toHaveCSS("color", ON_FIELD);
+  await page.mouse.move(720, 450);
+  await expect(link("Library")).not.toHaveCSS("background-color", FIELD);
 
+  await expect(nav.locator("[aria-current]")).toHaveCount(0);
   await link("Report").click();
-  await expect(link("Report")).toHaveAttribute("aria-current", "location");
-  // Once the page is there: on the way, only the pointer keeps the bar.
   await expect(page.locator("#report")).toBeFocused();
-  await away();
-  await expect.poll(lit).toBe("Report");
-  await link("FAQ").hover();
-  await expect.poll(lit).toBe("FAQ");
-  await away();
-  await expect.poll(lit).toBe("Report");
-  // The keyboard moves it as the pointer does.
-  await link("Features").focus();
-  await expect.poll(lit).toBe("Features");
+  await expect(nav.locator("[aria-current]")).toHaveText("Report");
+  // The mark is the brand's pixel before the name, and only the part being read shows it.
+  const pixel = (name: string) => link(name).locator("span[aria-hidden]");
+  await expect(pixel("Report")).toHaveCSS("opacity", "1");
+  await expect(pixel("FAQ")).toHaveCSS("opacity", "0");
 });
 
 test("on a phone the bar holds the name, the action and a menu button a thumb can hit", async ({
@@ -145,12 +129,18 @@ test("on a phone the bar holds the name, the action and a menu button a thumb ca
     expect(button.x).toBeGreaterThanOrEqual(action.x + action.width);
     expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(44);
 
-    // What holds them sits evenly between the window's sides, and the button as far from its side as from its top.
-    const bar = await mark(page).locator("xpath=..").boundingBox();
+    // The two pieces that hold them sit as far from the window's sides as from its top, and the
+    // button as far inside its piece on the right as from the piece's top.
+    const left = await mark(page).boundingBox();
+    const right = await menuButton(page).locator("xpath=..").boundingBox();
     const room = await scroller(page).evaluate((el) => el.clientWidth);
-    if (!bar) throw new Error("the bar has no box");
-    expect({ left: bar.x, right: room - bar.x - bar.width }).toEqual({ left: 8, right: 8 });
-    expect(bar.x + bar.width - button.x - button.width).toBe(button.y - bar.y);
+    if (!left || !right) throw new Error("a piece of the bar has no box");
+    expect({ left: left.x, right: room - right.x - right.width, top: left.y }).toEqual({
+      left: 16,
+      right: 16,
+      top: 16,
+    });
+    expect(right.x + right.width - button.x - button.width).toBe(button.y - right.y);
     // The bar's parts are not shown on a phone: the menu has them.
     await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
   }
@@ -173,6 +163,15 @@ test("the menu covers the page and keeps the keyboard and the wheel to itself un
   // The control that shuts it is where the one that opened it was. Measured from the page's
   // right edge: a headless browser hides the scrollbar but keeps its room under a held page.
   expect(await fromRight(page)).toEqual(before);
+  // It is a sheet of the field's blue, 12px inside the window, with the bar's mark still on it.
+  const sheet = await menu(page).boundingBox();
+  const room = await scroller(page).evaluate((el) => ({ w: el.clientWidth, h: el.clientHeight }));
+  expect(sheet).toEqual({ x: 12, y: 12, width: room.w - 24, height: room.h - 24 });
+  await expect(menu(page)).toHaveCSS("background-color", FIELD);
+  await expect(menu(page)).toHaveCSS("clip-path", "inset(0px round 12px)");
+  await expect(mark(page)).toBeInViewport({ ratio: 1 });
+  await expect(mark(page)).toHaveCSS("color", ON_FIELD);
+  await expect(menu(page).getByRole("link", { name: "Features" })).toHaveCSS("color", ON_FIELD);
   await expect(menu(page).getByRole("link", { name: "Features" })).toBeFocused();
   for (const part of ["Features", "Library", "Report", "FAQ"]) {
     await expect(menu(page).getByRole("link", { name: part })).toBeInViewport({ ratio: 1 });
@@ -181,7 +180,7 @@ test("the menu covers the page and keeps the keyboard and the wheel to itself un
     ratio: 1,
   });
 
-  // Tab goes round the menu and the bar above it, both ways, and never into the page behind.
+  // Tab goes round the menu and the bar it stands in, both ways, and never into the page behind.
   const stops = new Set<string>();
   for (const key of [...Array(11).fill("Tab"), ...Array(11).fill("Shift+Tab")]) {
     await page.keyboard.press(key);
@@ -189,14 +188,14 @@ test("the menu covers the page and keeps the keyboard and the wheel to itself un
       const el = document.activeElement;
       return {
         name: el?.getAttribute("aria-label") ?? el?.textContent ?? "",
-        held: Boolean(el?.closest("header, [role=dialog]")),
+        held: Boolean(el?.closest("header")),
       };
     });
     expect(stop.held, `the keyboard stopped on "${stop.name}"`).toBe(true);
     stops.add(stop.name);
   }
   expect([...stops]).toEqual(
-    expect.arrayContaining(["Menu", "Findingsmith, home", "New project", "04FAQ"]),
+    expect.arrayContaining(["Menu", "Findingsmith, home", "New project", "FAQ"]),
   );
 
   // The page behind holds still under the wheel and the keys.
@@ -227,8 +226,6 @@ test("a link in the menu shuts it and goes to its part, which the menu then mark
   // The keyboard carries on from the part it went to.
   await expect(page.locator("#report")).toBeFocused();
 
-  // The way down took the bar; the first move up brings it back.
-  await page.mouse.wheel(0, -60);
   await menuButton(page).click();
   await expect(menu(page).locator("[aria-current]")).toHaveText(/Report/);
 });

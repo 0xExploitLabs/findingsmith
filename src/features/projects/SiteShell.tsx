@@ -91,7 +91,7 @@ function useCurrentPart(scroller: RefObject<HTMLElement | null>, on: boolean): P
 }
 
 /**
- * The frame both site pages share: the floating bar, its menu, the footer, and a
+ * The frame both site pages share: the bar and its menu, the footer, and a
  * page-wide drop target for project files. The wheel is eased; everything
  * else scrolls natively.
  */
@@ -154,11 +154,11 @@ export function SiteShell({
     // biome-ignore lint/a11y/useKeyWithClickEvents: the click is a link's own, caught here to ease the scroll; the link answers the keyboard
     <div
       ref={scroller}
-      // The header floats over the page: keep focused and linked-to targets clear of it.
+      // The bar stays over the page: keep focused and linked-to targets clear of it.
       data-scroller=""
       tabIndex={-1}
       className={cx(
-        "relative h-full scroll-pt-[calc(var(--site-bar)+8px)] outline-none [--site-bar:68px] md:[--site-bar:72px]",
+        "relative h-full scroll-pt-[calc(var(--site-bar)+8px)] outline-none [--site-bar:72px]",
         // Under an open menu the page cannot be scrolled, and keeps its scrollbar's room so nothing shifts.
         menuOpen ? "overflow-y-hidden [scrollbar-gutter:stable]" : "overflow-y-auto",
       )}
@@ -189,10 +189,10 @@ export function SiteShell({
             onClick={() => main.current?.focus()}
             className={siteButton(
               "soft",
-              // Unseen where it stands, over the mark in the bar, until the keyboard reaches it. Like the
+              // Unseen where it stands, over the bar's mark, until the keyboard reaches it. Like the
               // bar's controls it sits inside the page's scroll padding and gives it back, so reaching it
               // does not move the page.
-              "pointer-events-none absolute top-[18px] left-[max(2.25rem,calc(50%-584px))] scroll-mt-[calc(-1*var(--site-bar)-8px)] opacity-0 shadow-float focus-visible:pointer-events-auto focus-visible:opacity-100 max-md:top-4 max-md:left-4",
+              "pointer-events-none absolute top-[19px] left-[max(27px,calc(50%-593px))] scroll-mt-[calc(-1*var(--site-bar)-8px)] opacity-0 shadow-float focus-visible:pointer-events-auto focus-visible:opacity-100 max-md:top-[22px] max-md:left-[22px]",
               "sm",
             )}
           >
@@ -203,23 +203,23 @@ export function SiteShell({
           current={current}
           part={part}
           projectCount={projectCount}
-          scroller={scroller}
           bar={bar}
           menuOpen={menuOpen}
           menuButton={menuButton}
           onMenu={() => setMenuOpen((open) => !open)}
           onNewProject={onNewProject}
-        />
-        {current === "home" ? (
-          <SiteMenu
-            open={menuOpen}
-            part={part}
-            projectCount={projectCount}
-            bar={bar}
-            onClose={closeMenu}
-            onNewProject={onNewProject}
-          />
-        ) : null}
+        >
+          {current === "home" ? (
+            <SiteMenu
+              open={menuOpen}
+              part={part}
+              projectCount={projectCount}
+              bar={bar}
+              onClose={closeMenu}
+              onNewProject={onNewProject}
+            />
+          ) : null}
+        </SiteBar>
         {/* The page behind an open menu is out of the keyboard's and a screen reader's reach. */}
         <main ref={main} tabIndex={-1} inert={menuOpen} className="flex-1 outline-none">
           {children}
