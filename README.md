@@ -1,6 +1,6 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.png">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/0xExploitLabs/findingsmith/main/docs/banner-dark.png">
     <img src="docs/banner-light.png" alt="Findingsmith: pentest reports, written like notes" width="100%">
   </picture>
 </p>
@@ -14,7 +14,7 @@ It is for penetration testers who write their own reports.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/workspace-dark.png">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/0xExploitLabs/findingsmith/main/docs/workspace-dark.png">
     <img src="docs/workspace.png" alt="A finding open in Findingsmith: the write-up under its title, and its severity, status and affected assets beside it" width="100%">
   </picture>
 </p>
@@ -44,7 +44,7 @@ Read https://findingsmith.0xexploitlabs.org/agent-setup/prompt.md and follow its
 To set it up by hand, add a local MCP server named `findingsmith` that starts with this command:
 
 ```sh
-npx -y @0xexploitlabs/findingsmith mcp
+npx --fetch-retries=0 -y @0xexploitlabs/findingsmith@latest mcp
 ```
 
 Then ask for a report:
@@ -105,4 +105,4 @@ The code is licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-
 
 The fonts keep their own licenses.
 [JetBrains Mono](LICENSES/OFL-1.1-JetBrainsMono.txt), [Noto Sans](LICENSES/OFL-1.1-NotoSans.txt), Geist and Instrument Serif are under the SIL Open Font License 1.1.
-0x Sans, used in the PDF only, is the brand typeface of [0xExploitLabs](https://0xexploitlabs.org) and is not covered by the code license.
+0x Sans, used in the PDF and for the report pages shown on the site, is the brand typeface of [0xExploitLabs](https://0xexploitlabs.org) and is not covered by the code license.
