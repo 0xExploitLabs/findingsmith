@@ -9,7 +9,7 @@ import { registerFonts } from "./theme";
 
 async function loadImage(id: string): Promise<PdfImage | null> {
   const asset = await getAsset(id);
-  if (!asset) return null;
+  if (!asset || !(asset.width > 0 && asset.height > 0)) return null;
   return { src: await blobToDataUrl(asset.blob), width: asset.width, height: asset.height };
 }
 
