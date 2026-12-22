@@ -32,7 +32,7 @@ import {
 } from "../../ui/primitives";
 import { countSeverities } from "../../ui/SeverityMix";
 import { toast } from "../../ui/toast";
-import { SiteShell, siteButton } from "./SiteShell";
+import { SiteShell } from "./SiteShell";
 import {
   duplicateProject,
   type ProjectRow,
@@ -41,6 +41,7 @@ import {
   useProjectActions,
   useProjects,
 } from "./shared";
+import { siteButton } from "./site";
 import { useOpenChecks } from "./useOpenChecks";
 
 type SortKey = "name" | "client" | "edited";

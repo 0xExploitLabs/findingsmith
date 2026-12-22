@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { APP_NAME, REPO_URL } from "../../brand";
 import { PixelCorner } from "../../ui/motion";
 import { Cicada } from "../../ui/Wordmark";
-import { siteButton } from "../projects/SiteShell";
+import { siteButton } from "../projects/site";
 import { reveal } from "./motion";
 import { Lines, PAGE, SectionHead } from "./Section";
 

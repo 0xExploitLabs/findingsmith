@@ -133,7 +133,7 @@ export function ReportRun() {
         <div
           className={cx(
             "overflow-x-clip",
-            pinned ? "sticky top-0 flex h-svh items-center pt-[68px]" : "py-16 sm:py-20",
+            pinned ? "sticky top-0 flex h-svh items-center pt-(--site-bar)" : "py-16 sm:py-20",
           )}
         >
           {/* On a wide window the words stand beside the pages; on a narrow one the pages come between the heading and the list. */}

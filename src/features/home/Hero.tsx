@@ -1,7 +1,7 @@
 import { FileUp, Plus } from "lucide-react";
 import { useRef } from "react";
 import { PixelField } from "../../ui/PixelField";
-import { siteButton } from "../projects/SiteShell";
+import { siteButton } from "../projects/site";
 import { HeroDemo } from "./demo/HeroDemo";
 import { useHeroEntrance } from "./motion";
 import { Lines, PAGE } from "./Section";
@@ -29,7 +29,7 @@ export function Hero({
     <section
       ref={root}
       aria-labelledby="hero-title"
-      className="relative -mt-[68px] overflow-x-clip"
+      className="relative -mt-(--site-bar) overflow-x-clip"
     >
       {/* The cloud ends behind the app, so the page below it starts on a clear ground. */}
       <div className="absolute inset-x-0 top-0 bottom-[28%] max-sm:bottom-[12%]">
