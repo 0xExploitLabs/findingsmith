@@ -15,6 +15,8 @@ interface Toast {
 export interface ToastAction {
   label: string;
   run: () => void;
+  /** Called when the toast goes with the action not taken: it ran out, was pushed out or was taken away. */
+  missed?: () => void;
 }
 
 let toasts: Toast[] = [];
@@ -24,24 +26,37 @@ const emit = () => {
   for (const l of listeners) l();
 };
 
-export function toast(message: string, tone: Toast["tone"] = "ok", action?: ToastAction): void {
+/** Takes a toast off the page. Its action is told when it was not taken. */
+function remove(id: number, taken = false): void {
+  const gone = toasts.find((t) => t.id === id);
+  if (!gone) return;
+  toasts = toasts.filter((t) => t !== gone);
+  emit();
+  if (!taken) gone.action?.missed?.();
+}
+
+/** Shows a toast, and returns the way to take it away before its time. */
+export function toast(
+  message: string,
+  tone: Toast["tone"] = "ok",
+  action?: ToastAction,
+): () => void {
   const id = next++;
   // Three at most: a burst of actions should not bury the page under its receipts.
-  toasts = [...toasts.slice(-2), { id, message, tone, action }];
+  for (const old of toasts.slice(0, -2)) remove(old.id);
+  toasts = [...toasts, { id, message, tone, action }];
   emit();
   setTimeout(
     () => {
       toasts = toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t));
       emit();
       // Gone once its exit has played: the same length as --dur-micro.
-      setTimeout(() => {
-        toasts = toasts.filter((t) => t.id !== id);
-        emit();
-      }, 120);
+      setTimeout(() => remove(id), 120);
     },
     // One with an action stays long enough to reach it.
     tone === "error" || action ? 6000 : 3200,
   );
+  return () => remove(id);
 }
 
 export function Toaster() {
@@ -78,9 +93,8 @@ export function Toaster() {
             <button
               type="button"
               onClick={() => {
+                remove(t.id, true);
                 t.action?.run();
-                toasts = toasts.filter((x) => x.id !== t.id);
-                emit();
               }}
               className="pointer-events-auto -my-1 -mr-2 ml-1 h-control-sm shrink-0 rounded-control px-2 font-medium text-accent transition-colors duration-(--dur-press) hover:bg-hover"
             >

@@ -98,8 +98,7 @@ export function ProjectHome({
   }, [ordered, lacking, filter]);
 
   const shownIds = useMemo(() => shown.map((f) => f.id), [shown]);
-  const allIds = useMemo(() => findings.map((f) => f.id), [findings]);
-  const selection = useSelection(shownIds, allIds);
+  const selection = useSelection(shownIds);
 
   const head = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLElement>(null);

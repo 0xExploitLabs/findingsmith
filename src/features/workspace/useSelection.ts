@@ -2,23 +2,23 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 /**
  * Which rows of a list are ticked. `shown` is the list as it stands on
- * screen, in its order: a range is what lies between two of its rows, and
- * only its rows count as selected. `all` is every row there is, shown or
- * not: one that is gone from it is forgotten, so bringing it back does not
- * bring its tick back.
+ * screen, in its order: a range is what lies between two of its rows. Only a
+ * row on screen holds a tick. One that a filter hides or a delete removes
+ * lets go of it, and does not get it back when it returns.
  */
-export function useSelection(shown: readonly string[], all: readonly string[]) {
+export function useSelection(shown: readonly string[]) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   /** The row ticked or cleared last: where a range starts. */
   const anchor = useRef<string | null>(null);
 
   useEffect(() => {
     setTicked((prev) => {
-      const kept = all.filter((id) => prev.has(id));
+      const kept = shown.filter((id) => prev.has(id));
       return kept.length === prev.size ? prev : new Set(kept);
     });
-  }, [all]);
+  }, [shown]);
 
+  // Until that has run, a tick on a row that just left does not count.
   const selected = useMemo(() => shown.filter((id) => ticked.has(id)), [shown, ticked]);
 
   return {

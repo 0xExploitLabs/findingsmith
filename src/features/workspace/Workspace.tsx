@@ -233,6 +233,8 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
       body: `“${project.name || "Untitled project"}”, its ${plural(findings.length, "finding")} and all screenshots will be removed from this browser. Export it first if you may need it again.`,
       action: "Delete project",
       onConfirm: async () => {
+        // Nothing is left waiting to be written: a late save would bring the project back.
+        await ws.flush();
         await db.deleteProject(project.id);
         navigate({ name: "projects" }, true);
         toast("Project deleted");
@@ -257,12 +259,8 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
         : `${listed} will be removed from the project. The other findings keep their IDs.`,
       action: one ? "Delete finding" : `Delete ${ids.length} findings`,
       onConfirm: async () => {
-        const gone = await ws.removeFindings(ids);
+        await ws.removeFindings(ids);
         then?.();
-        toast(one ? "Finding deleted" : `${ids.length} findings deleted`, "ok", {
-          label: "Undo",
-          run: () => void ws.restoreFindings(gone),
-        });
       },
     });
   };
