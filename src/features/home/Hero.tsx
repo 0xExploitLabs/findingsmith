@@ -1,6 +1,7 @@
 import { FileUp, Plus } from "lucide-react";
 import { useRef } from "react";
 import { PixelField } from "../../ui/PixelField";
+import { AgentSetup } from "../agent-setup/AgentSetup";
 import { siteButton } from "../projects/site";
 import { HeroDemo } from "./demo/HeroDemo";
 import { useHeroEntrance } from "./motion";
@@ -65,6 +66,9 @@ export function Hero({
             <FileUp aria-hidden="true" />
             Import project file
           </button>
+        </div>
+        <div data-hero="rise" className="mt-4 max-sm:w-full max-sm:max-w-[300px]">
+          <AgentSetup className="max-sm:w-full max-sm:px-0" />
         </div>
         <ul
           data-hero="rise"

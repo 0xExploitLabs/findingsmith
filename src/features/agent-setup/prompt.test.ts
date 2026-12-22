@@ -7,7 +7,7 @@ const file = new URL(`public${SETUP_PATH}`, root);
 const page = () => readFileSync(file, "utf8");
 
 /** What every agent is told to start. */
-const SERVER = { command: "npx", args: ["-y", "findingsmith", "mcp"] };
+const SERVER = { command: "npx", args: ["-y", "@0xexploitlabs/findingsmith", "mcp"] };
 
 describe("the setup sentence", () => {
   it("is one line that points at a page the site has", () => {
