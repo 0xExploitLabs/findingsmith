@@ -23,10 +23,15 @@ export function givenIds() {
 
     /**
      * Why nothing was written: `ref` is not the ID of the finding the agent
-     * means. `findings` are the IDs as they are now, which it learns by this.
+     * means, which is `meant`. `findings` are the IDs as they are now, which it
+     * learns by this.
      */
-    learn(projectId: string, ref: string, findings: FindingName[]): string {
-      const meant = inReport(projectId).get(ref.toLowerCase());
+    learn(
+      projectId: string,
+      ref: string,
+      meant: string | undefined,
+      findings: FindingName[],
+    ): string {
       if (!meant) {
         const now = findings.find((f) => f.ref.toLowerCase() === ref.toLowerCase());
         if (!now) {
