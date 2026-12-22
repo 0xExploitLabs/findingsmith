@@ -173,14 +173,18 @@ test("the wheel is eased: the page glides the whole distance instead of jumping"
   await page.goto("/");
   // Once the first screen has arrived, and the code that eases the wheel with it.
   await expect(scroller(page)).toHaveClass(/lenis/);
+  // The page notes its own steps: asked from here, a slow machine answers after the glide.
+  const steps = await scroller(page).evaluateHandle((el) => {
+    const seen: number[] = [];
+    el.addEventListener("scroll", () => seen.push(Math.round(el.scrollTop)));
+    return seen;
+  });
   await page.mouse.move(700, 450);
   await page.mouse.wheel(0, 600);
-  // A frame later it is on its way, and it ends exactly where the wheel sent it.
-  const early = await scroller(page).evaluate(
-    (el) => new Promise<number>((done) => requestAnimationFrame(() => done(el.scrollTop))),
-  );
-  expect(early).toBeLessThan(600);
+  // It is seen on its way, and it ends exactly where the wheel sent it.
   await expect.poll(() => scroller(page).evaluate((el) => Math.round(el.scrollTop))).toBe(600);
+  const onTheWay = (await steps.jsonValue()).filter((top) => top > 0 && top < 600);
+  expect(onTheWay.length).toBeGreaterThan(1);
 
   // The keyboard scrolls natively, with no click in the page first, and the wheel carries on from where the keys left it.
   await expect(page.getByRole("heading", { name: "Questions" })).toBeAttached();
