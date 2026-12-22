@@ -2,8 +2,8 @@
 export function htmlAsText(html: string): string {
   return html
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<[^>]+>/g, "")
+    .split(/<!--[\s\S]*?-->|<[^>]+>/)
+    .join("")
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
