@@ -165,6 +165,28 @@ test("text that arrives leaves the selection, its place on screen and Undo alone
   await expect(writeUp(page)).toContainText("Above");
 });
 
+test("an asset that is being typed stays as it is while an agent writes", async ({
+  page,
+  computer,
+}) => {
+  const { write } = await shared(page, computer);
+  const asset = (n: number) => page.getByLabel(`Affected asset ${n}`);
+  const assets = async () => (await computer.stored())[0]?.assets;
+  await asset(1).fill("https://a.example");
+  await page.getByRole("button", { name: "Add asset" }).click();
+  await saved(page);
+  await write("Impact", "The agent's.");
+  await expect(writeUp(page)).toContainText("The agent's.");
+  await expect(asset(2)).toBeFocused();
+  await page.keyboard.type("https://b.example/a ");
+  await expect.poll(assets).toEqual(["https://a.example", "https://b.example/a"]);
+  await saved(page);
+  await write("References", "- One");
+  await expect(writeUp(page)).toContainText("One");
+  await page.keyboard.type("page");
+  await expect.poll(assets).toEqual(["https://a.example", "https://b.example/a page"]);
+});
+
 test("two tabs and an agent in one finding keep the text of all three", async ({
   page,
   context,
