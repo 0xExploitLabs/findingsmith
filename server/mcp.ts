@@ -278,16 +278,18 @@ export function createMcpServer(link: LocalLink, home: string, version: string):
       const { title, text: written } = draftSection(input);
       const projectId = reportId(project_id);
       const ask = { projectId, ref: finding_id, title, text: written, revision };
+      // Now, since a call before this one may learn new IDs, which this one was not sent with.
+      let findingId = given.meantBy(projectId, finding_id);
       const answer = await inTurn(() => {
-        // Read in its turn: the call before this one may have learned a new ID.
-        const findingId = given.meantBy(projectId, finding_id);
+        // Sent together with the add_finding that gives the ID.
+        findingId ??= given.meantBy(projectId, finding_id);
         return link.call("writeSection", { ...ask, findingId }, callerOf(ctx));
       });
       switch (answer.kind) {
         case "noProject":
           throw noProject(project_id);
         case "otherFinding":
-          throw new Error(given.learn(projectId, finding_id, answer.findings));
+          throw new Error(given.learn(projectId, finding_id, findingId, answer.findings));
         case "taken":
           throw new Error(
             [

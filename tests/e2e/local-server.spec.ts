@@ -174,6 +174,29 @@ test("an agent never writes in another finding than the one it was given", async
   expect(await bodyOf("Verbose banner")).toContain("names its version");
   expect(await bodyOf("SQL injection")).toContain("injectable");
 
+  // Sent together after they changed again: both were written with the old ones in mind.
+  await agent.call("add_finding", { project_id, title: "Open redirect", rating: "Medium" });
+  await page.getByRole("button", { name: "Project actions" }).click();
+  await page.getByRole("menuitem", { name: /Renumber/ }).click();
+  await page
+    .getByRole("alertdialog")
+    .or(page.getByRole("dialog"))
+    .getByRole("button", { name: /Renumber/ })
+    .click();
+  await expect
+    .poll(async () => (await computer.stored()).find((f) => f.title === "Open redirect")?.number)
+    .toBe(2);
+  const impact = (finding_id: string, text: string) =>
+    agent.call("write_section", { project_id, finding_id, section: "Impact", text });
+  const [redirect, banner] = await Promise.all([
+    impact("F-003", "Users can be sent to another site."),
+    impact("F-002", "The version is shown."),
+  ]);
+  expect(redirect.text).toContain('is F-002 "Open redirect" now');
+  expect(banner.text).toContain('is F-003 "Verbose banner" now');
+  expect([redirect.isError, banner.isError]).toEqual([true, true]);
+  expect(await bodyOf("Open redirect")).not.toContain("The version is shown.");
+
   // One that was given nothing in this session first hears which finding it is.
   const other = await computer.agent();
   const section = { project_id, finding_id: "F-001", section: "Impact", text: "Bad." };
