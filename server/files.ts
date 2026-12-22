@@ -8,7 +8,8 @@ import { isId } from "./records";
 const FOLDER = 0o700;
 const FILE = 0o600;
 
-const isCode = (error: unknown, ...codes: string[]): boolean =>
+/** Whether the system gave one of these reasons for an error. */
+export const isCode = (error: unknown, ...codes: string[]): boolean =>
   error instanceof Error && "code" in error && codes.includes(String(error.code));
 
 export const isMissing = (error: unknown): boolean => isCode(error, "ENOENT");

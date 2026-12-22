@@ -52,9 +52,11 @@ export async function openStore(home: string) {
   const library = join(home, "library");
   const tmp = join(home, "tmp");
 
-  // Whatever is in there, a crash cut off.
-  await rm(tmp, { recursive: true, force: true });
   for (const folder of [home, projects, library, tmp]) await makeFolder(folder);
+  // What a crash cut off. Only names given here: the folder may have been its owner's before.
+  for (const name of (await namesIn(tmp)).filter(records.isId)) {
+    await rm(join(tmp, name), { recursive: true, force: true });
+  }
 
   const folderOf = (projectId: string) => join(projects, checked(projectId));
   const projectFile = (id: string) => join(folderOf(id), "project.json");

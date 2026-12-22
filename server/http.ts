@@ -1,16 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod";
-import {
-  type Answer,
-  type Ask,
-  type LocalCall,
-  type LocalEvent,
-  TAB_HEADER,
-} from "../src/data/localApi";
-import { PROPERTIES, SEVERITIES } from "../src/domain/types";
+import { type LocalCall, type LocalEvent, TAB_HEADER } from "../src/data/localApi";
+import { createCalls, LIMIT, MB } from "./calls";
 import { Unreadable } from "./files";
-import * as records from "./records";
 import { proofOf, same } from "./secret";
 import { openSite } from "./site";
 import { Refused, type Store } from "./store";
@@ -23,10 +16,6 @@ const IDLE = 30 * MINUTE;
 /** Often enough that neither end takes a quiet stream for a dead one. */
 const HEARTBEAT = 30_000;
 
-const MB = 1024 * 1024;
-/** The size limits of a request's body: one record or a few, an image, a whole project with its images. */
-const LIMIT = { records: 16 * MB, image: 64 * MB, project: 256 * MB };
-
 /** An answer that is not the one asked for, in words for whoever asked. */
 class Failure extends Error {
   constructor(
@@ -35,13 +24,6 @@ class Failure extends Error {
   ) {
     super(message);
   }
-}
-
-interface Handler<K extends LocalCall> {
-  ask: z.ZodType<Ask<K>>;
-  limit?: number;
-  /** `by` is the tab that asks; null for an agent. */
-  run(ask: Ask<K>, by: string | null): Promise<Answer<K>>;
 }
 
 export interface LocalServerOptions {
@@ -89,142 +71,15 @@ export async function createLocalServer({
   /** Until then a tab that a code was made for is on its way, unless it has come. */
   let tabExpected = 0;
 
-  const inProject = z.object({ projectId: records.id });
-  const nothing = z.object({});
-  const handlers: { [K in LocalCall]: Handler<K> } = {
-    listProjects: { ask: nothing, run: () => store.listProjects() },
-    getProject: {
-      ask: inProject,
-      run: async ({ projectId }) => ({ project: (await store.getProject(projectId)) ?? null }),
-    },
-    putProject: {
-      ask: z.object({ project: records.project }),
-      run: async ({ project }, by) => {
-        await store.putProject(project);
-        written(project.id, by);
-        return {};
-      },
-    },
-    putProjectBundle: {
-      ask: z.object({
-        project: records.project,
-        findings: z.array(records.finding),
-        assets: z.array(records.asset),
-      }),
-      limit: LIMIT.project,
-      run: async ({ project, findings, assets }, by) => {
-        await store.putProjectBundle(project, findings, assets);
-        written(project.id, by);
-        return {};
-      },
-    },
-    saveEdits: {
-      ask: z.object({
-        projectId: records.id,
-        project: records.project.nullable(),
-        findings: z.array(records.finding),
-        onlyNewer: z.boolean().optional(),
-      }),
-      run: async (edits, by) => {
-        const { kept, changed } = await store.saveEdits(edits);
-        // The tab that wrote reads it again too when it was stored otherwise than it was sent.
-        if (kept) written(edits.projectId, changed ? null : by);
-        return { kept };
-      },
-    },
-    renameProject: {
-      ask: z.object({ projectId: records.id, name: z.string() }),
-      run: async ({ projectId, name }, by) => {
-        const kept = await store.renameProject(projectId, name);
-        if (kept) written(projectId, by);
-        return { kept };
-      },
-    },
-    deleteProject: {
-      ask: inProject,
-      run: async ({ projectId }, by) => {
-        await store.deleteProject(projectId);
-        written(projectId, by);
-        return {};
-      },
-    },
-    listFindings: { ask: inProject, run: ({ projectId }) => store.listFindings(projectId) },
-    deleteFindings: {
-      ask: z.object({ projectId: records.id, ids: z.array(records.id) }),
-      run: async ({ projectId, ids }, by) => {
-        await store.deleteFindings(projectId, ids);
-        written(projectId, by);
-        return {};
-      },
-    },
-    getAsset: {
-      ask: z.object({ id: records.id }),
-      run: async ({ id }) => ({ asset: await store.getAsset(id) }),
-    },
-    listAssets: {
-      ask: inProject,
-      run: async ({ projectId }) => ({ assets: await store.listAssets(projectId) }),
-    },
-    putAsset: {
-      ask: z.object({ asset: records.asset }),
-      limit: LIMIT.image,
-      run: async ({ asset }) => ({ kept: await store.putAsset(asset) }),
-    },
-    listLibraryEntries: { ask: nothing, run: () => store.listLibraryEntries() },
-    putLibraryEntries: {
-      ask: z.object({ entries: z.array(records.libraryEntry) }),
-      run: async ({ entries }) => {
-        await store.putLibraryEntries(entries);
-        return {};
-      },
-    },
-    deleteLibraryEntry: {
-      ask: z.object({ id: records.id }),
-      run: async ({ id }) => {
-        await store.deleteLibraryEntry(id);
-        return {};
-      },
-    },
-    addFinding: {
-      ask: z.object({
-        projectId: records.id,
-        id: records.id,
-        draft: z.object({
-          title: z.string().optional(),
-          cvss: z.string().optional(),
-          manualSeverity: z.enum(SEVERITIES).optional(),
-          cwe: z.string().optional(),
-          cve: z.string().optional(),
-          assets: z.array(z.string()).optional(),
-          properties: z.array(z.enum(PROPERTIES)).optional(),
-          body: z.string().optional(),
-        }),
-      }),
-      run: async ({ projectId, id, draft }, by) => {
-        const added = await store.addFinding(projectId, id, draft);
-        if (added) written(projectId, by);
-        return { added };
-      },
-    },
-    newTab: {
-      ask: z.object({ unlessOpen: z.boolean() }),
-      run: async ({ unlessOpen }) => {
-        if (unlessOpen && (present().tabs > 0 || now() < tabExpected)) return { code: null };
-        const code = randomBytes(24).toString("base64url");
-        tabExpected = now() + CODE_LIFE;
-        codes.set(code, tabExpected);
-        return { code };
-      },
-    },
-    ping: { ask: nothing, run: async () => ({}) },
-    stop: {
-      ask: nothing,
-      run: async () => {
-        onStop();
-        return {};
-      },
-    },
-  };
+  function newCode(unlessOpen: boolean): string | null {
+    if (unlessOpen && (present().tabs > 0 || now() < tabExpected)) return null;
+    const code = randomBytes(24).toString("base64url");
+    tabExpected = now() + CODE_LIFE;
+    codes.set(code, tabExpected);
+    return code;
+  }
+
+  const calls = createCalls(store, { written, newCode, stop: onStop });
 
   async function readJson(req: IncomingMessage, limit: number): Promise<unknown> {
     if (req.headers["content-type"]?.split(";")[0]?.trim() !== "application/json") {
@@ -254,7 +109,7 @@ export async function createLocalServer({
   }
 
   async function answerCall<K extends LocalCall>(name: K, req: IncomingMessage) {
-    const { ask, limit = LIMIT.records, run } = handlers[name];
+    const { ask, limit = LIMIT.records, run } = calls[name];
     const by = req.headers[TAB_HEADER];
     return run(parse(ask, await readJson(req, limit)), typeof by === "string" ? by : null);
   }
@@ -280,7 +135,7 @@ export async function createLocalServer({
     });
   }
 
-  const isCall = (name: string): name is LocalCall => Object.hasOwn(handlers, name);
+  const isCall = (name: string): name is LocalCall => Object.hasOwn(calls, name);
 
   /** The answer to a request under /api/, or undefined when it has answered by itself. */
   async function answerApi(url: URL, req: IncomingMessage, res: ServerResponse) {
@@ -389,6 +244,7 @@ export async function createLocalServer({
       clearInterval(idle);
       const closed = new Promise<void>((resolve) => server.close(() => resolve()));
       for (const res of streams.keys()) res.end();
+      streams.clear();
       server.closeIdleConnections();
       const late = setTimeout(() => server.closeAllConnections(), 5000);
       await closed;

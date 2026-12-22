@@ -11,8 +11,8 @@ import { OutOfReach } from "./storage";
 const SECRET = "findingsmith:secret";
 const EVENTS = "findingsmith:events";
 const TAB = crypto.randomUUID();
-/** The most a request may carry that outlives its page. Browsers allow 64 KB in all. */
-const KEEPALIVE = 30_000;
+/** The most characters a request may carry that outlives its page: browsers allow 64 KB, and one can take 3 bytes. */
+const KEEPALIVE = 20_000;
 
 /** How the tab stands with the server. */
 export interface LinkState {

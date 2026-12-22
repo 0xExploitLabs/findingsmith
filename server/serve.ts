@@ -1,3 +1,4 @@
+import { isCode } from "./files";
 import { createLocalServer, type LocalServer } from "./http";
 import {
   findServer,
@@ -19,12 +20,8 @@ async function listenOn(server: LocalServer, ports: (number | undefined)[]): Pro
     try {
       return await server.listen(port);
     } catch (error) {
-      const taken =
-        error instanceof Error &&
-        "code" in error &&
-        // Windows keeps some ports for itself, and says so this way.
-        (error.code === "EADDRINUSE" || error.code === "EACCES");
-      if (!taken) throw error;
+      // Windows keeps some ports for itself, and says so with the second.
+      if (!isCode(error, "EADDRINUSE", "EACCES")) throw error;
     }
   }
   return server.listen(0);
