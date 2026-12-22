@@ -257,7 +257,7 @@ export function useWorkspace(projectId: string) {
         dirtyFindings.current.delete(f.id);
         removed.current.add(f.id);
       }
-      await db.deleteFindings(ids);
+      await db.deleteFindings(projectId, ids);
       setFindings((prev) => prev.filter((f) => !gone.has(f.id)));
       // The deleted IDs may already be with the client: no new finding gets one.
       touchProject({ lastNumber: nextNumber(taken, project?.lastNumber) - 1 });
@@ -282,7 +282,7 @@ export function useWorkspace(projectId: string) {
       );
       offers.current.add(withdraw);
     },
-    [touchProject, restoreFindings],
+    [projectId, touchProject, restoreFindings],
   );
 
   const reorder = useCallback(
