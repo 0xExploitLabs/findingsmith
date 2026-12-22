@@ -219,10 +219,21 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
       </div>
     );
   }
+  if (ws.status === "failed") {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="text-[15px] font-medium">This project could not be opened.</p>
+        <p className="max-w-[60ch] text-ui text-ink-muted [overflow-wrap:anywhere]">{ws.problem}</p>
+        <a href={href({ name: "projects" })} className="text-ui text-accent hover:underline">
+          Back to projects
+        </a>
+      </div>
+    );
+  }
   if (ws.status === "missing" || !project) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-        <p className="text-[15px] font-medium">This project does not exist in this browser.</p>
+        <p className="text-[15px] font-medium">This project does not exist {db.place.within}.</p>
         <a href={href({ name: "projects" })} className="text-ui text-accent hover:underline">
           Back to projects
         </a>
@@ -233,7 +244,7 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
   const deleteProject = () =>
     confirm({
       title: "Delete this project?",
-      body: `“${project.name || "Untitled project"}”, its ${plural(findings.length, "finding")} and all screenshots will be removed from this browser. Export it first if you may need it again.`,
+      body: `“${project.name || "Untitled project"}”, its ${plural(findings.length, "finding")} and all screenshots will be removed from ${db.place.name}. Export it first if you may need it again.`,
       action: "Delete project",
       onConfirm: async () => {
         // Nothing is left waiting to be written: a late save would bring the project back.

@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { requestPersistence } from "./data/db";
+import { isLocal } from "./data/localMode";
+import { LocalFrame } from "./features/local/LocalFrame";
 import { Projects } from "./features/projects/Projects";
 import { useRoute } from "./state/router";
 import { Toaster } from "./ui/toast";
@@ -18,13 +20,13 @@ export function App() {
   useEffect(() => {
     void requestPersistence();
   }, []);
-  return (
+  const screen = (
     <>
-      {route.name === "home" ? (
+      {route.name === "home" && !isLocal ? (
         <Suspense fallback={null}>
           <Home />
         </Suspense>
-      ) : route.name === "projects" ? (
+      ) : route.name === "home" || route.name === "projects" ? (
         <Projects />
       ) : (
         <Suspense fallback={null}>
@@ -34,4 +36,5 @@ export function App() {
       <Toaster />
     </>
   );
+  return isLocal ? <LocalFrame>{screen}</LocalFrame> : screen;
 }

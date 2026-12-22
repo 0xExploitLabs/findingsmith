@@ -1,11 +1,12 @@
 import { Check, CircleAlert, LoaderCircle } from "lucide-react";
+import { place } from "../../data/db";
 import type { SaveState as State } from "../../state/useWorkspace";
 import { cx, IconButton } from "../../ui/primitives";
 import { Tooltip } from "../../ui/Tooltip";
 
-/** Where it is kept is part of the answer: there is no account and no server behind it. */
+/** Where it is kept is part of the answer: there is no account behind it. */
 const WORDS: Record<State, string> = {
-  saved: "Saved in this browser",
+  saved: `Saved ${place.within}`,
   saving: "Saving",
   error: "Not saved",
 };
@@ -17,7 +18,7 @@ const ICONS: Record<State, React.ReactNode> = {
 };
 
 /**
- * Whether the project is written to this browser: "Saved in this browser", "Saving", or
+ * Whether the project is stored: "Saved in this browser" or "on this computer", "Saving", or
  * "Not saved" with a retry. `compact` is the icon alone, named by a tooltip.
  */
 export function SaveState({

@@ -85,19 +85,6 @@ export async function assetUrl(id: string): Promise<string | null> {
   return url;
 }
 
-export function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
-
-export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
-  return (await fetch(dataUrl)).blob();
-}
-
 export const ASSET_REF = /asset:([0-9a-f-]{36})/g;
 
 export function assetIdsIn(markdown: string): string[] {

@@ -1,5 +1,6 @@
 import { pdf } from "@react-pdf/renderer";
-import { assetIdsIn, blobToDataUrl } from "../data/assets";
+import { assetIdsIn } from "../data/assets";
+import { blobToDataUrl } from "../data/dataUrl";
 import { getAsset } from "../data/db";
 import type { Finding, Project } from "../domain/types";
 import type { PdfImage } from "./markdown";

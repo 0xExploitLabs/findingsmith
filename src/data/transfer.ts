@@ -2,17 +2,14 @@ import { APP_NAME } from "../brand";
 import { createProject, newId, normalizeFinding, normalizeProject } from "../domain/factories";
 import { numberFindings } from "../domain/numbering";
 import type { Asset, Finding, Project } from "../domain/types";
-import { blobToDataUrl, dataUrlToBlob } from "./assets";
+import { blobToDataUrl, dataUrlToBlob } from "./dataUrl";
 import { getProject, listAssets, listFindings, PROJECT_GONE, putProjectBundle } from "./db";
+import type { StoredAsset } from "./localApi";
 
 // The marker predates the name Findingsmith; it stays, so older project files still open.
 const FORMAT = "debrief-project";
 // 2: findings carry `number` and `assets` in place of the endpoint, host and port fields.
 const FORMAT_VERSION = 2;
-
-interface ExportedAsset extends Omit<Asset, "blob"> {
-  data: string;
-}
 
 interface ProjectFile {
   format: typeof FORMAT;
@@ -20,7 +17,7 @@ interface ProjectFile {
   exportedAt: string;
   project: Project;
   findings: Finding[];
-  assets: ExportedAsset[];
+  assets: StoredAsset[];
 }
 
 /** The project as it is stored. Throws when it is not: an empty file could pass for a backup. */

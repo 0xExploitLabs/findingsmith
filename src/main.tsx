@@ -1,6 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { App, loadHome } from "./App";
+import { isLocal } from "./data/localMode";
+import { enter, listen } from "./data/localServer";
 import { answerPresses, dropLanding, landingStays } from "./state/landing";
 import { currentRoute } from "./state/router";
 import "./app.css";
@@ -19,6 +21,10 @@ const onLanding = () =>
   root.firstElementChild !== null && landingStays() && currentRoute().name === "home";
 
 const start = async () => {
+  if (isLocal) {
+    await enter();
+    listen();
+  }
   if (onLanding()) {
     // The page is on screen already. The app attaches to it once the page's
     // code is here: until then it is plain HTML, which nothing can redraw.

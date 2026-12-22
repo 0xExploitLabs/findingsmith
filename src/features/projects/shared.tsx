@@ -25,6 +25,7 @@ export function useProjects() {
   }, []);
   useEffect(() => {
     void reload();
+    return db.onListChanged(() => void reload());
   }, [reload]);
   return { rows, reload };
 }

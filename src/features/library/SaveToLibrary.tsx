@@ -41,7 +41,7 @@ export function SaveToLibrary({
       onClose={onClose}
       width={760}
       title="Save to library"
-      description="The entry is kept in this browser and offered in every project."
+      description={`The entry is kept ${db.place.within} and offered in every project.`}
       footer={
         <>
           <p className="mr-auto min-w-0 truncate text-small text-ink-muted">{problem}</p>
