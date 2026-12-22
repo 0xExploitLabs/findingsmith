@@ -289,6 +289,24 @@ test("a button pressed before the app has attached is pressed once it has", asyn
   await expect(page.getByLabel("Project name")).toBeVisible();
 });
 
+test("the agent setup pressed before the app has attached is copied once it has", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const errors = errorsOf(page);
+  const release = await hold(page, APP_SCRIPT);
+  await page.goto("/", { waitUntil: "commit" });
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: "Copy setup prompt for any MCP agent" }).click();
+  release();
+  await expect(main.getByRole("status")).toHaveText("Copied. Paste it into your agent.");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "/agent-setup/prompt.md",
+  );
+  expect(errors).toEqual([]);
+});
+
 test("a link into a project never shows the landing page first", async ({ page }) => {
   await newProject(page);
   const project = page.url();

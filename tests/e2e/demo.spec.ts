@@ -291,12 +291,13 @@ test("the playing demo keeps out of the keyboard's way, and can be taken over an
   page,
 }) => {
   const app = await playing(page);
-  const importButton = page.getByRole("button", { name: "Import project file" });
-  await importButton.focus();
+  // The last stop before the demo.
+  const setup = page.getByRole("button", { name: "Copy setup prompt for any MCP agent" });
+  await setup.focus();
   // The script opens a finding and types: the focus stays where the visitor left it.
   await expect(title(app)).toHaveValue(DRAFT, { timeout: 15_000 });
   await expect(app.getByLabel("Finding write-up")).toContainText("The form accepts");
-  await expect(importButton).toBeFocused();
+  await expect(setup).toBeFocused();
   // Nothing of it is read out while it plays, and Tab goes past it.
   await expect(page.locator('iframe[title^="Live demo"]')).toHaveAttribute("inert", "");
   await page.keyboard.press("Tab");
@@ -312,7 +313,7 @@ test("the playing demo keeps out of the keyboard's way, and can be taken over an
   expect(await app.locator(":focus").count()).toBe(1);
 
   // And it can be skipped whole: the stop before it leads past it.
-  await importButton.focus();
+  await setup.focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Skip the demo" })).toBeFocused();
   await page.keyboard.press("Enter");
