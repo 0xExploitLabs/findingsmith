@@ -168,6 +168,21 @@ function versionEntry(raw: Partial<VersionEntry>): VersionEntry {
 export type StoredFinding = Omit<Partial<Finding>, "properties"> &
   LegacyLocation & { id: string; projectId: string; properties?: unknown[] };
 
+/** Affected assets as they are read: without spaces around them, empty lines and repeats. */
+const cleanAssets = (assets: string[]): string[] => [
+  ...new Set(assets.map((a) => a.trim()).filter(Boolean)),
+];
+
+/**
+ * A finding that was read while it is `shown`, with the assets as they are on
+ * the screen when only the spaces and lines differ that reading takes out: the
+ * tester may be about to type there.
+ */
+export function withShownAssets(read: Finding, shown: Finding | undefined): Finding {
+  const isSame = shown && cleanAssets(shown.assets).join("\n") === read.assets.join("\n");
+  return isSame ? { ...read, assets: shown.assets } : read;
+}
+
 /** The fields of a finding saved before affected assets replaced them. */
 const LEGACY_KEYS = ["method", "methods", "endpoint", "parameter", "host", "port", "affected"];
 
@@ -187,13 +202,7 @@ export function normalizeFinding(raw: StoredFinding): Finding {
     ...base,
     ...(rest as Partial<Finding>),
     number: positiveInteger(raw.number),
-    assets: [
-      ...new Set(
-        [...stored.filter((a): a is string => typeof a === "string"), ...legacy]
-          .map((a) => a.trim())
-          .filter(Boolean),
-      ),
-    ],
+    assets: cleanAssets([...stored.filter((a): a is string => typeof a === "string"), ...legacy]),
   };
   if (Array.isArray(raw.properties)) {
     const kept = new Set<unknown>(raw.properties);

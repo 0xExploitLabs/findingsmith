@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import * as db from "../data/db";
-import { createFinding } from "../domain/factories";
+import { createFinding, withShownAssets } from "../domain/factories";
 import { nextNumber, renumber } from "../domain/numbering";
 import { putBack } from "../domain/putBack";
 import type { Finding, Project } from "../domain/types";
@@ -35,6 +35,10 @@ export function useWorkspace(projectId: string) {
   /** Why the project could not be opened, once `status` is "failed". */
   const [problem, setProblem] = useState("");
   const [saveState, setSaveState] = useState<SaveState>("saved");
+
+  /** The project and its findings as they are now, for what runs later than the render it was made in. */
+  const latest = useRef({ project, findings });
+  latest.current = { project, findings };
 
   const dirtyProject = useRef<Project | null>(null);
   const dirtyFindings = useRef(new Map<string, Finding>());
@@ -91,7 +95,7 @@ export function useWorkspace(projectId: string) {
       sayFailed("Could not read what was changed elsewhere", err);
       return;
     }
-    const [p, fs] = read;
+    const [p, stored] = read;
     if (id !== showing.current || !open.current) return;
     if (unsaved() || before !== writes.current) {
       stale.current = true;
@@ -103,6 +107,8 @@ export function useWorkspace(projectId: string) {
       leaveDeleted(id);
       return;
     }
+    const shown = new Map(latest.current.findings.map((f) => [f.id, f]));
+    const fs = stored.map((f) => withShownAssets(f, shown.get(f.id)));
     base.current = { project: p, findings: fs };
     // On screen at once: a key pressed before it is would be an edit of the old text, taken for one of the new.
     flushSync(() => {
@@ -269,10 +275,6 @@ export function useWorkspace(projectId: string) {
     },
     [touchProject],
   );
-
-  /** The project and its findings as they are now, for what runs later than the render it was made in. */
-  const latest = useRef({ project, findings });
-  latest.current = { project, findings };
 
   /**
    * Adds findings in the order given, each with the next free number whatever
