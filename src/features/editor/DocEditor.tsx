@@ -29,20 +29,12 @@ import { toast } from "../../ui/toast";
 import { fromValue, playWriting } from "./agentTyping";
 import { blockEdges } from "./blockEdges";
 import { CODE_LANGUAGES } from "./codeLang";
+import { dispatchInPlace } from "./holdPlace";
 import { livePreview, type SectionHints } from "./livePreview";
 import { htmlToMarkdown } from "./pasteHtml";
 import { focusTable } from "./table";
 import { focusCellAt } from "./tableEdges";
-
-/** The one stretch where two texts differ, so replacing it leaves the cursor and Undo alone. */
-function changedPart(was: string, now: string) {
-  const shorter = Math.min(was.length, now.length);
-  let start = 0;
-  while (start < shorter && was[start] === now[start]) start++;
-  let end = 0;
-  while (end < shorter - start && was.at(-1 - end) === now.at(-1 - end)) end++;
-  return { from: start, to: was.length - end, insert: now.slice(start, now.length - end) };
-}
+import { textChanges } from "./textChanges";
 
 /**
  * Colours for code inside fenced blocks, from the brand signal colours.
@@ -714,8 +706,8 @@ export function DocEditor({
     const v = view.current;
     const was = v?.state.doc.toString();
     if (v && was !== undefined && was !== value) {
-      v.dispatch({
-        changes: changedPart(was, value),
+      dispatchInPlace(v, {
+        changes: textChanges(was, value),
         // Undo takes back what was typed here, not what another tab wrote.
         annotations: [fromValue.of(true), Transaction.addToHistory.of(false)],
       });
