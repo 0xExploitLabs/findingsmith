@@ -2,16 +2,12 @@ import { FileUp, Plus } from "lucide-react";
 import { useRef } from "react";
 import { PixelField } from "../../ui/PixelField";
 import { siteButton } from "../projects/SiteShell";
+import { HeroDemo } from "./demo/HeroDemo";
 import { useHeroEntrance } from "./motion";
 import { Lines, PAGE } from "./Section";
-import { AppShot } from "./visuals/EditorShot";
-import { Shot } from "./visuals/Shot";
 
 /** Over how many pixels the cloud thins out, behind the app and beside it. */
 const CLOUD_TAIL = 320;
-
-const ALT =
-  "The finding editor: the findings in a sidebar, the SQL injection write-up under its title, and its severity, status and affected assets in the details rail.";
 
 const FACTS = ["No account", "Nothing leaves this browser", "Free and open source"];
 
@@ -83,12 +79,10 @@ export function Hero({
         </ul>
       </div>
       <div data-hero="app" className={`${PAGE} relative mt-12 sm:mt-14`}>
-        <Shot width={1200} alt={ALT} className="mx-auto max-w-[1100px] max-sm:hidden">
-          <AppShot />
-        </Shot>
-        <Shot width={390} alt={ALT} className="sm:hidden">
-          <AppShot compact />
-        </Shot>
+        {/* The app's window at its full size, inside its border. */}
+        <div className="mx-auto max-w-[1102px]">
+          <HeroDemo onNewProject={onNewProject} />
+        </div>
       </div>
     </section>
   );

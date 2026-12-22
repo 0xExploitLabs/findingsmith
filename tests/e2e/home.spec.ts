@@ -3,28 +3,6 @@ import { expect, type Page, test } from "@playwright/test";
 /** The landing page scrolls inside its own frame, not the window. */
 const scroller = (page: Page) => page.locator("[data-scroller]");
 
-test("the finding editor is on the first screen, as a picture that takes no focus", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const shot = page.getByRole("figure", { name: /^The finding editor: the findings in a sidebar/ });
-  await expect(shot).toBeVisible();
-  // At least its top third shows on a 900px-tall window, before any scrolling.
-  const box = await shot.boundingBox();
-  expect(box?.width).toBeGreaterThan(1000);
-  expect((box?.y ?? 900) + (box?.height ?? 0) / 3).toBeLessThan(900);
-  // The write-up under its title, and the details rail beside it.
-  for (const text of ["SQL injection in the login form", "Steps to reproduce", "Affected assets"]) {
-    await expect(shot).toContainText(text);
-  }
-  const picture = shot.locator("[inert]");
-  await expect(picture).toHaveAttribute("aria-hidden", "true");
-  // Nothing in it can be tabbed to: the next stop after the hero's buttons is past it.
-  await page.getByRole("button", { name: "Import project file" }).focus();
-  await page.keyboard.press("Tab");
-  expect(await picture.evaluate((el) => el.contains(document.activeElement))).toBe(false);
-});
-
 test("the header's links lead to their parts of the page", async ({ page }) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main" });
@@ -102,12 +80,15 @@ test("the report shows its pages in print order, and the scroll moves along them
   expect(await finding.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Report Sans");
 });
 
-test("the landing page loads without the editor or the PDF renderer, and a project without the landing page", async ({
+test("the page itself loads neither the Markdown editor nor the PDF renderer, and a project loads none of the landing page", async ({
   page,
 }) => {
+  // What the page loads, apart from the hero's demo, which runs the editor in a frame of its own.
   const scripts: string[] = [];
+  const inDemo: string[] = [];
   page.on("request", (r) => {
-    if (r.resourceType() === "script") scripts.push(new URL(r.url()).pathname);
+    if (r.resourceType() !== "script") return;
+    (r.frame() === page.mainFrame() ? scripts : inDemo).push(new URL(r.url()).pathname);
   });
   await page.goto("/");
   // The whole landing page, its tour included, read to the end.
@@ -115,6 +96,8 @@ test("the landing page loads without the editor or the PDF renderer, and a proje
   await page.waitForLoadState("networkidle");
   const landing = new Set(scripts);
   expect([...landing].filter((s) => /Workspace|render/.test(s))).toEqual([]);
+  // The demo never loads the PDF renderer either.
+  expect(inDemo.filter((s) => /render|pdfjs/.test(s))).toEqual([]);
 
   // Opening a finding is what brings the editor in.
   await page.getByRole("button", { name: "New project" }).first().click();

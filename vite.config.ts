@@ -44,6 +44,10 @@ export default defineConfig({
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 2500,
+    rollupOptions: {
+      // The site, and the page the landing page's demo runs in.
+      input: { main: "index.html", demo: "demo.html" },
+    },
   },
   test: {
     include: ["src/**/*.test.ts"],

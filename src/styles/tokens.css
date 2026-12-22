@@ -54,12 +54,12 @@
   --brand-ink-faint: 152 152 166;
   --brand-ink-inverse: 10 10 14;
   --brand-shadow: 0 0 0;
-  /* Dark is the same sky blue as light, lighter and calmer so it does not
-     vibrate on the near-black page (OKLCH hue 247, L 0.78 for text). */
-  --brand-accent: 120 190 253;
-  --brand-accent-deep: 98 171 236;
+  /* Dark carries the sky blue of light's field unchanged: 7:1 as text on the
+     page, and dark ink reads on it where it fills a button. */
+  --brand-accent: 41 163 255;
+  --brand-accent-deep: 20 140 235;
   /* The colour field of the overview, and the ink that reads on it. */
-  --brand-field: 94 171 238;
+  --brand-field: 41 163 255;
   --brand-on-field: 6 22 40;
   --brand-signal-add: 40 202 65;
   --brand-signal-warn: 255 189 46;
