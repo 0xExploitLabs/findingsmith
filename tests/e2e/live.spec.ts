@@ -238,6 +238,8 @@ test("two agents at once each have their say, and the tab stays with the first",
   await expect(title(page)).toHaveValue("From one");
   await add(two, project, "From two");
   await expect(bar(page)).toHaveText(/^Test Agent .* · Test Agent is adding F-002/);
+  // The other one's finding: it is told first which that is.
+  expect((await write(two, project, "Impact", "x", "F-001")).text).toContain('"From one"');
   await Promise.all([
     write(one, project, "Description", long("Alpha."), "F-001"),
     write(two, project, "Impact", long("Omega."), "F-001"),

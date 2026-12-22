@@ -89,8 +89,16 @@ export type SectionAnswer =
   | ({ kind: "written" } & AddedFinding)
   /** It holds `text`, and the agent did not say that it knows the finding as it is now. */
   | ({ kind: "taken"; text: string } & AddedFinding)
-  | { kind: "noFinding" }
+  /** The ID is not, or no longer, that of the finding that was meant. These are all there are. */
+  | { kind: "otherFinding"; findings: FindingName[] }
   | { kind: "noProject" };
+
+export interface FindingName {
+  id: string;
+  /** Its ID as the report prints it now: "F-001". */
+  ref: string;
+  title: string;
+}
 
 export interface LocalApi {
   /** `unreadable` names files that were left as they are because they could not be read. */
@@ -126,13 +134,15 @@ export interface LocalApi {
     added: AddedFinding | null;
   };
   /**
-   * Writes the text under one heading of a finding, named by its ID as the
-   * report prints it. Text that is there already is replaced only when
-   * `revision` is the finding's own.
+   * Writes the text under one heading of a finding. It is named by its ID as
+   * the report prints it, which changes when the tester renumbers, so nothing is
+   * written unless `findingId` says that the same finding is meant. Text that is
+   * there already is replaced only when `revision` is the finding's own.
    */
   writeSection(ask: {
     projectId: string;
     ref: string;
+    findingId?: string;
     title: string;
     text: string;
     revision?: string;

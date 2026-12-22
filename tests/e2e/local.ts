@@ -1,6 +1,6 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -116,6 +116,19 @@ export const test = base.extend<{ computer: Computer }>({
 });
 
 export { expect };
+
+/** Stands in for the browser on Linux: `opened` lists what it was asked to open, as any user can see it. */
+export async function standInBrowser(computer: Computer) {
+  const bin = join(computer.home, "bin");
+  const list = join(computer.home, "opened.txt");
+  await mkdir(bin);
+  await writeFile(join(bin, "xdg-open"), `#!/bin/sh\necho "$*" >> "${list}"\n`);
+  await chmod(join(bin, "xdg-open"), 0o755);
+  return {
+    env: { PATH: `${bin}:${process.env.PATH}`, DISPLAY: ":0", FINDINGSMITH_NO_OPEN: "" },
+    opened: async () => (await readFile(list, "utf8")).trim().split("\n"),
+  };
+}
 
 /** Starts a command without waiting for it. */
 export const start = (computer: Computer, args: string[]): ChildProcess =>

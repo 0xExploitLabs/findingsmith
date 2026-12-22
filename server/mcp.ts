@@ -23,6 +23,7 @@ import {
   projectInput,
   sectionInput,
 } from "./draft";
+import { givenIds } from "./givenIds";
 import { isId } from "./records";
 import { changesBetween } from "./revision";
 import { callServer, ensureServer, NotRunning, type ServerFile, stayPresent } from "./running";
@@ -145,6 +146,7 @@ export function createMcpServer(link: LocalLink, home: string, version: string):
     );
   };
 
+  const given = givenIds();
   /** Each finding as this agent was last told of it, by its ID. */
   const known = new Map<string, Finding>();
   /**
@@ -243,6 +245,7 @@ export function createMcpServer(link: LocalLink, home: string, version: string):
       known.set(finding.id, finding);
       const { severity, cvss } = rate(finding);
       const id = nameOf(added);
+      given.give(ask.projectId, { ref: id, id: finding.id });
       return {
         content: text(
           `Added ${id} "${finding.title}" to "${project.name}".`,
@@ -273,21 +276,18 @@ export function createMcpServer(link: LocalLink, home: string, version: string):
     },
     async ({ project_id, finding_id, revision, ...input }, ctx): Promise<CallToolResult> => {
       const { title, text: written } = draftSection(input);
-      const ask = {
-        projectId: reportId(project_id),
-        ref: finding_id,
-        title,
-        text: written,
-        revision,
-      };
-      const answer = await inTurn(() => link.call("writeSection", ask, callerOf(ctx)));
+      const projectId = reportId(project_id);
+      const ask = { projectId, ref: finding_id, title, text: written, revision };
+      const answer = await inTurn(() => {
+        // Read in its turn: the call before this one may have learned a new ID.
+        const findingId = given.meantBy(projectId, finding_id);
+        return link.call("writeSection", { ...ask, findingId }, callerOf(ctx));
+      });
       switch (answer.kind) {
         case "noProject":
           throw noProject(project_id);
-        case "noFinding":
-          throw new Error(
-            `There is no finding ${finding_id} in this report. Use the ID that add_finding returned, or call add_finding first.`,
-          );
+        case "otherFinding":
+          throw new Error(given.learn(projectId, finding_id, answer.findings));
         case "taken":
           throw new Error(
             [

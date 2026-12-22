@@ -359,6 +359,7 @@ export async function openStore(home: string, mayWrite: () => Promise<void> = as
       projectId,
       ref,
       title,
+      findingId,
       text,
       revision,
     }: Ask<"writeSection">): Promise<SectionAnswer> {
@@ -367,10 +368,14 @@ export async function openStore(home: string, mayWrite: () => Promise<void> = as
         const project = await readProject(projectId);
         if (!project) return { kind: "noProject" };
         const { findings } = await readFindings(projectId);
-        const finding = findings.find(
-          (f) => findingRef(project.idPrefix, f.number).toLowerCase() === ref.toLowerCase(),
-        );
-        if (!finding) return { kind: "noFinding" };
+        const names = findings.map((f) => ({
+          id: f.id,
+          ref: findingRef(project.idPrefix, f.number),
+          title: f.title,
+        }));
+        const named = names.find((n) => n.ref.toLowerCase() === ref.toLowerCase());
+        const finding = findings.find((f) => f.id === named?.id);
+        if (!finding || finding.id !== findingId) return { kind: "otherFinding", findings: names };
 
         const span = sectionSpan(finding.body, title);
         const before = span ? finding.body.slice(span.from, span.to) : "";

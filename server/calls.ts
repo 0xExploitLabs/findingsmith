@@ -180,6 +180,7 @@ export function createCalls(store: Store, server: Host): Calls {
       ask: z.object({
         projectId: records.id,
         ref: z.string(),
+        findingId: records.id.optional(),
         title: z.string(),
         text: z.string(),
         revision: z.string().optional(),
