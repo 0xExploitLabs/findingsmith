@@ -22,19 +22,24 @@ FINDINGSMITH_PORT picks the port, 4100 unless it is taken.
 FINDINGSMITH_NO_OPEN=1 prints the address instead of opening a browser.`;
 
 async function open(): Promise<void> {
-  const server = await ensureServer(dataFolder(), { version, program });
+  const home = dataFolder();
+  const server = await ensureServer(home, { version, program });
   const { code } = await callServer(server, "newTab", { unlessOpen: false });
   if (!code) throw new Error("The local server gave no address to open.");
   const address = addressWith(code, server);
-  if (await openBrowser(address)) console.log(`Findingsmith is open at ${addressOf(server)}`);
-  else console.log(`Open this address within 60 seconds:\n${address}`);
+  if (await openBrowser(address, home)) {
+    console.log(`Findingsmith is open at ${addressOf(server)}`);
+    // A browser in a sandbox, such as Ubuntu's Firefox, may not read the file it was given.
+    console.log(`If no tab came up, open this address within 60 seconds:\n${address}`);
+  } else console.log(`Open this address within 60 seconds:\n${address}`);
 }
 
 function mcp(): void {
-  const link = linkToServer(dataFolder(), { version, program });
+  const home = dataFolder();
+  const link = linkToServer(home, { version, program });
   // Started now, so the first tool call does not wait for it. That call says what went wrong, if anything did.
   link.server().catch((error) => console.error(error));
-  serveStdio(() => createMcpServer(link, version));
+  serveStdio(() => createMcpServer(link, home, version));
   // The agent is gone. Without the link, nothing keeps this process running.
   process.stdin.on("end", () => link.close());
 }

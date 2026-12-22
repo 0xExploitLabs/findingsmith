@@ -117,7 +117,7 @@ function reportId(given: string): string {
 const text = (...lines: string[]) => [{ type: "text" as const, text: lines.join("\n") }];
 
 /** The MCP server of `findingsmith mcp`: a thin layer over the local server, which does the writing. */
-export function createMcpServer(link: LocalLink, version: string): McpServer {
+export function createMcpServer(link: LocalLink, home: string, version: string): McpServer {
   const mcp = new McpServer(
     { name: "findingsmith", title: "Findingsmith", version },
     {
@@ -170,7 +170,9 @@ export function createMcpServer(link: LocalLink, version: string): McpServer {
     const { code } = await link.call("newTab", { unlessOpen: true }, agent);
     if (!code) return "Findingsmith is already open in the user's browser.";
     const address = addressWith(code, await link.server(), `/p/${projectId}`);
-    if (await openBrowser(address)) return "It was opened in the user's browser.";
+    if (await openBrowser(address, home)) {
+      return `It was opened in the user's browser. If they do not see it, they can run \`${LOCAL_COMMAND}\` in a terminal.`;
+    }
     console.error(`Open the report within 60 seconds: ${address}`);
     return `No browser could be opened. Ask the user to run \`${LOCAL_COMMAND}\` in a terminal to see it.`;
   }
