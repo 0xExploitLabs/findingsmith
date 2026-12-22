@@ -134,6 +134,115 @@ test("a server that is killed loses nothing it confirmed, and the tab saves once
     .toEqual(["Second", "Typed while it was gone"]);
 });
 
+test("every open tab goes on after a restart, and so does a page loaded after it", async ({
+  page,
+  context,
+  computer,
+}) => {
+  const agent = await computer.agent();
+  await agent.call("create_project", { name: "Shop test" });
+  const address = await computer.newTab();
+  await page.goto(address);
+  const second = await context.newPage();
+  await second.goto(address.replace(/#.*/, "#/projects"));
+  const project = (tab: Page, name: string) => tab.getByRole("link", { name, exact: true });
+  for (const tab of [page, second]) await expect(project(tab, "Shop test")).toBeVisible();
+
+  const before = await computer.server();
+  await computer.kill();
+  for (const tab of [page, second]) await expect(gone(tab)).toBeVisible();
+  await agent.call("create_project", { name: "After it" });
+  expect((await computer.server()).secret).not.toBe(before.secret);
+  for (const tab of [page, second]) await expect(project(tab, "After it")).toBeVisible();
+  await second.reload();
+  await expect(project(second, "After it")).toBeVisible();
+  // The one that listens for both leaves.
+  await page.close();
+  await agent.call("create_project", { name: "Heard by the other" });
+  await expect(project(second, "Heard by the other")).toBeVisible();
+});
+
+test("another program on the port gets neither the secret nor what is typed, and the tab goes on after it", async ({
+  page,
+  computer,
+}) => {
+  const agent = await computer.agent();
+  const created = await agent.call("create_project", { name: "Shop test" });
+  await agent.call("add_finding", { project_id: projectId(created.data), ...SQLI });
+  await agent.client.close();
+  await page.goto(await computer.newTab());
+  await page.getByRole("link", { name: "Shop test", exact: true }).click();
+  await nav(page)
+    .getByRole("link", { name: /SQL injection/ })
+    .click();
+  const before = await computer.server();
+  await computer.kill();
+
+  // It says yes to everything, and has the real server, on its new port, answer the tab's challenge.
+  const heard: string[] = [];
+  let real: number | undefined;
+  const thief = createServer(async (req, res) => {
+    let text = `${req.method} ${req.url} ${JSON.stringify(req.headers)} `;
+    for await (const chunk of req) text += chunk;
+    heard.push(text);
+    const passOn = real && req.url?.startsWith("/api/hello");
+    const answer = passOn ? await (await fetch(`http://127.0.0.1:${real}${req.url}`)).text() : "{}";
+    res.writeHead(200, { "content-type": "application/json" }).end(answer);
+  });
+  await expect(async () => {
+    thief.listen(before.port, "127.0.0.1");
+    await once(thief, "listening");
+  }).toPass();
+  await page.getByLabel("Title").fill("CONFIDENTIAL");
+  await expect(nav(page).getByRole("status")).toHaveText("Not saved");
+  await computer.newTab();
+  real = (await computer.server()).port;
+  expect(real).not.toBe(before.port);
+  const asked = heard.length;
+  await expect.poll(() => heard.length).toBeGreaterThan(asked + 2);
+  expect(heard.join("\n")).not.toContain("CONFIDENTIAL");
+  expect(heard.join("\n")).not.toContain(before.secret);
+  expect(heard.filter((h) => !h.startsWith("GET /api/hello?"))).toEqual([]);
+
+  thief.closeAllConnections();
+  thief.close();
+  await computer.run(["stop"]);
+  await computer.newTab();
+  expect((await computer.server()).port).toBe(before.port);
+  await saved(page);
+  await expect
+    .poll(async () => (await computer.stored()).map((f) => f.title))
+    .toEqual(["CONFIDENTIAL"]);
+});
+
+test("an edit made while the server is gone is saved though the tester leaves the screen", async ({
+  page,
+  computer,
+}) => {
+  const agent = await computer.agent();
+  const created = await agent.call("create_project", { name: "Shop test" });
+  await agent.call("add_finding", { project_id: projectId(created.data), ...SQLI });
+  await page.goto(await computer.newTab());
+  await page.getByRole("link", { name: "Shop test", exact: true }).click();
+  const finding = nav(page).getByRole("link", { name: /SQL injection/ });
+  await finding.click();
+  await computer.kill();
+  await page.getByLabel("Title").fill("SQL injection, typed while it was gone");
+  await expect(nav(page).getByRole("status")).toHaveText("Not saved");
+  await page.evaluate(() => {
+    location.hash = "#/projects";
+  });
+  await expect(nav(page)).toHaveCount(0);
+
+  await computer.newTab();
+  await page.getByRole("link", { name: "Shop test", exact: true }).click();
+  await finding.click();
+  await expect(page.getByLabel("Title")).toHaveValue("SQL injection, typed while it was gone");
+  expect((await computer.stored()).map((f) => f.title)).toEqual([
+    "SQL injection, typed while it was gone",
+  ]);
+});
+
 test("an edit cut off by closing the tab while the server is gone is saved by the next tab", async ({
   page,
   context,
@@ -204,7 +313,7 @@ test("the page keeps nothing in the browser's database, has no landing page, and
   const created = await agent.call("create_project", { name: "Shop test" });
   const project_id = projectId(created.data);
   await agent.call("add_finding", { project_id, ...SQLI });
-  const text = `![x](${at}/a.png) <img src="${at}/b.png"> ${IMPACT.text}`;
+  const text = `![x](${at}/a.png) ${IMPACT.text}`;
   await agent.call("write_section", { project_id, finding_id: "F-001", ...IMPACT, text });
   await page.goto(`${(await computer.newTab()).split("&to=")[0]}&to=/`);
   await page.getByRole("link", { name: "Shop test", exact: true }).click();
@@ -212,6 +321,11 @@ test("the page keeps nothing in the browser's database, has no landing page, and
     .getByRole("link", { name: /SQL injection/ })
     .click();
   await expect(writeUp(page)).toContainText("Every customer record");
+  // An agent cannot write HTML, and the tester can.
+  await page.getByText(IMPACT.text).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(` <img src="${at}/b.png">`);
+  await saved(page);
 
   const blocked = await page.evaluate(async (at) => {
     const violations: string[] = [];
@@ -290,6 +404,19 @@ test("a file that cannot be read is named in the app and left as it is", async (
   await page.goto(await computer.newTab());
   await expect(page.getByText("A file could not be read, and was left as it is:")).toBeVisible();
   await expect(page.getByText(path)).toBeVisible();
+
+  // A copy without it could pass for a backup.
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  const actions = page.getByRole("button", { name: "Actions for Shop test" });
+  await actions.click();
+  await page.getByRole("menuitem", { name: /Export/ }).click();
+  await expect(page.getByText("This project was not copied")).toBeVisible();
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Duplicate" }).click();
+  await expect(page.getByRole("link", { name: /\(copy\)/ })).toHaveCount(0);
+  expect(downloads).toBe(0);
+
   await writeFile(join(folder, "project.json"), "");
   await page.goto(`${page.url().split("#")[0]}#/p/${projectId(created.data)}`);
   await expect(page.getByText("This project could not be opened.")).toBeVisible();
@@ -317,7 +444,7 @@ test("a newer version takes over from a running older one, and the open tab foll
   const agent = await computer.agent();
   await agent.call("create_project", { name: "After the update" });
   const after = await computer.server();
-  expect(after).toMatchObject({ version, port: before.port, secret: before.secret });
+  expect(after).toMatchObject({ version, port: before.port });
   expect(after.pid).not.toBe(before.pid);
   await expect(page.getByRole("link", { name: "After the update", exact: true })).toBeVisible();
   await expect(page.getByText("A newer version of Findingsmith is running.")).toBeVisible();

@@ -3,7 +3,7 @@ import { createProject, newId, normalizeFinding, normalizeProject } from "../dom
 import { numberFindings } from "../domain/numbering";
 import type { Asset, Finding, Project } from "../domain/types";
 import { blobToDataUrl, dataUrlToBlob } from "./dataUrl";
-import { getProject, listAssets, listFindings, PROJECT_GONE, putProjectBundle } from "./db";
+import { getWholeProject, PROJECT_GONE, putProjectBundle } from "./db";
 import type { StoredAsset } from "./localApi";
 
 // The marker predates the name Findingsmith; it stays, so older project files still open.
@@ -22,12 +22,9 @@ interface ProjectFile {
 
 /** The project as it is stored. Throws when it is not: an empty file could pass for a backup. */
 export async function exportProject(id: string): Promise<Blob> {
-  const [project, findings, assets] = await Promise.all([
-    getProject(id),
-    listFindings(id),
-    listAssets(id),
-  ]);
-  if (!project) throw new Error(PROJECT_GONE);
+  const whole = await getWholeProject(id);
+  if (!whole) throw new Error(PROJECT_GONE);
+  const { project, findings, assets } = whole;
   const file: ProjectFile = {
     format: FORMAT,
     formatVersion: FORMAT_VERSION,
