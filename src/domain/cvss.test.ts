@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseVector, readCvss, scoreVector, severityFromScore } from "./cvss";
+import { layoutVector, parseVector, readCvss, scoreVector, severityFromScore } from "./cvss";
 import { rate } from "./severity";
 
 describe("CVSS 3.1 scores match the FIRST calculator", () => {
@@ -126,5 +126,50 @@ describe("severity follows the score", () => {
     const vector = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
     expect(readCvss(vector)).toBe(readCvss(vector));
     expect(readCvss("not a vector")).toBe(readCvss("not a vector"));
+  });
+});
+
+describe("a vector is laid out a group of metrics to a line", () => {
+  const lines = (vector: string) => layoutVector(vector)?.lines.map((line) => line.join("/"));
+
+  it("3.1: exploitability, then scope and impact", () => {
+    expect(layoutVector("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H")).toEqual({
+      version: "3.1",
+      lines: [
+        ["AV:N", "AC:L", "PR:N", "UI:N"],
+        ["S:U", "C:H", "I:H", "A:H"],
+      ],
+    });
+  });
+
+  it("3.1: temporal and environmental metrics take lines of their own", () => {
+    expect(lines("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/E:P/RL:O/RC:C/CR:H/MAV:A")).toEqual([
+      "AV:N/AC:L/PR:N/UI:N",
+      "S:U/C:H/I:H/A:H",
+      "E:P/RL:O/RC:C",
+      "CR:H",
+      "MAV:A",
+    ]);
+  });
+
+  it("4.0: exploitability, the impact on the system, the impact beyond it, then threat", () => {
+    expect(lines("CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N/E:A")).toEqual([
+      "AV:N/AC:L/AT:N/PR:N/UI:N",
+      "VC:H/VI:H/VA:H",
+      "SC:N/SI:N/SA:N",
+      "E:A",
+    ]);
+  });
+
+  it("keeps a vector that is not valid as it was typed, every part of it", () => {
+    expect(lines("CVSS:3.1/AV:N/AC:L/PR:X/ZZ:1/QQ")).toEqual(["AV:N/AC:L/PR:X", "ZZ:1/QQ"]);
+    expect(lines("CVSS:3.1")).toEqual([]);
+  });
+
+  it("is nothing for a bare score, an empty field or a version it does not know", () => {
+    expect(layoutVector("9.8")).toBeNull();
+    expect(layoutVector("")).toBeNull();
+    expect(layoutVector("CVSS:2.0/AV:N")).toBeNull();
+    expect(layoutVector("AV:N/AC:L")).toBeNull();
   });
 });

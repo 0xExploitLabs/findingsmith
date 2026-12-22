@@ -216,8 +216,9 @@ function Frame() {
     };
   }, []);
 
-  // The frame follows the page's theme.
+  // The frame follows the page's theme. Opened by itself it has no page to follow.
   useEffect(() => {
+    if (window.parent === window) return;
     const page = window.parent.document.documentElement;
     const watcher = new MutationObserver(() => setScheme(pageScheme()));
     watcher.observe(page, { attributes: true, attributeFilter: ["data-scheme"] });

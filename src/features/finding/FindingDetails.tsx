@@ -1,6 +1,6 @@
-import { Calculator, ExternalLink, Undo2 } from "lucide-react";
+import { Calculator, ExternalLink, Undo2, X } from "lucide-react";
 import { Fragment, memo, type RefObject, useEffect, useRef, useState } from "react";
-import { formatScore, readCvss } from "../../domain/cvss";
+import { formatScore, layoutVector, readCvss } from "../../domain/cvss";
 import { rate } from "../../domain/severity";
 import { type Finding, SEVERITIES, type Severity, STATUSES } from "../../domain/types";
 import { fieldId } from "../../state/focus";
@@ -9,6 +9,7 @@ import {
   cx,
   Dialog,
   Field,
+  IconButton,
   Menu,
   PropertyRow,
   SEVERITY_CLASS,
@@ -202,57 +203,52 @@ function CvssRow({ finding, onChange, anchor }: Props & { anchor: RefObject<HTML
       </PropertyRow>
     );
   }
+  const remove = () => {
+    const { properties, cvss, override, manualSeverity } = finding;
+    // The finding keeps the severity it has, now rated by hand.
+    onChange({
+      properties: properties.filter((k) => k !== "cvss"),
+      cvss: "",
+      override: null,
+      manualSeverity: rate(finding).severity,
+    });
+    if (cvss.trim()) {
+      toast("CVSS removed", "ok", {
+        label: "Undo",
+        run: () => onChange({ properties, cvss, override, manualSeverity }),
+      });
+    }
+  };
   return (
     <PropertyRow label="CVSS" htmlFor={id}>
-      <div className="min-w-0 flex-1">
+      <div className="relative min-w-0 flex-1">
         <VectorField
           id={id}
           value={finding.cvss}
           onChange={(cvss) => onChange({ cvss })}
+          score={read?.ok ? read.cvss.score : null}
           invalid={read?.ok === false}
           describedBy={read?.ok === false ? `${id}-error` : undefined}
           autoFocus={addedTo === finding.id}
         />
+        {/* The row's own controls, on its first line: the field keeps clear of them. */}
+        <div className="absolute -right-2 top-0 flex">
+          <IconButton
+            label="Calculator"
+            onClick={() => setCalculating(true)}
+            className="[&_svg]:size-3.5"
+          >
+            <Calculator />
+          </IconButton>
+          <IconButton label="Remove CVSS" onClick={remove} className="[&_svg]:size-3.5">
+            <X />
+          </IconButton>
+        </div>
         {read && !read.ok ? (
           <p id={`${id}-error`} className="pb-1 text-small text-danger">
             {read.error}
           </p>
         ) : null}
-        <div className="flex items-center justify-between">
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={<Calculator />}
-            onClick={() => setCalculating(true)}
-            className="-ml-2.5"
-          >
-            Calculator
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Remove CVSS"
-            onClick={() => {
-              const { properties, cvss, override, manualSeverity } = finding;
-              // The finding keeps the severity it has, now rated by hand.
-              onChange({
-                properties: properties.filter((k) => k !== "cvss"),
-                cvss: "",
-                override: null,
-                manualSeverity: rate(finding).severity,
-              });
-              if (cvss.trim()) {
-                toast("CVSS removed", "ok", {
-                  label: "Undo",
-                  run: () => onChange({ properties, cvss, override, manualSeverity }),
-                });
-              }
-            }}
-            className="-mr-2.5 text-ink-faint"
-          >
-            Remove
-          </Button>
-        </div>
       </div>
       {calculating ? (
         <CvssCalculator
@@ -269,17 +265,22 @@ function CvssRow({ finding, onChange, anchor }: Props & { anchor: RefObject<HTML
   );
 }
 
+const VECTOR_EXAMPLE = "Vector or 9.8";
+/** On the narrowest phones the rail is narrower too: a size down keeps 4.0's longest group on one line. */
+const NARROW_RAIL = "max-[351px]:text-[11px]";
+/** The room the row's two controls take on the field's first line. */
+const CONTROLS = "pr-[60px]";
+
 /**
  * The vector or score, typed on one line that scrolls. At rest it is shown
- * whole, wrapped between two metrics and never inside one, which a text field
- * cannot do by itself: the field lies over that text and shows while focused.
+ * for reading, which a text field cannot do by itself: the field lies over
+ * that text and shows while focused.
  */
-const VECTOR_EXAMPLE = "CVSS:3.1/AV:N/… or 9.8";
-
 function VectorField({
   id,
   value,
   onChange,
+  score,
   invalid,
   describedBy,
   autoFocus,
@@ -287,12 +288,13 @@ function VectorField({
   id: string;
   value: string;
   onChange: (cvss: string) => void;
+  /** The score the value comes to, when it is one that can be scored. */
+  score: number | null;
   invalid: boolean;
   /** The id of the line that says what is wrong with the vector. */
   describedBy: string | undefined;
   autoFocus: boolean;
 }) {
-  const metrics = value.split("/");
   return (
     <div
       className={cx(
@@ -300,22 +302,9 @@ function VectorField({
         invalid ? "text-danger" : "text-ink",
       )}
     >
-      <p aria-hidden="true" className="overflow-hidden px-2 py-1 group-focus-within:invisible">
-        {value ? (
-          metrics.map((metric, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one string, in order
-            <Fragment key={i}>
-              <span className="whitespace-nowrap">
-                {metric}
-                {i < metrics.length - 1 ? "/" : null}
-              </span>
-              <wbr />
-            </Fragment>
-          ))
-        ) : (
-          <span className="text-ink-faint">{VECTOR_EXAMPLE}</span>
-        )}
-      </p>
+      <div aria-hidden="true" className="overflow-hidden px-2 group-focus-within:invisible">
+        <VectorText value={value} score={score} invalid={invalid} />
+      </div>
       <input
         id={id}
         value={value}
@@ -329,10 +318,77 @@ function VectorField({
         spellCheck={false}
         autoCorrect="off"
         autoComplete="off"
-        className="absolute inset-0 w-full cursor-text bg-transparent px-2 opacity-0 outline-none placeholder:text-ink-faint focus:h-row focus:opacity-100"
+        className={cx(
+          "absolute inset-0 w-full cursor-text bg-transparent pl-2 opacity-0 outline-none placeholder:text-ink-faint focus:h-row focus:opacity-100",
+          CONTROLS,
+        )}
       />
     </div>
   );
+}
+
+/**
+ * What the field holds, as it reads best. A vector is its version and its
+ * score on the first line, then its metrics, a group to a line. Anything
+ * else is shown as typed: a bare score, or a vector not yet begun right.
+ */
+function VectorText({
+  value,
+  score,
+  invalid,
+}: {
+  value: string;
+  score: number | null;
+  invalid: boolean;
+}) {
+  const layout = layoutVector(value);
+  if (!layout) {
+    return (
+      <p className={cx("py-1", CONTROLS)}>
+        {value ? (
+          <Metrics metrics={value.split("/")} />
+        ) : (
+          <span className="text-ink-faint">{VECTOR_EXAMPLE}</span>
+        )}
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className={cx("flex h-row items-center gap-2", CONTROLS)}>
+        <span className="rounded-[4px] border border-line-strong px-1 text-[11px] leading-4 text-ink-muted">
+          {`v${layout.version}`}
+        </span>
+        {score === null ? null : (
+          <span className="font-medium tabular-nums">{formatScore(score)}</span>
+        )}
+      </p>
+      {layout.lines.length ? (
+        <div className={cx("pb-1", NARROW_RAIL, !invalid && "text-ink-muted")}>
+          {layout.lines.map((line, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the lines of one string, in order
+            <p key={i}>
+              <Metrics metrics={line} />
+            </p>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** Metrics on a line that, when it has to break, breaks between two of them and never inside one. */
+function Metrics({ metrics }: { metrics: string[] }) {
+  return metrics.map((metric, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one string, in order
+    <Fragment key={i}>
+      <span className="whitespace-nowrap">
+        {metric}
+        {i < metrics.length - 1 ? "/" : null}
+      </span>
+      <wbr />
+    </Fragment>
+  ));
 }
 
 /** The weakness, with a link to its page once it names a CWE. */
