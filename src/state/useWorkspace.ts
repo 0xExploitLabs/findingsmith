@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as db from "../data/db";
 import { createFinding } from "../domain/factories";
 import { nextNumber, renumber } from "../domain/numbering";
+import { putBack } from "../domain/putBack";
 import type { Finding, Project } from "../domain/types";
 import { toast } from "../ui/toast";
 
@@ -27,6 +28,12 @@ export function useWorkspace(projectId: string) {
   /** Deleted findings, so a failed write is never retried into bringing one back. */
   const removed = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Deleted findings whose Undo is still on offer: their IDs and places are kept for them. */
+  const held = useRef(new Map<string, Finding>());
+  /** Each takes one Undo on offer away. */
+  const offers = useRef(new Set<() => void>());
+  /** Whether this project is still the open one. */
+  const open = useRef(false);
 
   const flush = useCallback(async () => {
     if (timer.current) {
@@ -64,6 +71,7 @@ export function useWorkspace(projectId: string) {
 
   useEffect(() => {
     let cancelled = false;
+    open.current = true;
     setStatus("loading");
     Promise.all([db.getProject(projectId), db.listFindings(projectId)]).then(([p, fs]) => {
       if (cancelled) return;
@@ -82,6 +90,9 @@ export function useWorkspace(projectId: string) {
     window.addEventListener("pagehide", flush);
     return () => {
       cancelled = true;
+      // An Undo acts on the open project: it goes when the project does.
+      open.current = false;
+      for (const withdraw of [...offers.current]) withdraw();
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", flush);
       void flush();
@@ -116,12 +127,13 @@ export function useWorkspace(projectId: string) {
     [touchProject],
   );
 
-  /** Adds a finding, with a number of its own whatever `init` carries: a duplicate gets a new one. */
-  /** Adds findings in the order given, each with the next free number. */
+  /** Adds findings in the order given, each with the next free number whatever `init` carries. */
   const addFindings = useCallback(
     async (inits: Partial<Finding>[]): Promise<Finding[]> => {
-      const order = findings.reduce((max, f) => Math.max(max, f.order), -1) + 1;
-      const number = nextNumber(findings);
+      // A finding whose Undo is on offer keeps its ID and its place: a new one takes neither.
+      const kept = [...findings, ...held.current.values()];
+      const order = kept.reduce((max, f) => Math.max(max, f.order), -1) + 1;
+      const number = nextNumber(kept);
       const added = inits.map(
         (init, i): Finding => ({
           ...createFinding(projectId),
@@ -147,45 +159,67 @@ export function useWorkspace(projectId: string) {
     [addFindings],
   );
 
-  /** The findings as they are now, for what runs later than the render it was made in: an undo. */
+  /** The findings as they are now, for what runs later than the render it was made in. */
   const latest = useRef(findings);
   latest.current = findings;
 
-  /** Removes findings in one go, and returns them as they were, for `restoreFindings`. */
-  const removeFindings = useCallback(
-    async (ids: string[]): Promise<Finding[]> => {
-      const gone = new Set(ids);
-      for (const id of ids) {
-        dirtyFindings.current.delete(id);
-        removed.current.add(id);
-      }
-      const taken = latest.current.filter((f) => gone.has(f.id));
-      await db.deleteFindings(ids);
-      setFindings((prev) => prev.filter((f) => !gone.has(f.id)));
+  /**
+   * Puts deleted findings back as they were. It is an edit like any other:
+   * written a moment later, kept through a reload, and retried from the
+   * sidebar if the write fails.
+   */
+  const restoreFindings = useCallback(
+    (back: Finding[]) => {
+      for (const f of back) removed.current.delete(f.id);
+      setFindings((prev) => {
+        const before = new Set(prev);
+        const next = putBack(prev, back);
+        for (const f of next) if (!before.has(f)) dirtyFindings.current.set(f.id, f);
+        return next;
+      });
       touchProject();
-      return taken;
     },
     [touchProject],
   );
 
   /**
-   * Puts removed findings back as they were: each in its place in the list,
-   * with its ID. One whose number was given to a finding added since takes
-   * the next free number, so no two findings ever share an ID.
+   * Removes findings in one go, and offers one Undo that puts them all back.
+   * The offer lasts as long as its toast, and no longer than the project
+   * stays open.
    */
-  const restoreFindings = useCallback(
-    async (back: Finding[]) => {
-      // The list as it is now, not as it was when the undo was offered.
-      const now = latest.current;
-      const taken = new Set(now.map((f) => f.number));
-      let free = nextNumber([...now, ...back]);
-      const restored = back.map((f) => (taken.has(f.number) ? { ...f, number: free++ } : f));
-      for (const f of restored) removed.current.delete(f.id);
-      await db.putFindings(restored);
-      setFindings((prev) => [...prev, ...restored].sort((a, b) => a.order - b.order));
+  const removeFindings = useCallback(
+    async (ids: string[]): Promise<void> => {
+      const gone = new Set(ids);
+      const taken = latest.current.filter((f) => gone.has(f.id));
+      for (const f of taken) {
+        dirtyFindings.current.delete(f.id);
+        removed.current.add(f.id);
+      }
+      await db.deleteFindings(ids);
+      setFindings((prev) => prev.filter((f) => !gone.has(f.id)));
       touchProject();
+      if (!open.current) return;
+
+      for (const f of taken) held.current.set(f.id, f);
+      const settle = () => {
+        offers.current.delete(withdraw);
+        for (const f of taken) held.current.delete(f.id);
+      };
+      const withdraw = toast(
+        taken.length === 1 ? "Finding deleted" : `${taken.length} findings deleted`,
+        "ok",
+        {
+          label: "Undo",
+          run: () => {
+            settle();
+            restoreFindings(taken);
+          },
+          missed: settle,
+        },
+      );
+      offers.current.add(withdraw);
     },
-    [touchProject],
+    [touchProject, restoreFindings],
   );
 
   const reorder = useCallback(
@@ -238,7 +272,6 @@ export function useWorkspace(projectId: string) {
     addFinding,
     addFindings,
     removeFindings,
-    restoreFindings,
     reorder,
     renumberFindings,
     flush,
