@@ -165,22 +165,23 @@ export async function saveEdits(
 ): Promise<boolean> {
   const tx = (await db()).transaction(["projects", "findings"], "readwrite");
   const projects = tx.objectStore("projects");
-  const exists = (await projects.getKey(projectId)) !== undefined;
+  if ((await projects.getKey(projectId)) === undefined) return false;
   await Promise.all([
-    ...(exists && project ? [projects.put(project)] : []),
-    ...(exists ? findings.map((f) => tx.objectStore("findings").put(f)) : []),
+    project ? projects.put(project) : null,
+    ...findings.map((f) => tx.objectStore("findings").put(f)),
     tx.done,
   ]);
-  return exists;
+  return true;
 }
 
 /** Changes only the name, so a list read before another tab's edits does not undo them. */
 export async function renameProject(id: string, name: string): Promise<boolean> {
   const tx = (await db()).transaction("projects", "readwrite");
   const stored = await tx.store.get(id);
+  if (!stored) return false;
   const updatedAt = new Date().toISOString();
-  await Promise.all([stored ? tx.store.put({ ...stored, name, updatedAt }) : null, tx.done]);
-  return stored !== undefined;
+  await Promise.all([tx.store.put({ ...stored, name, updatedAt }), tx.done]);
+  return true;
 }
 
 export async function deleteProject(id: string): Promise<void> {
@@ -235,9 +236,9 @@ export async function listAssets(projectId: string): Promise<Asset[]> {
 /** Keeps an image for a project that exists, so none is left behind by one that was deleted. */
 export async function putAsset(asset: Asset): Promise<void> {
   const tx = (await db()).transaction(["projects", "assets"], "readwrite");
-  const exists = (await tx.objectStore("projects").getKey(asset.projectId)) !== undefined;
-  await Promise.all([exists ? tx.objectStore("assets").put(asset) : null, tx.done]);
-  if (!exists) throw new Error(PROJECT_GONE);
+  const project = await tx.objectStore("projects").getKey(asset.projectId);
+  if (project === undefined) throw new Error(PROJECT_GONE);
+  await Promise.all([tx.objectStore("assets").put(asset), tx.done]);
 }
 
 /** Writes a whole project in one transaction, used by import. */

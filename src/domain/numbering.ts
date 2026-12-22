@@ -11,7 +11,7 @@ export function findingRef(prefix: string, number: number): string {
 
 /**
  * The number a new finding gets: one more than the highest in the project, or
- * than `last`, the highest it had before deletions. Gaps stay.
+ * than `last`, the highest among those deleted. Gaps stay.
  */
 export function nextNumber(findings: Pick<Finding, "number">[], last = 0): number {
   return findings.reduce((max, f) => Math.max(max, f.number), last) + 1;
