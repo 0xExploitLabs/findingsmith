@@ -86,6 +86,9 @@ export function createCalls(store: Store, server: Host): Calls {
         projectId: records.id,
         project: records.project.nullable(),
         findings: z.array(records.finding),
+        base: z
+          .object({ project: records.project.nullable(), findings: z.array(records.finding) })
+          .optional(),
         onlyNewer: z.boolean().optional(),
       }),
       run: async (edits, by) => {

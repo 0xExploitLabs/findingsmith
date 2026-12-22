@@ -1,4 +1,5 @@
 import type { Finding, Project } from "../domain/types";
+import type { EditBase } from "./storage";
 
 /*
  * Edits on their way to where projects are stored. A write still running when
@@ -11,6 +12,8 @@ const PENDING = "findingsmith:pending";
 export interface Pending {
   projects: Project[];
   findings: Finding[];
+  /** What these edits started from, where the storage merges them with what others wrote. */
+  base?: Pick<Pending, "projects" | "findings">;
 }
 
 export function readPending(): Pending {
@@ -33,10 +36,11 @@ function writePending(pending: Pending): void {
 }
 
 /**
- * Keeps edits about to be written, the newest copy of each record winning.
- * Returns what to pass to `clearPending` once the write has landed.
+ * Keeps edits about to be written, the newest copy of each record winning,
+ * with that of its `base`. Returns what to pass to `clearPending` once the
+ * write has landed.
  */
-export function stashPending(projects: Project[], findings: Finding[]): Pending {
+export function stashPending(projects: Project[], findings: Finding[], base?: EditBase): Pending {
   const before = readPending();
   const merge = <T extends { id: string }>(a: T[], b: T[]) => [
     ...new Map([...a, ...b].map((r) => [r.id, r])).values(),
@@ -44,6 +48,10 @@ export function stashPending(projects: Project[], findings: Finding[]): Pending 
   writePending({
     projects: merge(before.projects, projects),
     findings: merge(before.findings, findings),
+    base: base && {
+      projects: merge(before.base?.projects ?? [], base.project ? [base.project] : []),
+      findings: merge(before.base?.findings ?? [], base.findings),
+    },
   });
   return { projects, findings };
 }
@@ -53,13 +61,22 @@ export function stashPending(projects: Project[], findings: Finding[]): Pending 
  * record stays, and so does what another tab stashed: every tab shares it.
  */
 export function clearPending(landed: Pending): void {
-  const { projects, findings } = readPending();
+  const { projects, findings, base } = readPending();
   const without = <T>(kept: T[], gone: T[]) => {
     const written = new Set(gone.map((r) => JSON.stringify(r)));
     return kept.filter((r) => !written.has(JSON.stringify(r)));
   };
-  writePending({
+  const left = {
     projects: without(projects, landed.projects),
     findings: without(findings, landed.findings),
+  };
+  const of = <T extends { id: string }>(bases: T[], kept: T[]) =>
+    bases.filter((b) => kept.some((r) => r.id === b.id));
+  writePending({
+    ...left,
+    base: base && {
+      projects: of(base.projects, left.projects),
+      findings: of(base.findings, left.findings),
+    },
   });
 }

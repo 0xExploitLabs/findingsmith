@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type {
   AddedFinding,
   Answer,
@@ -27,6 +28,7 @@ import {
   writeNew,
   writeWhole,
 } from "./files";
+import { later, mergeFinding, mergeProject } from "./merge";
 import * as records from "./records";
 import { revisionOf } from "./revision";
 
@@ -40,6 +42,33 @@ function checked(id: string): string {
 
 const newest = (a: { updatedAt: string }, b: { updatedAt: string }) =>
   b.updatedAt.localeCompare(a.updatedAt);
+
+/** When a person last changed a record. */
+const editedAt = (record: Project | Finding) => record.editedAt ?? record.updatedAt;
+
+/** A record as an agent changes it: the time of the last edit by hand stays known. */
+const byAgent = <T extends Project | Finding>(record: T, updatedAt: string): T => ({
+  ...record,
+  updatedAt,
+  editedAt: editedAt(record),
+});
+
+/** Whether a tab has a record as it is stored. */
+const isSame = (stored: Project | Finding, sent: Project | Finding | null | undefined) =>
+  isDeepStrictEqual({ ...stored, editedAt: undefined }, { ...sent, editedAt: undefined });
+
+/** A tab's edit as it is stored: merged with what is there, when it says what it started from. */
+function byHand<T extends Project | Finding>(
+  edit: T,
+  stored: T | undefined,
+  base: T | undefined,
+  merge: (base: T, mine: T, theirs: T) => T,
+): T {
+  if (!stored || !base) return { ...edit, editedAt: undefined };
+  const merged = merge(base, edit, stored);
+  const at = later(edit.updatedAt, editedAt(stored));
+  return { ...merged, editedAt: at === merged.updatedAt ? undefined : at };
+}
 
 const forAgent = ({ name, idPrefix }: Project, finding: Finding): AddedFinding => ({
   finding,
@@ -160,7 +189,7 @@ export async function openStore(home: string) {
   /** Stores what an agent wrote of a finding, and gives what it is told of it. Only in the project's turn. */
   async function writeForAgent(project: Project, finding: Finding): Promise<AddedFinding> {
     await write(findingFile(finding), finding);
-    await write(projectFile(project.id), { ...project, updatedAt: finding.updatedAt });
+    await write(projectFile(project.id), byAgent(project, finding.updatedAt));
     return forAgent(project, finding);
   }
 
@@ -204,11 +233,16 @@ export async function openStore(home: string) {
       });
     },
 
-    /** `changed` says that a finding was stored with another number than it came with. */
+    /**
+     * Merges an edit with what was written since its `base`: see merge.ts. This is
+     * the one place that does, in the project's turn, so nothing comes between.
+     * `changed` says that something was stored otherwise than it came.
+     */
     async saveEdits({
       projectId,
       project,
       findings,
+      base,
       onlyNewer,
     }: Ask<"saveEdits">): Promise<{ kept: boolean; changed: boolean }> {
       checked(projectId);
@@ -224,10 +258,16 @@ export async function openStore(home: string) {
         if (blocked) throw new Unreadable(blocked);
 
         const known = new Map(stored.map((f) => [f.id, f]));
-        const isNewer = (edit: { updatedAt: string }, over?: { updatedAt: string }) =>
-          !onlyNewer || (!!over && edit.updatedAt >= over.updatedAt);
-        const next = project && isNewer(project, before) ? project : null;
-        const saving = findings.filter((f) => isNewer(f, known.get(f.id)));
+        const bases = new Map(base?.findings.map((f) => [f.id, f]));
+        // One of the same time is this very edit: it was stored, and its tab never heard.
+        const isNewer = (edit: Project | Finding, over?: Project | Finding) =>
+          !onlyNewer || (!!over && edit.updatedAt > editedAt(over));
+        const next =
+          project && isNewer(project, before)
+            ? byHand(project, before, base?.project ?? undefined, mergeProject)
+            : null;
+        const sent = findings.filter((f) => isNewer(f, known.get(f.id)));
+        const saving = sent.map((f) => byHand(f, known.get(f.id), bases.get(f.id), mergeFinding));
         const ids = new Set(saving.map((f) => f.id));
         const settled = settleNumbers(saving, {
           others: stored.filter((f) => !ids.has(f.id)),
@@ -236,7 +276,9 @@ export async function openStore(home: string) {
         });
         for (const f of settled) await write(findingFile(f), f);
         if (next) await write(projectFile(projectId), next);
-        return { kept: true, changed: settled.some((f, i) => f !== saving[i]) };
+        const asSent =
+          settled.every((f, i) => isSame(f, sent[i])) && (!next || isSame(next, project));
+        return { kept: true, changed: !asSent };
       });
     },
 
@@ -245,7 +287,8 @@ export async function openStore(home: string) {
       return inTurn(id, async () => {
         const project = await readProject(id);
         if (!project) return false;
-        await write(projectFile(id), { ...project, name, updatedAt: new Date().toISOString() });
+        const updatedAt = new Date().toISOString();
+        await write(projectFile(id), { ...project, name, updatedAt, editedAt: undefined });
         return true;
       });
     },
@@ -325,14 +368,12 @@ export async function openStore(home: string) {
         const before = span ? finding.body.slice(span.from, span.to) : "";
         // Asked again after a lost answer: it is written already.
         if (before === text.trim()) return { kind: "written", ...forAgent(project, finding) };
-        const now = revisionOf(finding);
-        if (hasContent(before) && revision !== now) {
-          return { kind: "taken", text: before, revision: now };
+        if (hasContent(before) && revision !== revisionOf(finding)) {
+          return { kind: "taken", text: before, ...forAgent(project, finding) };
         }
         const written = {
-          ...finding,
+          ...byAgent(finding, new Date().toISOString()),
           body: withSection(finding.body, title, text),
-          updatedAt: new Date().toISOString(),
         };
         return { kind: "written", ...(await writeForAgent(project, written)) };
       });

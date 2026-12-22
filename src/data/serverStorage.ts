@@ -28,21 +28,25 @@ const write: typeof ask = (name, what) => {
   return run;
 };
 
-/** Writes what a tab was cut off from writing as it closed, where nothing newer is stored. */
+/** Writes what a tab was cut off from writing as it closed, unless a person has edited it later. */
 export async function finishPending(): Promise<void> {
   const pending = readPending();
-  const { projects, findings } = pending;
   for (const projectId of new Set([
-    ...projects.map((p) => p.id),
-    ...findings.map((f) => f.projectId),
+    ...pending.projects.map((p) => p.id),
+    ...pending.findings.map((f) => f.projectId),
   ])) {
     const edits = {
-      projects: projects.filter((p) => p.id === projectId),
-      findings: findings.filter((f) => f.projectId === projectId),
+      projects: pending.projects.filter((p) => p.id === projectId),
+      findings: pending.findings.filter((f) => f.projectId === projectId),
     };
     const [project = null] = edits.projects;
+    const base = {
+      project: pending.base?.projects.find((p) => p.id === projectId) ?? null,
+      findings: pending.base?.findings.filter((f) => f.projectId === projectId) ?? [],
+    };
     try {
-      await write("saveEdits", { projectId, project, findings: edits.findings, onlyNewer: true });
+      const { findings } = edits;
+      await write("saveEdits", { projectId, project, findings, base, onlyNewer: true });
       clearPending(edits);
     } catch {
       // Kept, for the next time.
@@ -96,9 +100,9 @@ export async function putProjectBundle(
 
 export async function saveEdits(
   projectId: string,
-  { project = null, findings = [] }: Edits,
+  { project = null, findings = [], base }: Edits,
 ): Promise<boolean> {
-  return (await write("saveEdits", { projectId, project, findings })).kept;
+  return (await write("saveEdits", { projectId, project, findings, base })).kept;
 }
 
 export async function renameProject(projectId: string, name: string): Promise<boolean> {

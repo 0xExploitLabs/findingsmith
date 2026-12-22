@@ -72,6 +72,8 @@ export interface Project {
   body: string;
   createdAt: string;
   updatedAt: string;
+  /** When a person last changed it, where that is not `updatedAt`: an AI agent has since. */
+  editedAt?: string;
 }
 
 /**
@@ -121,6 +123,8 @@ export interface Finding {
   notes: string;
   createdAt: string;
   updatedAt: string;
+  /** As in `Project`. */
+  editedAt?: string;
 }
 
 /** Images pasted or uploaded into a report, referenced from Markdown as `asset:<id>`. */

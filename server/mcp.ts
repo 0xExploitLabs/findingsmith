@@ -10,7 +10,7 @@ import type { AddedFinding, Answer, Ask, LocalCall } from "../src/data/localApi"
 import { newId } from "../src/domain/factories";
 import { findingRef } from "../src/domain/numbering";
 import { rate } from "../src/domain/severity";
-import { SEVERITIES } from "../src/domain/types";
+import { type Finding, SEVERITIES } from "../src/domain/types";
 import { headingLines, sectionSpan } from "../src/markdown/sections";
 import { hasContent } from "../src/markdown/text";
 import { agentName } from "./agents";
@@ -24,6 +24,7 @@ import {
   sectionInput,
 } from "./draft";
 import { isId } from "./records";
+import { changesBetween } from "./revision";
 import { callServer, ensureServer, NotRunning, type ServerFile, stayPresent } from "./running";
 
 export type LocalLink = ReturnType<typeof linkToServer>;
@@ -136,6 +137,34 @@ export function createMcpServer(link: LocalLink, version: string): McpServer {
     );
   };
 
+  /** Each finding as this agent was last told of it, by its ID. */
+  const known = new Map<string, Finding>();
+  /**
+   * What others have changed of a finding since this agent was last told of it,
+   * the section it has just written left out. To ask once for each answer: from
+   * then on the agent knows.
+   */
+  function changedByOthers({ finding }: AddedFinding, own?: string): string[] {
+    const before = known.get(finding.id);
+    known.set(finding.id, finding);
+    if (!before) return [];
+    return changesBetween(before, finding).filter((c) => c.toLowerCase() !== own?.toLowerCase());
+  }
+  const sayChanged = (changed: string[]) =>
+    changed.length
+      ? [
+          `The user, or another agent, has changed since your last call: ${changed.join(", ")}. What they wrote stands: do not write it again unless the user asks.`,
+        ]
+      : [];
+
+  /** Calls sent together are made one after another, in the order they were sent. */
+  let last: Promise<unknown> = Promise.resolve();
+  function inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const run = last.then(work);
+    last = run.catch(() => {});
+    return run;
+  }
+
   /** Makes sure that a tab is open, and says what became of it. */
   async function showProject(projectId: string, agent: string): Promise<string> {
     const { code } = await link.call("newTab", { unlessOpen: true }, agent);
@@ -198,9 +227,10 @@ export function createMcpServer(link: LocalLink, version: string): McpServer {
     async ({ project_id, ...input }, ctx): Promise<CallToolResult> => {
       const draft = draftFinding(input);
       const ask = { projectId: reportId(project_id), id: newId(), draft };
-      const { added } = await link.call("addFinding", ask, callerOf(ctx));
+      const { added } = await inTurn(() => link.call("addFinding", ask, callerOf(ctx)));
       if (!added) throw noProject(project_id);
       const { finding, revision, project } = added;
+      known.set(finding.id, finding);
       const { severity, cvss } = rate(finding);
       const id = nameOf(added);
       return {
@@ -220,13 +250,14 @@ export function createMcpServer(link: LocalLink, version: string): McpServer {
     {
       title: "Write a section of a finding",
       description:
-        "Writes one section of a finding, which the user sees being typed in their tab. Call it once for each section, as soon as you have written that section. It never replaces text by surprise: when the section has text already, it changes nothing and returns that text, unless you send the finding's current revision. Returns the finding's new revision and the sections that are still empty.",
+        "Writes one section of a finding, which the user sees being typed in their tab. Call it once for each section, as soon as you have written that section. It never replaces text by surprise: when the section has text already, it changes nothing and returns that text, unless you send the finding's current revision. Returns the finding's new revision, the sections that are still empty, and what the user or another agent has changed in the finding since your last call.",
       inputSchema: sectionInput,
       outputSchema: z.object({
         id: z.string(),
         section: z.string(),
         revision: z.string(),
         empty_sections: z.array(z.string()),
+        changed_by_others: z.array(z.string()),
       }),
       annotations,
     },
@@ -239,7 +270,7 @@ export function createMcpServer(link: LocalLink, version: string): McpServer {
         text: written,
         revision,
       };
-      const answer = await link.call("writeSection", ask, callerOf(ctx));
+      const answer = await inTurn(() => link.call("writeSection", ask, callerOf(ctx)));
       switch (answer.kind) {
         case "noProject":
           throw noProject(project_id);
@@ -251,6 +282,7 @@ export function createMcpServer(link: LocalLink, version: string): McpServer {
           throw new Error(
             [
               `Nothing was changed: ${title} in ${finding_id} already has text, by you, the user or another agent.`,
+              ...sayChanged(changedByOthers(answer)),
               `To replace it, take over what is worth keeping and call write_section again with revision ${answer.revision}. It says now:`,
               answer.text,
             ].join("\n\n"),
@@ -258,17 +290,20 @@ export function createMcpServer(link: LocalLink, version: string): McpServer {
         case "written": {
           const id = nameOf(answer);
           const empty = emptySections(answer.finding.body);
+          const changed = changedByOthers(answer, title);
           return {
             content: text(
               `Wrote ${title} in ${id} "${answer.finding.title}".`,
               `Revision: ${answer.revision}`,
               empty.length ? `Still empty: ${empty.join(", ")}.` : "Every section has text.",
+              ...sayChanged(changed),
             ),
             structuredContent: {
               id,
               section: title,
               revision: answer.revision,
               empty_sections: empty,
+              changed_by_others: changed,
             },
           };
         }

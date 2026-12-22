@@ -3,10 +3,14 @@ import { normalizeFinding, normalizeProject } from "../domain/factories";
 import { numberFindings } from "../domain/numbering";
 import type { Asset, Finding, Project } from "../domain/types";
 import { type CustomEntry, normalizeCustomEntry } from "./myLibrary";
-import { clearPending, readPending } from "./pending";
-import { type Place, PROJECT_GONE } from "./storage";
+import { clearPending, type Pending, readPending, stashPending as stash } from "./pending";
+import { type Edits, type Place, PROJECT_GONE } from "./storage";
 
-export { clearPending, stashPending } from "./pending";
+export { clearPending } from "./pending";
+
+/** Without what the edits started from: only the tester writes here, and nothing is merged. */
+export const stashPending = (projects: Project[], findings: Finding[]): Pending =>
+  stash(projects, findings);
 
 export const place: Place = { name: "this browser", within: "in this browser" };
 
@@ -160,7 +164,7 @@ export function onWrittenElsewhere(projectId: string, then: () => void): () => v
  */
 export async function saveEdits(
   projectId: string,
-  { project, findings = [] }: { project?: Project | null; findings?: Finding[] },
+  { project, findings = [] }: Edits,
 ): Promise<boolean> {
   const tx = (await db()).transaction(["projects", "findings"], "readwrite");
   const projects = tx.objectStore("projects");
