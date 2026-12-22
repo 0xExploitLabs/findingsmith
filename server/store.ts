@@ -15,7 +15,7 @@ import { createFinding } from "../src/domain/factories";
 import { findingRef, nextNumber, numberFindings, settleNumbers } from "../src/domain/numbering";
 import type { Finding, Project } from "../src/domain/types";
 import { sectionSpan, withSection } from "../src/markdown/sections";
-import { hasContent } from "../src/markdown/text";
+import { isWritten } from "../src/markdown/text";
 import {
   isMissing,
   makeFolder,
@@ -268,13 +268,17 @@ export async function openStore(home: string, mayWrite: () => Promise<void> = as
         const known = new Map(stored.map((f) => [f.id, f]));
         const bases = new Map(base?.findings.map((f) => [f.id, f]));
         // One of the same time is this very edit: it was stored, and its tab never heard.
-        const isNewer = (edit: Project | Finding, over?: Project | Finding) =>
-          !onlyNewer || (!!over && edit.updatedAt > editedAt(over));
+        const isNewer = <T extends Project | Finding>(edit: T, over?: T, from?: T | null) => {
+          if (!onlyNewer) return true;
+          if (!over || edit.updatedAt === editedAt(over)) return false;
+          // Nobody edited it by hand since: the edit is newer, whatever the clock said then.
+          return edit.updatedAt > editedAt(over) || (!!from && editedAt(from) === editedAt(over));
+        };
         const next =
-          project && isNewer(project, before)
+          project && isNewer(project, before, base?.project)
             ? byHand(project, before, base?.project ?? undefined, mergeProject)
             : null;
-        const sent = findings.filter((f) => isNewer(f, known.get(f.id)));
+        const sent = findings.filter((f) => isNewer(f, known.get(f.id), bases.get(f.id)));
         const saving = sent.map((f) => byHand(f, known.get(f.id), bases.get(f.id), mergeFinding));
         const ids = new Set(saving.map((f) => f.id));
         const settled = settleNumbers(saving, {
@@ -342,15 +346,12 @@ export async function openStore(home: string, mayWrite: () => Promise<void> = as
         if (!project) return null;
         const { findings } = await readFindings(projectId);
         const already = findings.find((f) => f.id === id);
-        const finding: Finding = already ?? {
-          ...createFinding(projectId, {
-            order: findings.reduce((max, f) => Math.max(max, f.order), -1) + 1,
-            number: nextNumber(findings, project.lastNumber),
-          }),
-          ...draft,
-          id,
-        };
-        return already ? forAgent(project, already) : writeForAgent(project, finding);
+        if (already) return forAgent(project, already);
+        const number = nextNumber(findings, project.lastNumber);
+        const order = findings.reduce((max, f) => Math.max(max, f.order), -1) + 1;
+        const finding = { ...createFinding(projectId, { order, number }), ...draft, id };
+        // Noted, so that no other finding gets it while this one's file cannot be read.
+        return writeForAgent({ ...project, lastNumber: number }, finding);
       });
     },
 
@@ -358,8 +359,8 @@ export async function openStore(home: string, mayWrite: () => Promise<void> = as
     async writeSection({
       projectId,
       ref,
-      title,
       findingId,
+      title,
       text,
       revision,
     }: Ask<"writeSection">): Promise<SectionAnswer> {
@@ -381,7 +382,7 @@ export async function openStore(home: string, mayWrite: () => Promise<void> = as
         const before = span ? finding.body.slice(span.from, span.to) : "";
         // Asked again after a lost answer: it is written already.
         if (before === text.trim()) return { kind: "written", ...forAgent(project, finding) };
-        if (hasContent(before) && revision !== revisionOf(finding)) {
+        if (isWritten(before) && revision !== revisionOf(finding)) {
           return { kind: "taken", text: before, ...forAgent(project, finding) };
         }
         const written = {

@@ -14,12 +14,16 @@ export function htmlAsText(html: string): string {
 }
 
 /**
- * True when Markdown has visible content once rendered. A list marker with
- * nothing after it, such as the "1. " a template leaves, does not count.
+ * True when somebody has written something, if only a comment that is not
+ * printed. A list marker with nothing after it, such as the "1. " a template
+ * leaves, does not count.
  */
-export function hasContent(markdown: string): boolean {
+export function isWritten(markdown: string): boolean {
   return markdown
-    .replace(/<!--[\s\S]*?-->/g, "")
     .split("\n")
     .some((line) => line.trim() && !/^\s*([-*+]|\d+[.)])(\s+\[[ xX]\])?\s*$/.test(line));
 }
+
+/** True when Markdown has visible content once rendered. */
+export const hasContent = (markdown: string): boolean =>
+  isWritten(markdown.replace(/<!--[\s\S]*?-->/g, ""));

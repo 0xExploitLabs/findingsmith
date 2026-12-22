@@ -12,7 +12,7 @@ import { findingRef } from "../src/domain/numbering";
 import { rate } from "../src/domain/severity";
 import { type Finding, SEVERITIES } from "../src/domain/types";
 import { headingLines, sectionSpan } from "../src/markdown/sections";
-import { hasContent } from "../src/markdown/text";
+import { isWritten } from "../src/markdown/text";
 import { agentName } from "./agents";
 import { addressOf, addressWith, openBrowser } from "./browser";
 import {
@@ -107,7 +107,7 @@ function emptySections(body: string): string[] {
     .map((h) => h.title)
     .filter((title) => {
       const span = sectionSpan(body, title);
-      return !span || !hasContent(body.slice(span.from, span.to));
+      return !span || !isWritten(body.slice(span.from, span.to));
     });
 }
 

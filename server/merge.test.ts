@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFinding, createProject } from "../src/domain/factories";
 import type { Finding } from "../src/domain/types";
+import { withSection } from "../src/markdown/sections";
 import { mergeBody, mergeFinding, mergeProject } from "./merge";
 
 const doc = (...sections: [string, string][]) =>
@@ -41,6 +42,12 @@ describe("a document changed on both sides", () => {
     expect(mergeBody(BASE, mine, AGENT)).toBe(
       "Mine.\n## Description\nMine.\n## Impact\nOld impact.\n## Remediation\n\nAgent's.\n",
     );
+  });
+
+  it("takes a comment of mine for text, though it is not printed", () => {
+    const base = "## Impact\n\n\n";
+    const mine = "## Impact\n\n<!-- ask Dana -->\n";
+    expect(mergeBody(base, mine, "## Impact\n\nAgent's.\n")).toBe(mine);
   });
 
   it("does not take a space or an untouched list marker for a change of mine", () => {
@@ -126,6 +133,14 @@ describe("a code block that I am still typing", () => {
     expect(after).toContain("curl x\n```");
     expect(after).toContain(steps);
     expect(after.match(/^## /gm)).toHaveLength(4);
+  });
+
+  it("nor when a later block says no language", () => {
+    const base = doc(["Description", ""], ["Impact", ""], ["Steps", "```\nid\n```"], ["Last", ""]);
+    const open = base.replace("## Description\n", "## Description\n\n```\ncurl");
+    const merged = mergeBody(base, open, withSection(base, "Impact", "Agent's."));
+    expect(merged).toContain("## Impact\n\nAgent's.");
+    expect(merged.match(/^## /gm)).toHaveLength(4);
   });
 
   it("nor when it runs to the end of the document", () => {

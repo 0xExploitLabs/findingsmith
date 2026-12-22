@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createFinding, createProject, newId } from "../src/domain/factories";
 import type { Finding, Project } from "../src/domain/types";
 import { withSection } from "../src/markdown/sections";
-import { openStore, type Store } from "./store";
+import { openStore, Replaced, type Store } from "./store";
 
 let home: string;
 let store: Store;
@@ -206,6 +206,7 @@ describe("an edit of a finding that changed since the tab read it", () => {
       const answer = await store.writeSection({
         projectId: project.id,
         ref: "F-001",
+        findingId: read.id,
         title,
         text,
         revision,
@@ -253,6 +254,14 @@ describe("an edit of a finding that changed since the tab read it", () => {
     // The same section: the tester's stands.
     expect(body).toContain("Cut off.");
     expect(body).not.toContain("The agent's too.");
+  });
+
+  it("is kept when it was cut off after the clock was set back", async () => {
+    const { read, save, now } = await shared();
+    await save({ title: "Edited", updatedAt: later(read, 3600) });
+    const before = await now();
+    await save({ ...before, title: "Edited again", updatedAt: later(read, 1) }, before, true);
+    expect((await now()).title).toBe("Edited again");
   });
 
   it("is not made twice: an agent may have replaced its text since, knowing it", async () => {
@@ -305,6 +314,23 @@ describe("a finding from an agent", () => {
     expect(added?.finding.number).toBe(3);
   });
 
+  it("never gets the ID of one that cannot be read for the moment", async () => {
+    const { project } = await projectWith("One");
+    const two = await store.addFinding(project.id, newId(), { title: "Two" });
+    if (!two) throw new Error("not added");
+    const file = await readFile(findingFile(two.finding), "utf8");
+    await writeFile(findingFile(two.finding), "{ cut o");
+    const three = await store.addFinding(project.id, newId(), { title: "Three" });
+    await writeFile(findingFile(two.finding), file);
+    expect(three?.finding.number).toBe(3);
+    const { findings } = await store.listFindings(project.id);
+    expect(findings.map((f) => [f.title, f.number])).toEqual([
+      ["One", 1],
+      ["Two", 2],
+      ["Three", 3],
+    ]);
+  });
+
   it("has an ID of its own when many arrive at once, among edits from a tab", async () => {
     const { project, findings } = await projectWith("One");
     const tab = findings[0] as Finding;
@@ -352,7 +378,14 @@ describe("a section from an agent", () => {
     const one = await store.addFinding(project.id, newId(), { title: "Agent's" });
     if (!one) throw new Error("not added");
     const write = (title: string, text: string, revision?: string) =>
-      store.writeSection({ projectId: project.id, ref: "f-001", title, text, revision });
+      store.writeSection({
+        projectId: project.id,
+        ref: "f-001",
+        findingId: one.finding.id,
+        title,
+        text,
+        revision,
+      });
     const body = async () => (await store.listFindings(project.id)).findings[0]?.body ?? "";
     return { project, one, write, body };
   }
@@ -393,15 +426,66 @@ describe("a section from an agent", () => {
     expect(await body()).toBe(once);
   });
 
-  it("goes nowhere when its finding or its project is not there", async () => {
-    const { project } = await added();
-    const section = { title: "Impact", text: "x" };
-    expect(await store.writeSection({ projectId: project.id, ref: "F-009", ...section })).toEqual({
-      kind: "noFinding",
+  it("replaces a note that is not printed only for one that has read it", async () => {
+    const { project, one, write, body } = await added();
+    const noted = withSection(one.finding.body, "Impact", "<!-- ask Dana -->");
+    const edit = { ...one.finding, body: noted };
+    await store.saveEdits({ projectId: project.id, project: null, findings: [edit] });
+    expect(await write("Impact", "Again.")).toMatchObject({
+      kind: "taken",
+      text: "<!-- ask Dana -->",
     });
+    expect(await body()).toBe(noted);
+  });
+
+  it("goes nowhere when its finding or its project is not there", async () => {
+    const { project, one } = await added();
+    const section = { findingId: one.finding.id, title: "Impact", text: "x" };
+    expect(
+      await store.writeSection({ projectId: project.id, ref: "F-009", ...section }),
+    ).toMatchObject({ kind: "otherFinding" });
     expect(await store.writeSection({ projectId: newId(), ref: "F-001", ...section })).toEqual({
       kind: "noProject",
     });
+  });
+
+  it("goes nowhere when the ID is another finding's by now, and says which each is", async () => {
+    const { project, findings } = await projectWith("Banner", "SQL injection");
+    const [banner, sqli] = findings as [Finding, Finding];
+    const renumbered = [
+      { ...banner, number: 2 },
+      { ...sqli, number: 1 },
+    ];
+    await store.saveEdits({ projectId: project.id, project: null, findings: renumbered });
+    const section = { projectId: project.id, ref: "F-002", title: "Description", text: "Search." };
+    for (const findingId of [sqli.id, undefined]) {
+      expect(await store.writeSection({ ...section, findingId })).toEqual({
+        kind: "otherFinding",
+        findings: expect.arrayContaining([
+          { id: banner.id, ref: "F-002", title: "Banner" },
+          { id: sqli.id, ref: "F-001", title: "SQL injection" },
+        ]),
+      });
+    }
+    for (const f of (await store.listFindings(project.id)).findings) {
+      expect(f.body).not.toContain("Search.");
+    }
+  });
+});
+
+describe("a folder that another server writes now", () => {
+  it("is not written, and what is there can still be read", async () => {
+    const { project, findings } = await projectWith("One");
+    const replaced = await openStore(home, async () => {
+      throw new Replaced();
+    });
+    const edit = { ...(findings[0] as Finding), title: "Typed" };
+    await expect(
+      replaced.saveEdits({ projectId: project.id, project: null, findings: [edit] }),
+    ).rejects.toThrow(Replaced);
+    await expect(replaced.putProject(createProject("New"))).rejects.toThrow(Replaced);
+    expect(await titlesOf(project.id)).toEqual(["One"]);
+    expect((await replaced.listProjects()).projects).toHaveLength(1);
   });
 });
 
