@@ -1,0 +1,329 @@
+import { once } from "node:events";
+import { cp, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { join, resolve } from "node:path";
+import type { Page } from "@playwright/test";
+import { downloadPdf, pdfText } from "./helpers";
+import { expect, projectId, test } from "./local";
+
+const SQLI = {
+  title: "SQL injection in the product search",
+  description: "The `q` parameter is read as SQL.",
+  impact: "Every customer record can be read.",
+  steps_to_reproduce: "1. Search for `'`.",
+  remediation: "Use parameterised queries.",
+  cvss: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+  affected_assets: ["https://shop.test/search"],
+  cwe: "CWE-89",
+};
+
+const nav = (page: Page) => page.locator("#project-nav");
+const saved = (page: Page) =>
+  expect(nav(page).getByRole("status")).toHaveText("Saved on this computer");
+const writeUp = (page: Page) => page.getByRole("main").locator(".cm-content").first();
+const gone = (page: Page) => page.getByText("Findingsmith has stopped.");
+
+/** Marks the page, to tell later that it was never loaded again. */
+const mark = (page: Page) => page.evaluate(() => Object.assign(window, { sameTab: true }));
+const isMarked = (page: Page) => page.evaluate(() => "sameTab" in window);
+
+test("a finding from an agent appears in the open tab, and is the tester's to edit and print", async ({
+  page,
+  computer,
+}) => {
+  await page.goto(await computer.newTab());
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  expect(page.url()).not.toContain("code");
+  await mark(page);
+
+  const agent = await computer.agent();
+  const created = await agent.call("create_project", {
+    name: "Shop test",
+    client: "Northwind Traders",
+    scope: "- https://shop.test",
+  });
+  expect(created.text).toContain("already open");
+  await page.getByRole("link", { name: "Shop test", exact: true }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Shop test");
+
+  const added = await agent.call("add_finding", { project_id: projectId(created.data), ...SQLI });
+  expect(added.data).toMatchObject({ id: "F-001", severity: "Critical", score: 9.8 });
+  await nav(page)
+    .getByRole("link", { name: /SQL injection in the product search/ })
+    .click();
+  await expect(writeUp(page)).toContainText("Every customer record can be read.");
+  expect(await isMarked(page)).toBe(true);
+
+  await page.getByLabel("Title").fill("SQL injection in search");
+  await saved(page);
+  await page.reload();
+  await expect(page.getByLabel("Title")).toHaveValue("SQL injection in search");
+
+  // The agent leaves; the tab goes on by itself.
+  await agent.client.close();
+  await writeUp(page).click();
+  await page.keyboard.type("Confirmed by hand. ");
+  await saved(page);
+  await expect.poll(async () => (await computer.stored())[0]?.body).toContain("Confirmed by hand.");
+
+  const { text } = await pdfText(await downloadPdf(page));
+  expect(text).toContain("SQL injection in search");
+  expect(text).toContain("Confirmed by hand.");
+  expect(text).toContain("Northwind Traders");
+});
+
+test("typing goes on undisturbed while an agent adds findings", async ({ page, computer }) => {
+  const agent = await computer.agent();
+  const created = await agent.call("create_project", { name: "Shop test" });
+  const project_id = projectId(created.data);
+  await agent.call("add_finding", { project_id, title: "Being written", severity: "Low" });
+  await page.goto(await computer.newTab());
+  await page.getByRole("link", { name: "Shop test", exact: true }).click();
+  await nav(page)
+    .getByRole("link", { name: /Being written/ })
+    .click();
+  await writeUp(page).click();
+
+  const words = Array.from({ length: 40 }, (_, i) => `word${i}`).join(" ");
+  await Promise.all([
+    page.keyboard.type(words, { delay: 15 }),
+    (async () => {
+      for (let i = 0; i < 8; i++) {
+        await agent.call("add_finding", { project_id, title: `Agent ${i}`, severity: "High" });
+      }
+    })(),
+  ]);
+  await saved(page);
+  await expect(nav(page).getByRole("link", { name: /Agent \d/ })).toHaveCount(8);
+  await expect(writeUp(page)).toContainText(words);
+  const stored = await computer.stored();
+  expect(stored.find((f) => f.title === "Being written")?.body).toContain(words);
+  expect(new Set(stored.map((f) => f.number)).size).toBe(9);
+});
+
+test("a server that is killed loses nothing it confirmed, and the tab saves once it is back", async ({
+  page,
+  computer,
+}) => {
+  const agent = await computer.agent();
+  const created = await agent.call("create_project", { name: "Shop test" });
+  const project_id = projectId(created.data);
+  await agent.call("add_finding", { project_id, ...SQLI });
+  await page.goto(await computer.newTab());
+  await page.getByRole("link", { name: "Shop test", exact: true }).click();
+  await nav(page)
+    .getByRole("link", { name: /SQL injection/ })
+    .click();
+
+  await computer.kill();
+  expect((await computer.stored()).map((f) => f.title)).toEqual([SQLI.title]);
+  await expect(gone(page)).toBeVisible();
+  await page.getByLabel("Title").fill("Typed while it was gone");
+  await expect(nav(page).getByRole("status")).toHaveText("Not saved");
+  expect((await computer.stored()).map((f) => f.title)).toEqual([SQLI.title]);
+
+  // The agent's next call starts it again, at the same address.
+  const second = await agent.call("add_finding", { project_id, title: "Second", severity: "Low" });
+  expect(second.data).toMatchObject({ id: "F-002" });
+  await expect(gone(page)).toBeHidden();
+  await saved(page);
+  await expect(nav(page).getByRole("link", { name: /Second/ })).toBeVisible();
+  await expect
+    .poll(async () => (await computer.stored()).map((f) => f.title).sort())
+    .toEqual(["Second", "Typed while it was gone"]);
+});
+
+test("an edit cut off by closing the tab while the server is gone is saved by the next tab", async ({
+  page,
+  context,
+  computer,
+}) => {
+  const agent = await computer.agent();
+  const created = await agent.call("create_project", { name: "Shop test" });
+  await agent.call("add_finding", { project_id: projectId(created.data), ...SQLI });
+  await page.goto(await computer.newTab());
+  await page.getByRole("link", { name: "Shop test", exact: true }).click();
+  await nav(page)
+    .getByRole("link", { name: /SQL injection/ })
+    .click();
+  await computer.kill();
+  await page.getByLabel("Title").fill("Typed, then closed");
+  await expect(nav(page).getByRole("status")).toHaveText("Not saved");
+  await page.close();
+
+  const next = await context.newPage();
+  await next.goto(await computer.newTab());
+  await expect(next.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect
+    .poll(async () => (await computer.stored()).map((f) => f.title))
+    .toEqual(["Typed, then closed"]);
+});
+
+test("a tab without the secret shows nothing, until this browser is let in", async ({
+  page,
+  browser,
+  context,
+  computer,
+}) => {
+  const agent = await computer.agent();
+  await agent.call("create_project", { name: "Secret client" });
+  const address = await computer.newTab();
+  const { port } = await computer.server();
+
+  await page.goto(`http://127.0.0.1:${port}/#/projects`);
+  await expect(page.getByRole("heading", { name: "This tab has no access yet" })).toBeVisible();
+  await expect(page.getByText("Secret client")).toHaveCount(0);
+
+  const second = await context.newPage();
+  await second.goto(address);
+  await expect(second.getByRole("link", { name: "Secret client", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Secret client", exact: true })).toBeVisible();
+
+  // The address worked once: in another browser it lets nobody in.
+  const other = await browser.newContext();
+  const stranger = await other.newPage();
+  await stranger.goto(address);
+  await expect(stranger.getByRole("heading", { name: "This tab has no access yet" })).toBeVisible();
+  await other.close();
+});
+
+test("the page keeps nothing in the browser's database, has no landing page, and reaches no other address", async ({
+  page,
+  computer,
+}) => {
+  // Another address, which counts who asks it for anything.
+  const asked: (string | undefined)[] = [];
+  const evil = createServer((req, res) => {
+    asked.push(req.url);
+    res.end();
+  }).listen(0, "127.0.0.1");
+  await once(evil, "listening");
+  const at = `http://127.0.0.1:${(evil.address() as AddressInfo).port}`;
+  const agent = await computer.agent();
+  const created = await agent.call("create_project", { name: "Shop test" });
+  await agent.call("add_finding", {
+    project_id: projectId(created.data),
+    ...SQLI,
+    description: `![x](${at}/a.png) <img src="${at}/b.png">`,
+  });
+  await page.goto(`${(await computer.newTab()).split("&to=")[0]}&to=/`);
+  await page.getByRole("link", { name: "Shop test", exact: true }).click();
+  await nav(page)
+    .getByRole("link", { name: /SQL injection/ })
+    .click();
+  await expect(writeUp(page)).toContainText("Every customer record");
+
+  const blocked = await page.evaluate(async (at) => {
+    const violations: string[] = [];
+    document.addEventListener("securitypolicyviolation", (e) =>
+      violations.push(e.effectiveDirective),
+    );
+    await fetch(`${at}/c`).catch(() => {});
+    await new Promise((resolve) => {
+      const img = new Image();
+      img.onerror = resolve;
+      img.src = `${at}/d.png`;
+    });
+    return violations;
+  }, at);
+  expect(blocked).toEqual(["connect-src", "img-src"]);
+  expect(asked).toEqual([]);
+  evil.close();
+  expect(await page.evaluate(async () => (await indexedDB.databases()).length)).toBe(0);
+});
+
+test("a project file with an image comes in, and goes out again whole", async ({
+  page,
+  computer,
+}, info) => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const data =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const legacy = JSON.parse(
+    await readFile("tests/fixtures/legacy-project.findingsmith.json", "utf8"),
+  );
+  legacy.project.name = "Brought along";
+  legacy.project.body = `## Scope\n\n![shot](asset:${id})\n`;
+  legacy.assets = [
+    {
+      id,
+      projectId: legacy.project.id,
+      name: "shot",
+      type: "image/png",
+      width: 1,
+      height: 1,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      data,
+    },
+  ];
+  const file = info.outputPath("brought.findingsmith.json");
+  await writeFile(file, JSON.stringify(legacy));
+
+  await page.goto(await computer.newTab());
+  await page.locator('input[type="file"]').setInputFiles(file);
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Brought along");
+  await expect.poll(async () => (await computer.stored()).length).toBe(legacy.findings.length);
+
+  await page.getByRole("button", { name: "Project actions" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Export project file" }).click();
+  const exported = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  expect(exported.formatVersion).toBe(2);
+  expect(exported.assets).toHaveLength(1);
+  expect(exported.assets[0].data).toBe(data);
+  expect(exported.project.body).toContain(`asset:${exported.assets[0].id}`);
+});
+
+test("a file that cannot be read is named in the app and left as it is", async ({
+  page,
+  computer,
+}) => {
+  const agent = await computer.agent();
+  const created = await agent.call("create_project", { name: "Shop test" });
+  await agent.call("add_finding", { project_id: projectId(created.data), ...SQLI });
+  await agent.call("create_project", { name: "Broken" });
+  const [finding] = await computer.stored();
+  const folder = join(computer.home, "projects", projectId(created.data));
+  const path = join(folder, "findings", `${finding?.id}.json`);
+  await writeFile(path, "{ cut o");
+
+  await page.goto(await computer.newTab());
+  await expect(page.getByText("A file could not be read, and was left as it is:")).toBeVisible();
+  await expect(page.getByText(path)).toBeVisible();
+  await writeFile(join(folder, "project.json"), "");
+  await page.goto(`${page.url().split("#")[0]}#/p/${projectId(created.data)}`);
+  await expect(page.getByText("This project could not be opened.")).toBeVisible();
+  expect(await readFile(path, "utf8")).toBe("{ cut o");
+});
+
+test("a newer version takes over from a running older one, and the open tab follows", async ({
+  page,
+  computer,
+}, info) => {
+  // The same program, saying that it is older.
+  const old = info.outputPath("old");
+  await mkdir(join(old, "dist-server"), { recursive: true });
+  await symlink(resolve("dist"), join(old, "dist"));
+  const program = join(old, "dist-server", "findingsmith.mjs");
+  await cp("dist-server/findingsmith.mjs", program);
+  const { version } = JSON.parse(await readFile("package.json", "utf8"));
+  await writeFile(program, (await readFile(program, "utf8")).replaceAll(`"${version}"`, '"0.0.1"'));
+
+  await page.goto(await computer.newTab(program));
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  const before = await computer.server();
+  expect(before.version).toBe("0.0.1");
+
+  const agent = await computer.agent();
+  await agent.call("create_project", { name: "After the update" });
+  const after = await computer.server();
+  expect(after).toMatchObject({ version, port: before.port, secret: before.secret });
+  expect(after.pid).not.toBe(before.pid);
+  await expect(page.getByRole("link", { name: "After the update", exact: true })).toBeVisible();
+  await expect(page.getByText("A newer version of Findingsmith is running.")).toBeVisible();
+
+  // An older one that is started later uses the newer that runs.
+  await computer.newTab(program);
+  expect((await computer.server()).pid).toBe(after.pid);
+});

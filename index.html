@@ -65,8 +65,9 @@
       // decided here, before the first paint: src/state/landing.ts tells the story.
       (() => {
         var html = document.documentElement;
-        // A link into a project or to the projects, as src/state/router.ts reads it.
-        var elsewhere = /^#\/*(p\/+[^/]|projects(\/|$))/.test(location.hash);
+        // A link into a project or to the projects, as src/state/router.ts reads it. The local
+        // server's page (src/data/localMode.ts) has no landing page at all.
+        var elsewhere = "local" in html.dataset || /^#\/*(p\/+[^/]|projects(\/|$))/.test(location.hash);
         // Kept by src/data/db.ts while this browser holds projects: the landing page lists them.
         var projects;
         try { projects = localStorage.getItem("findingsmith:projects"); } catch {}

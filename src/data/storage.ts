@@ -5,6 +5,17 @@ import type { Pending } from "./pending";
 /** What an edit says when its project was deleted meanwhile, in another tab. */
 export const PROJECT_GONE = "This project was deleted in another tab.";
 
+/**
+ * Thrown while the storage cannot be reached. Nothing was lost by it, and
+ * `onReturn` tells when to try again. The app says so for as long as it lasts
+ * (LocalFrame.tsx), so what was asked need not.
+ */
+export class OutOfReach extends Error {
+  constructor() {
+    super("Findingsmith is not running on this computer.");
+  }
+}
+
 /** Where projects are kept, as the app's sentences say it. */
 export interface Place {
   /** "this browser" */

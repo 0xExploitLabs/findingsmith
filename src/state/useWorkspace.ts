@@ -10,19 +10,28 @@ export type SaveState = "saved" | "saving" | "error";
 
 const SAVE_DELAY = 300;
 
+const wordsOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** Says that something was not done. Nothing is added while the app already says that it cannot save at all. */
+function sayFailed(what: string, err: unknown): void {
+  if (!(err instanceof db.OutOfReach)) toast(`${what}: ${wordsOf(err)}`, "error");
+}
+
 /**
  * A project and its findings, held in React state and written through to
- * IndexedDB a moment after each change. Edits are batched per record, and a
+ * storage a moment after each change. Edits are batched per record, and a
  * pending write is flushed when the page is hidden or the project changes.
  * Each write is stashed first (see `stashPending`), so a reload or a closed
- * tab that cuts it off does not lose the last keystrokes. When another tab
- * writes to the project it is read again, so no tab saves an old copy over a
- * newer one.
+ * tab that cuts it off does not lose the last keystrokes. When another tab,
+ * or an agent, writes to the project it is read again, so no tab saves an old
+ * copy over a newer one.
  */
 export function useWorkspace(projectId: string) {
   const [project, setProject] = useState<Project | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "missing" | "failed">("loading");
+  /** Why the project could not be opened, once `status` is "failed". */
+  const [problem, setProblem] = useState("");
   const [saveState, setSaveState] = useState<SaveState>("saved");
 
   const dirtyProject = useRef<Project | null>(null);
@@ -48,6 +57,10 @@ export function useWorkspace(projectId: string) {
     toast(db.PROJECT_GONE, "error");
   }, []);
 
+  /** Writes under way, and how many there have been: what was read around one may be older than it. */
+  const writing = useRef(0);
+  const writes = useRef(0);
+
   /** Another tab has written to the project since it was last read here. */
   const stale = useRef(false);
 
@@ -57,14 +70,27 @@ export function useWorkspace(projectId: string) {
    */
   const catchUp = useCallback(async () => {
     const unsaved = () =>
-      timer.current !== null || dirtyProject.current !== null || dirtyFindings.current.size > 0;
+      timer.current !== null ||
+      writing.current > 0 ||
+      dirtyProject.current !== null ||
+      dirtyFindings.current.size > 0;
     if (unsaved()) return;
     stale.current = false;
     const id = showing.current;
-    const [p, fs] = await Promise.all([db.getProject(id), db.listFindings(id)]);
+    const before = writes.current;
+    let read: [Project | undefined, Finding[]];
+    try {
+      read = await Promise.all([db.getProject(id), db.listFindings(id)]);
+    } catch (err) {
+      sayFailed("Could not read what was changed elsewhere", err);
+      return;
+    }
+    const [p, fs] = read;
     if (id !== showing.current || !open.current) return;
-    if (unsaved()) {
+    if (unsaved() || before !== writes.current) {
       stale.current = true;
+      // Written meanwhile and already done: nothing else would ask again.
+      if (!unsaved()) void catchUp();
       return;
     }
     if (!p) {
@@ -87,8 +113,13 @@ export function useWorkspace(projectId: string) {
     const owner = p?.id ?? fs[0]?.projectId;
     if (!owner) return;
     const mark = db.stashPending(p ? [p] : [], fs);
+    writing.current++;
+    writes.current++;
+    const saving = db.saveEdits(owner, { project: p, findings: fs }).finally(() => {
+      writing.current--;
+    });
     try {
-      const kept = await db.saveEdits(owner, { project: p, findings: fs });
+      const kept = await saving;
       db.clearPending(mark);
       setSaveState("saved");
       if (!kept) leaveDeleted(owner);
@@ -102,7 +133,7 @@ export function useWorkspace(projectId: string) {
         }
       }
       setSaveState("error");
-      toast(`Could not save: ${err instanceof Error ? err.message : String(err)}`, "error");
+      sayFailed("Could not save", err);
     }
   }, [leaveDeleted, catchUp]);
 
@@ -117,20 +148,28 @@ export function useWorkspace(projectId: string) {
     open.current = true;
     stale.current = false;
     setStatus("loading");
-    Promise.all([db.getProject(projectId), db.listFindings(projectId)]).then(([p, fs]) => {
-      if (cancelled) return;
-      if (!p) {
-        setStatus("missing");
-        return;
-      }
-      setProject(p);
-      setFindings(fs);
-      setStatus("ready");
-    });
+    Promise.all([db.getProject(projectId), db.listFindings(projectId)]).then(
+      ([p, fs]) => {
+        if (cancelled) return;
+        if (!p) {
+          setStatus("missing");
+          return;
+        }
+        setProject(p);
+        setFindings(fs);
+        setStatus("ready");
+      },
+      (err) => {
+        if (cancelled) return;
+        setProblem(wordsOf(err));
+        setStatus("failed");
+      },
+    );
     const stopListening = db.onWrittenElsewhere(projectId, () => {
       stale.current = true;
       void catchUp();
     });
+    const stopWaiting = db.onReturn(() => void flush());
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {
         void flush();
@@ -150,6 +189,7 @@ export function useWorkspace(projectId: string) {
       open.current = false;
       for (const withdraw of [...offers.current]) withdraw();
       stopListening();
+      stopWaiting();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("blur", flush);
       window.removeEventListener("pagehide", flush);
@@ -207,8 +247,13 @@ export function useWorkspace(projectId: string) {
           number: number + i,
         }),
       );
-      if (!(await db.saveEdits(projectId, { findings: added }))) {
-        leaveDeleted(projectId);
+      try {
+        if (!(await db.saveEdits(projectId, { findings: added }))) {
+          leaveDeleted(projectId);
+          return [];
+        }
+      } catch (err) {
+        sayFailed("Could not add the finding", err);
         return [];
       }
       setFindings((prev) => [...prev, ...added]);
@@ -253,11 +298,23 @@ export function useWorkspace(projectId: string) {
       const gone = new Set(ids);
       const { project, findings } = latest.current;
       const taken = findings.filter((f) => gone.has(f.id));
+      const unsaved = new Map(dirtyFindings.current);
       for (const f of taken) {
         dirtyFindings.current.delete(f.id);
         removed.current.add(f.id);
       }
-      await db.deleteFindings(projectId, ids);
+      try {
+        await db.deleteFindings(projectId, ids);
+      } catch (err) {
+        // Still there, and so are the edits to it that were not stored yet.
+        for (const f of taken) {
+          removed.current.delete(f.id);
+          const edited = unsaved.get(f.id);
+          if (edited && !dirtyFindings.current.has(f.id)) dirtyFindings.current.set(f.id, edited);
+        }
+        sayFailed("Could not delete", err);
+        return;
+      }
       setFindings((prev) => prev.filter((f) => !gone.has(f.id)));
       // The deleted IDs may already be with the client: no new finding gets one.
       touchProject({ lastNumber: nextNumber(taken, project?.lastNumber) - 1 });
@@ -329,6 +386,7 @@ export function useWorkspace(projectId: string) {
     project,
     findings,
     status,
+    problem,
     saveState,
     updateProject: touchProject,
     updateFinding,

@@ -1,5 +1,6 @@
 import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { LOCAL_COMMAND } from "../src/brand";
 import type { Answer, Ask, LocalCall } from "../src/data/localApi";
 import { newId } from "../src/domain/factories";
 import { findingRef } from "../src/domain/numbering";
@@ -80,7 +81,7 @@ export function createMcpServer(link: LocalLink, version: string): McpServer {
     const address = addressWith(code, await link.server(), `/p/${projectId}`);
     if (await openBrowser(address)) return "It was opened in the user's browser.";
     console.error(`Open the report within 60 seconds: ${address}`);
-    return "No browser could be opened. Ask the user to run `findingsmith` in a terminal to see it.";
+    return `No browser could be opened. Ask the user to run \`${LOCAL_COMMAND}\` in a terminal to see it.`;
   }
 
   const annotations = {

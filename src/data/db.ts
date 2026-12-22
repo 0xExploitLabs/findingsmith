@@ -1,9 +1,12 @@
 import * as browserStorage from "./browserStorage";
+import { isLocal } from "./localMode";
+import * as serverStorage from "./serverStorage";
 import type { Storage } from "./storage";
 
-export { PROJECT_GONE } from "./storage";
+export { OutOfReach, PROJECT_GONE } from "./storage";
 
-const storage: Storage = browserStorage;
+/** Where this page keeps its projects: picked once, by who served the page. */
+const storage: Storage = isLocal ? serverStorage : browserStorage;
 
 export const {
   place,

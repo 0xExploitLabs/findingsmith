@@ -65,7 +65,7 @@ function byText(a: string, b: string, direction: Direction): number {
 }
 
 /**
- * Every project in this browser, one to a row: a tester with many engagements
+ * Every project stored here, one to a row: a tester with many engagements
  * finds one by its name, its client, how much it holds, what it still needs
  * and when it was last touched, and each of those is a column to run an eye
  * down or sort by.
@@ -108,7 +108,7 @@ export function Projects() {
   const remove = ({ project, findings }: ProjectRow) =>
     confirm({
       title: "Delete this project?",
-      body: `“${project.name || "Untitled project"}”, its ${plural(findings.length, "finding")} and all screenshots will be removed from this browser.`,
+      body: `“${project.name || "Untitled project"}”, its ${plural(findings.length, "finding")} and all screenshots will be removed from ${db.place.name}.`,
       action: "Delete project",
       onConfirm: async () => {
         await db.deleteProject(project.id);
@@ -162,7 +162,7 @@ export function Projects() {
               Projects
             </h1>
             <p className="mt-2 text-[14.5px] text-ink-muted">
-              One project per report, stored in this browser.
+              One project per report, stored {db.place.within}.
             </p>
           </div>
           {/* With no projects yet, the empty state below carries these; until the list has loaded, neither shows. */}

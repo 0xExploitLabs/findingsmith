@@ -1,5 +1,7 @@
 /** The product name lives here only, so renaming the tool is a one-line change. */
 export const APP_NAME = "Findingsmith";
+/** What starts Findingsmith on a computer of one's own, as it is typed in a terminal. */
+export const LOCAL_COMMAND = "npx -y findingsmith";
 export const ORG_NAME = "0xExploitLabs";
 export const ORG_URL = "https://0xexploitlabs.org";
 /** Where the site is served, without a trailing slash. */
