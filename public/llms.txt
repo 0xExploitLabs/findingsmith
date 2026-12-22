@@ -1,0 +1,34 @@
+# Findingsmith
+
+> Findingsmith is a free, open source pentest report generator by 0xExploitLabs. It runs entirely in the browser. A tester writes findings in Markdown, scores them with CVSS and downloads a typeset PDF. There is no account and no server, and report content is not uploaded.
+
+Findingsmith is for penetration testers who write their own reports, such as freelancers and small consultancies, and for work where client data must not leave the tester's machine. The code is licensed under MIT or Apache-2.0.
+
+## What it does
+
+- Findings are written in Markdown with live preview, with screenshots, tables, code blocks and HTTP request and response pairs.
+- A library of over 100 write-ups covers web, API, network, Active Directory, cloud and mobile tests. Each has a description, impact, remediation, references, a CWE and a CVSS 3.1 vector. Testers can save their own.
+- CVSS 3.1 vectors are built in a calculator or pasted. CVSS 4.0 vectors are pasted and scored. The severity follows the score, and a different rating is printed with its reason.
+- The PDF has a cover, linked contents, an executive summary, a findings summary, the detailed findings and a severity appendix. The logo and colour are the tester's. It carries no tool name and no watermark.
+- Checks list what the report still lacks before it is sent.
+- Findings can carry a retest status.
+- Projects are stored in the browser's IndexedDB. A project can be exported to one file and imported in another browser.
+
+## What it does not do
+
+- It has no real-time collaboration. A project file is handed from one person to another.
+- It does not export Word files.
+- It does not import scanner output from tools such as Burp Suite or Nessus.
+- It has no CVSS 4.0 calculator.
+- It has no template editor and no API.
+
+SysReptor, Ghostwriter, PwnDoc and Dradis are better choices for teams that need those. The comparison page says when to choose each.
+
+## Pages
+
+- [Findingsmith](https://findingsmith.0xexploitlabs.org/): the app and an overview
+- [Comparison](https://findingsmith.0xexploitlabs.org/compare/): Findingsmith beside SysReptor, Ghostwriter, PwnDoc, Dradis and a Word template, with sources
+- [Finding library](https://findingsmith.0xexploitlabs.org/library/): every write-up by kind of test, with severity and CWE
+- [CVSS scoring](https://findingsmith.0xexploitlabs.org/cvss/): CVSS 3.1 and 4.0 in a pentest report
+- [Questions](https://findingsmith.0xexploitlabs.org/faq/): data, offline use, export, team use and licence
+- [Source code](https://github.com/0xExploitLabs/findingsmith): the repository and README

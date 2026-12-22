@@ -7,9 +7,17 @@
 
 # Findingsmith, by 0xExploitLabs
 
-Findingsmith is a pentest report generator that runs entirely in your browser.
+Findingsmith is a free, open source pentest report generator that runs entirely in your browser.
 You write each finding like a note, give it a CVSS vector and your evidence, and download a typeset PDF your client can read.
-There is no account and no server: your projects live in your browser and never leave your device.
+
+It is for penetration testers who write their own reports: freelancers, small consultancies and anyone who cannot let client data leave their machine.
+Most report tools run on a server that a team shares.
+Findingsmith has no server and no account: your projects live in your browser and never leave your device.
+
+- [How it compares](https://findingsmith.0xexploitlabs.org/compare/) with SysReptor, Ghostwriter, PwnDoc, Dradis and a Word template, and when to choose them instead
+- [The finding library](https://findingsmith.0xexploitlabs.org/library/), every write-up that comes with it
+- [CVSS in a pentest report](https://findingsmith.0xexploitlabs.org/cvss/), and what the app does with a vector
+- [Questions and answers](https://findingsmith.0xexploitlabs.org/faq/)
 
 Made by [0xExploitLabs](https://0xexploitlabs.org).
 Use it at [findingsmith.0xexploitlabs.org](https://findingsmith.0xexploitlabs.org).
@@ -45,6 +53,7 @@ Because nothing is uploaded, you can use it on an engagement without asking anyo
   Paste several lines and each becomes an asset.
 - **IDs that stay.**
   A finding gets its ID, such as `F-003`, when you create it and keeps it when the severity changes or another finding is deleted.
+  The ID of a deleted finding is not used again.
   The prefix is yours to set, and you can renumber the report on purpose before the first delivery.
 - **A library of 102 findings.**
   The entries cover web, API, network, Active Directory, cloud and mobile tests.
@@ -54,7 +63,7 @@ Because nothing is uploaded, you can use it on an engagement without asking anyo
   Save a finding you wrote to the library and it is offered in every project, without its assets, steps or screenshots.
   Edit, duplicate and delete your entries, and export them to a file to move them to another browser.
 - **Severity you can defend.**
-  Paste a CVSS 3.1 or 4.0 vector, build one in the calculator, or type a bare score.
+  Build a CVSS 3.1 vector in the calculator, paste a 3.1 or 4.0 vector, or type a bare score.
   The severity follows the score, so a 5.3 is always Medium.
   Rate a finding differently and the report prints both ratings and your reason.
   A finding that should not be scored can drop CVSS and keep its severity.
@@ -88,7 +97,7 @@ Findingsmith is for a tester who wants to open a tab and write.
 | ----------------------- | --------------------------------- | ------------------------------------------- |
 | Setup                   | Open the site, or any static host | A server, a database and accounts           |
 | Where client data lives | Your browser only                 | The server you run or rent                  |
-| Works offline           | Yes                               | Only on the network that reaches the server |
+| Works offline           | Writing does, a new PDF does not  | Only on the network that reaches the server |
 | Writing                 | Markdown with live preview        | Web forms or Markdown fields                |
 | Output                  | Typeset PDF                       | DOCX or PDF from templates                  |
 | Finding library         | 102 entries, plus your own        | A shared library on the server              |
@@ -158,41 +167,8 @@ The repository includes a `wrangler.jsonc` for Cloudflare, which serves `dist/` 
 ## Contributing
 
 Contributions are welcome, from a typo fix to a new feature.
-
-Good places to start:
-
-- **The finding library.**
-  Add a finding you write up often, or improve the wording of an existing one.
-  Entries live in `src/data/library.ts`, and each one needs a kind of test, a category and a CVSS 3.1 vector.
-- **The PDF.**
-  Layout and typography improvements to the report in `src/pdf`.
-- **Bugs and rough edges.**
-  If something looks off or behaves oddly, open an issue with what you did and what you saw, or send the fix.
-
-How to send a change:
-
-1. Fork the repository and create a branch from `main`.
-2. Make your change, and add or update a test when it changes behaviour.
-3. Run the checks below until they pass.
-4. Open a pull request that says what the problem was and how you checked the fix.
-
-For anything large, open an issue first so we can agree on the direction before you spend the time.
-
-```sh
-pnpm check       # lint and format (pnpm fix applies the fixes)
-pnpm typecheck   # TypeScript
-pnpm test        # unit tests
-pnpm e2e         # browser tests against the production build
-```
-
-The browser tests use Playwright's Chromium.
-To use one you already have, set `CHROMIUM_PATH`, for example `CHROMIUM_PATH=/usr/bin/chromium pnpm e2e`.
-
-A few conventions keep the code consistent:
-
-- Commit messages follow `type(scope): what changed`, such as `fix(pdf): keep a table row on one page`.
-- User-facing text is plain and short, and empty fields show an example instead of an instruction.
-- Nothing may send report data anywhere: no analytics, no remote fonts, no network calls with project content.
+A finding you write up often is a good first one.
+[CONTRIBUTING.md](CONTRIBUTING.md) says where to start, which checks to run and how to send a change.
 
 ## Releasing
 

@@ -7,8 +7,9 @@
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./dist",
-    // Every address is the one page; its routes live after the "#".
-    "not_found_handling": "single-page-application"
+    // The app is one page, with its routes after the "#": an address that has
+    // no file is not the app, and is answered by 404.html with that status.
+    "not_found_handling": "404-page"
   },
   // The site is served on its own address only. The zone has a proxied DNS
   // record for the subdomain, which a route needs to receive requests.

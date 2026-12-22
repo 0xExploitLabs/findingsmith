@@ -127,6 +127,24 @@ async function replayPending(database: IDBPDatabase<AppDB>): Promise<void> {
   clearPending(stashes);
 }
 
+/**
+ * Whether this browser holds projects, kept where index.html can read it
+ * before the first paint: the landing page in the site's HTML lists none, so
+ * it is shown only to a browser that has none. A hint, written when the
+ * projects are read or added to. IndexedDB holds the truth, and a stale hint
+ * costs one slower first screen, never a wrong one.
+ */
+const HAS_PROJECTS = "findingsmith:projects";
+
+function noteProjects(any: boolean): void {
+  try {
+    if (any) localStorage.setItem(HAS_PROJECTS, "1");
+    else localStorage.removeItem(HAS_PROJECTS);
+  } catch {
+    // Unavailable: the landing page shows first, then the projects on it.
+  }
+}
+
 /** Asks the browser not to evict this origin's data under storage pressure. */
 export async function requestPersistence(): Promise<void> {
   try {
@@ -140,6 +158,7 @@ export async function requestPersistence(): Promise<void> {
 
 export async function listProjects(): Promise<Project[]> {
   const all = await (await db()).getAll("projects");
+  noteProjects(all.length > 0);
   return all.map(normalizeProject).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -150,6 +169,7 @@ export async function getProject(id: string): Promise<Project | undefined> {
 
 export async function putProject(project: Project): Promise<void> {
   await (await db()).put("projects", project);
+  noteProjects(true);
 }
 
 /** What an edit says when its project was deleted meanwhile, in another tab. */
@@ -252,6 +272,7 @@ export async function putProjectBundle(
   for (const f of findings) await tx.objectStore("findings").put(f);
   for (const a of assets) await tx.objectStore("assets").put(a);
   await tx.done;
+  noteProjects(true);
 }
 
 /** Your own library entries, newest first. Records that cannot be read are skipped. */

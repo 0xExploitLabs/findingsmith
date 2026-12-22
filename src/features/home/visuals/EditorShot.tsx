@@ -284,7 +284,8 @@ export function AppShot({ compact = false }: { compact?: boolean }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar
             page={refs.get(finding.id)}
-            rail
+            // Out beside the write-up, folded away on a phone: as the picture shows it.
+            rail={{ open: !compact }}
             after={
               <div className="ml-1 flex items-center">
                 <IconButton label="Previous finding" disabled>

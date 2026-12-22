@@ -25,6 +25,7 @@ import {
 import { createPortal } from "react-dom";
 import type { FindingStatus, Severity } from "../domain/types";
 import { useAnchoredPosition } from "./anchor";
+import { useKeys } from "./platform";
 import { useTooltip } from "./Tooltip";
 
 /*
@@ -140,11 +141,12 @@ export function IconButton({
     side: tooltipSide,
     ref,
   });
+  const keys = useKeys(shortcut);
   return (
     <button
       type="button"
       aria-label={label}
-      aria-keyshortcuts={shortcut ? ariaShortcut(shortcut) : undefined}
+      aria-keyshortcuts={keys ? ariaShortcut(keys) : undefined}
       {...rest}
       {...anchor}
       onPointerDown={(e) => {
@@ -994,6 +996,7 @@ export function Popover({
 
 /** A key, as in a shortcut: <Kbd>Ctrl K</Kbd>. */
 export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
+  const keys = useKeys(typeof children === "string" ? children : undefined);
   return (
     <kbd
       className={cx(
@@ -1001,7 +1004,7 @@ export function Kbd({ children, className }: { children: ReactNode; className?: 
         className,
       )}
     >
-      {children}
+      {keys ?? children}
     </kbd>
   );
 }

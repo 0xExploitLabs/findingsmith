@@ -29,6 +29,8 @@ let state: RailState = { folded: read(), sheet: false, present: 0 };
 const listeners = new Set<() => void>();
 
 function read(): boolean {
+  // Drawn ahead of time, in Node, a page has no visitor to remember.
+  if (typeof document === "undefined") return false;
   try {
     return localStorage.getItem(STORE_KEY) === "folded";
   } catch {

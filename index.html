@@ -6,6 +6,19 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta id="bar" name="theme-color" content="#f8f8fa" />
+    <script>
+      (() => {
+        var s;
+        try { s = localStorage.getItem("debrief-scheme"); } catch {}
+        if (s !== "light" && s !== "dark") s = "light";
+        document.documentElement.dataset.scheme = s;
+        // The browser bar follows the app's theme, not the computer's:
+        // the same value as BAR in src/state/scheme.ts.
+        if (s === "dark") document.getElementById("bar").content = "#0c0c10";
+      })();
+    </script>
+    <!--app:head-->
     <title>Findingsmith - pentest report writer, by 0xExploitLabs</title>
     <link rel="canonical" href="https://findingsmith.0xexploitlabs.org/" />
     <meta name="description" content="Write pentest findings in Markdown, start from a library of over 100 write-ups, score them with CVSS 3.1 or 4.0 and download a typeset PDF. Free, open source, and nothing leaves your browser." />
@@ -47,34 +60,67 @@
         }
       }
     </script>
-    <meta id="bar" name="theme-color" content="#f8f8fa" />
     <script>
+      // The landing page is in this file's HTML. What this visit does with it is
+      // decided here, before the first paint: src/state/landing.ts tells the story.
       (() => {
-        var s;
-        try { s = localStorage.getItem("debrief-scheme"); } catch {}
-        if (s !== "light" && s !== "dark") s = "light";
-        document.documentElement.dataset.scheme = s;
-        // The browser bar follows the app's theme, not the computer's:
-        // the same value as BAR in src/state/scheme.ts.
-        if (s === "dark") document.getElementById("bar").content = "#0c0c10";
+        var html = document.documentElement;
+        // A link into a project or to the projects, as src/state/router.ts reads it.
+        var elsewhere = /^#\/*(p\/+[^/]|projects(\/|$))/.test(location.hash);
+        // Kept by src/data/db.ts while this browser holds projects: the landing page lists them.
+        var projects;
+        try { projects = localStorage.getItem("findingsmith:projects"); } catch {}
+        if (elsewhere || projects) html.dataset.landing = "off";
+        else {
+          html.dataset.tour = "coming";
+          // The page's code is fetched alongside the app's, not after it. The build lists its files here.
+          for (const file of [/*landing:code*/]) {
+            const link = document.createElement("link");
+            link.rel = "modulepreload";
+            link.crossOrigin = "";
+            link.href = file;
+            document.head.append(link);
+          }
+          const moving = matchMedia("(prefers-reduced-motion: no-preference)").matches;
+          html.dataset.landing = moving ? "enter" : "rest";
+          // The hero's words wait this long for the app to play their entrance, then show at rest.
+          setTimeout(() => {
+            if (html.dataset.landing === "enter") html.dataset.landing = "rest";
+          }, 2000);
+          // If the app has not come by now, the whole page is shown as the HTML has it.
+          setTimeout(() => {
+            delete html.dataset.tour;
+            if (html.dataset.landing !== "off") delete html.dataset.landing;
+          }, 6000);
+        }
+        // The last button pressed before the app could answer is marked, and the app presses it again.
+        addEventListener("click", (e) => {
+          if ("attached" in html.dataset) return;
+          var marked = document.querySelector("[data-early-press]");
+          if (marked) marked.removeAttribute("data-early-press");
+          var button = e.target instanceof Element && e.target.closest("button");
+          if (button) button.setAttribute("data-early-press", "");
+        }, true);
       })();
     </script>
+    <style>
+      html[data-landing="enter"] .hero-words { visibility: hidden; }
+      html:is([data-landing="enter"], [data-landing="rest"]) [data-hero="app"] { visibility: hidden; }
+      html[data-tour="coming"] .tour { display: block; min-height: 100svh; }
+      html[data-tour="coming"] .tour > * { display: none; }
+      html[data-landing="off"] #root > * { display: none; }
+    </style>
+    <!--/app:head-->
   </head>
   <body spellcheck="false">
-    <div id="root">
-      <noscript>
-        <div class="mx-auto max-w-xl px-6 py-24">
-          <h1 class="font-display text-5xl tracking-[-0.01em] italic">Findingsmith - pentest reports, written like notes</h1>
-          <p class="mt-6 text-base text-ink-muted">
-            Write penetration test reports in Markdown, score findings with CVSS 3.1 and 4.0, and
-            export a clean PDF. Runs entirely in your browser, so turn on JavaScript to use it.
-          </p>
-          <p class="mt-6 text-base">
-            <a class="underline" href="https://github.com/0xExploitLabs/findingsmith">Source on GitHub</a>
-          </p>
-        </div>
-      </noscript>
-    </div>
+    <div id="root"><!--page--></div>
+    <!--app:only-->
+    <noscript>
+      <p class="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface-1 px-6 py-3 text-center text-[14px]">
+        Findingsmith runs in your browser. Turn on JavaScript to write a report.
+      </p>
+    </noscript>
+    <!--/app:only-->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,6 +1,7 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { type RefObject, useEffect, useLayoutEffect } from "react";
+import { releaseHero, useFromHtml } from "../../state/landing";
 import { useEvent } from "../../ui/useEvent";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -118,11 +119,17 @@ export function useReveals(root: RefObject<HTMLElement | null>) {
  * The first screen's one moment: the headline's lines rise out from under
  * their baselines, the sentence, the buttons and the facts follow, and the
  * app comes up beneath them, while the cloud gathers around it all.
+ *
+ * A hero drawn from the site's HTML is kept unseen for this moment. If the app
+ * was long in coming it has stopped waiting, has been read, and stays at rest.
  */
 export function useHeroEntrance(root: RefObject<HTMLElement | null>) {
+  const fromHtml = useFromHtml();
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
+    const waiting = releaseHero();
+    if (fromHtml && !waiting) return;
     const media = gsap.matchMedia();
     media.add(MOTION, () => {
       const pick = gsap.utils.selector(el);
@@ -143,7 +150,7 @@ export function useHeroEntrance(root: RefObject<HTMLElement | null>) {
         );
     });
     return () => media.revert();
-  }, [root]);
+  }, [root, fromHtml]);
 }
 
 /**

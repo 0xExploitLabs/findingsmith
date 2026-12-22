@@ -1,6 +1,8 @@
 import { ArrowUpRight, Database, FileJson, Plus, ServerOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { APP_NAME, REPO_URL } from "../../brand";
+import { LANDING_QUESTIONS } from "../../data/faq";
+import { SITE_PAGES } from "../../pages/links";
 import { PixelCorner } from "../../ui/motion";
 import { Cicada } from "../../ui/Wordmark";
 import { siteButton } from "../projects/site";
@@ -67,11 +69,19 @@ export function Privacy() {
 const COMPARISON: [string, string, string][] = [
   ["Setup", "Open the site, or any static host", "A server, a database and accounts"],
   ["Where client data lives", "Your browser only", "The server you run or rent"],
-  ["Works offline", "Yes", "Only on the network that reaches the server"],
+  [
+    "Works offline",
+    "Writing does. A new PDF needs a connection",
+    "Only on the network that reaches the server",
+  ],
   ["Writing", "Markdown with live preview", "Web forms or Markdown fields"],
   ["Output", "Typeset PDF", "DOCX or PDF from templates"],
   ["Several people at once", "No: share a project file", "Built in"],
 ];
+
+/** A link at the end of a sentence, to the page that says more. */
+const MORE =
+  "rounded-sm font-medium text-accent underline decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-(--dur-press) hover:decoration-current";
 
 const CELL = "px-5 py-3.5 max-sm:px-2.5";
 
@@ -130,37 +140,14 @@ export function Comparison() {
       </div>
       <p className="mt-5 max-w-[70ch] text-[14.5px] leading-relaxed text-ink-muted">
         If several people edit one report at the same time, a server-based tool fits better. If you
-        work alone or cannot let client data leave your machine, this is quicker to start with.
+        work alone or cannot let client data leave your machine, this is quicker to start with.{" "}
+        <a href={SITE_PAGES.compare.path} className={MORE}>
+          Compare it tool by tool
+        </a>
       </p>
     </section>
   );
 }
-
-const FAQ: [string, ReactNode][] = [
-  ["Is it free?", "Yes, and open source under the MIT or Apache-2.0 licence."],
-  [
-    "Where is my data?",
-    "In this browser, on this device. Export a project file to back it up or to move it.",
-  ],
-  ["Does the PDF mention the tool?", "No. The PDF carries no tool name and no watermark."],
-  [
-    "Can I use my own logo and colour?",
-    "Yes. Add your logo and pick the report's colour in the preview's design panel.",
-  ],
-  [
-    "Which CVSS versions?",
-    "CVSS 3.1 and 4.0, with a calculator for both. You can also enter a bare score, or rate a finding without CVSS at all.",
-  ],
-  ["Can I export to Word?", "Not yet. The report is a PDF only."],
-  [
-    "Can a team work on one report?",
-    "Not at the same time. Share the project file to hand a report over.",
-  ],
-  [
-    "Does it work offline?",
-    "Yes. Once the page has loaded, everything runs in the browser without a connection.",
-  ],
-];
 
 export function Faq() {
   return (
@@ -171,10 +158,13 @@ export function Faq() {
       className={`${PAGE} grid outline-none gap-x-16 gap-y-10 pb-24 sm:pb-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
     >
       <SectionHead id="faq-title" title="Questions">
-        What testers ask before they trust a tool with a client's findings.
+        What testers ask before they trust a tool with a client's findings.{" "}
+        <a href={SITE_PAGES.faq.path} className={MORE}>
+          Read all the questions
+        </a>
       </SectionHead>
       <ul {...reveal("cascade")} className="border-t border-line">
-        {FAQ.map(([question, answer]) => (
+        {LANDING_QUESTIONS.map(({ question, answer }) => (
           <li key={question} className="border-b border-line">
             <details className="faq group">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-6 rounded-sm py-4 text-[16px] font-medium [&::-webkit-details-marker]:hidden">

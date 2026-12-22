@@ -1,9 +1,7 @@
 import { type CSSProperties, useEffect, useId, useRef } from "react";
-import cicada from "../cicada.svg?raw";
+import { CICADA_SHAPE } from "../cicada";
 import { cx } from "./primitives";
 
-const SHAPE = /\sd="([^"]+)"/.exec(cicada)?.[1] ?? "";
-const SHAPE_ID = "cicada-shape";
 const VIEW = { width: 1958, height: 690 };
 
 /* Where each wing meets the body, in the drawing's units: its narrowest point.
@@ -33,17 +31,6 @@ const PARTS = [
     side: -1,
   },
 ] as const;
-
-/** The drawing is long, so the document holds it once and every cicada points at it. */
-function shareShape() {
-  if (typeof document === "undefined" || document.getElementById(SHAPE_ID)) return;
-  document.body.insertAdjacentHTML(
-    "beforeend",
-    `<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs><path id="${SHAPE_ID}" fill-rule="evenodd" d="${SHAPE}"/></defs></svg>`,
-  );
-}
-
-shareShape();
 
 /** How long one beat of the wings takes, in milliseconds, and how many a greeting has. */
 const BEAT = 620;
@@ -125,7 +112,7 @@ export function Cicada({
                 </pattern>
               </defs>
             ) : null}
-            <use href={`#${SHAPE_ID}`} fill={hatch ? `url(#${pattern})` : "currentColor"} />
+            <use href={`#${CICADA_SHAPE}`} fill={hatch ? `url(#${pattern})` : "currentColor"} />
           </svg>
         </span>
       ))}

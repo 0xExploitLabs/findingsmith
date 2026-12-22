@@ -17,7 +17,7 @@ test("the header's links lead to their parts of the page", async ({ page }) => {
   }
   // The page stays the landing page: the links move within it.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Pentest reports,written like notes",
+    "Pentest reports, written like notes",
   );
 });
 
@@ -27,12 +27,12 @@ test("the questions a tester asks first are answered", async ({ page }) => {
   const questions = [
     "Is it free?",
     "Where is my data?",
+    "Does it work offline?",
+    "Which CVSS versions?",
     "Does the PDF mention the tool?",
     "Can I use my own logo and colour?",
-    "Which CVSS versions?",
     "Can I export to Word?",
     "Can a team work on one report?",
-    "Does it work offline?",
   ];
   await expect(faq.locator("summary")).toHaveText(questions);
   await expect(faq.getByText("No. The PDF carries no tool name and no watermark.")).toBeHidden();

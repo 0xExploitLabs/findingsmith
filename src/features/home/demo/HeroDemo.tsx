@@ -16,7 +16,10 @@ import { type DemoFrame, type DemoState, FRAME_URL, onAnnounced } from "./protoc
 /** The app's window in the hero: the size the demo's frame is laid out at. */
 const WIDTH = 1100;
 const HEIGHT = 680;
-/** From this width the demo is live; below it the hero shows a picture. */
+/**
+ * From this width the demo is live; below it the hero shows a picture. The
+ * strip under the demo is hidden below the same width, by its class.
+ */
 const LIVE = "(min-width: 1024px)";
 /**
  * How long the visitor may leave the demo alone before it plays again from a
@@ -38,6 +41,8 @@ function useLiveWidth(): boolean {
       return () => query.removeEventListener("change", changed);
     },
     () => matchMedia(LIVE).matches,
+    // The site's HTML holds the picture: the demo is loaded by the browser that shows it.
+    () => false,
   );
 }
 
@@ -272,49 +277,49 @@ function Stage({ live, onNewProject }: { live: boolean; onNewProject: () => void
           />
         ) : null}
       </div>
-      {live ? (
-        <div
-          ref={controls}
-          className="mt-3 flex h-8 items-center gap-2 pl-1 text-[13px] text-ink-muted"
-        >
-          <span
-            aria-hidden="true"
-            className={cx("size-1.5 shrink-0 bg-accent", playing && "motion-safe:animate-pulse")}
-          />
-          <p className="min-w-0 truncate">
-            {!shown
-              ? "A sample report in the real editor."
-              : playing
-                ? "Playing by itself. Click the app to take over."
-                : played
-                  ? "Yours to try. Nothing here is saved."
-                  : "A live demo, yours to try. Nothing here is saved."}
-          </p>
-          <span className="flex-1" />
-          {playing ? (
-            <StripButton
-              ref={takeOverButton}
-              onClick={() => {
-                frame.current?.takeOver();
-                iframe.current?.focus();
-              }}
-            >
-              Take over
+      {/* Under a live demo only. The width shows it, not the script, so the
+          site's HTML holds its room on any screen and nothing below it moves. */}
+      <div
+        ref={controls}
+        className="mt-3 flex h-8 items-center gap-2 pl-1 text-[13px] text-ink-muted max-[1024px]:hidden"
+      >
+        <span
+          aria-hidden="true"
+          className={cx("size-1.5 shrink-0 bg-accent", playing && "motion-safe:animate-pulse")}
+        />
+        <p className="min-w-0 truncate">
+          {!shown
+            ? "A sample report in the real editor."
+            : playing
+              ? "Playing by itself. Click the app to take over."
+              : played
+                ? "Yours to try. Nothing here is saved."
+                : "A live demo, yours to try. Nothing here is saved."}
+        </p>
+        <span className="flex-1" />
+        {playing ? (
+          <StripButton
+            ref={takeOverButton}
+            onClick={() => {
+              frame.current?.takeOver();
+              iframe.current?.focus();
+            }}
+          >
+            Take over
+          </StripButton>
+        ) : shown ? (
+          <>
+            <StripButton onClick={() => replay(!reducedMotion())}>
+              {played ? <RotateCcw aria-hidden="true" /> : <Play aria-hidden="true" />}
+              {played ? "Replay" : "Play"}
             </StripButton>
-          ) : shown ? (
-            <>
-              <StripButton onClick={() => replay(!reducedMotion())}>
-                {played ? <RotateCcw aria-hidden="true" /> : <Play aria-hidden="true" />}
-                {played ? "Replay" : "Play"}
-              </StripButton>
-              <StripButton onClick={onNewProject}>
-                <Plus aria-hidden="true" />
-                New project
-              </StripButton>
-            </>
-          ) : null}
-        </div>
-      ) : null}
+            <StripButton onClick={onNewProject}>
+              <Plus aria-hidden="true" />
+              New project
+            </StripButton>
+          </>
+        ) : null}
+      </div>
     </figure>
   );
 }
