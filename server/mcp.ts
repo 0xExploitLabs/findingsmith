@@ -35,21 +35,29 @@ export type LocalLink = ReturnType<typeof linkToServer>;
  * every call below names its records itself, so asking twice writes once.
  */
 export function linkToServer(home: string, how: { version: string; program: string }) {
-  let link: Promise<{ server: ServerFile; leave: () => void }> | undefined;
+  let link: Promise<{ server: ServerFile; leave: () => void; gone: Promise<void> }> | undefined;
   let closed = false;
   /** One agent for as long as this process runs. */
   const id = newId();
 
   async function start() {
     const server = await ensureServer(home, how);
-    return { server, leave: await stayPresent(server, id) };
+    let ended = () => {};
+    const gone = new Promise<void>((resolve) => {
+      ended = resolve;
+    });
+    return { server, leave: await stayPresent(server, id, ended), gone };
   }
   const current = () => {
-    link ??= start().catch((error) => {
-      link = undefined;
-      throw error;
-    });
-    return link;
+    if (link) return link;
+    const mine = start();
+    link = mine;
+    // The next call finds the server again, and tells it once more that the agent is there.
+    const forget = () => {
+      if (link === mine) link = undefined;
+    };
+    mine.then(({ gone }) => gone).then(forget, forget);
+    return mine;
   };
 
   return {

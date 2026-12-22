@@ -12,9 +12,20 @@ import type { EditBase } from "./storage";
  *   each, and tells the server that a tab (`?as=tab`) or an agent
  *   (`?as=agent&id=`) is there.
  * - `POST /api/session` gives the secret for a one-time code.
- * - `GET /api/hello` proves that the server knows the secret, without either
- *   side sending it.
+ * - `GET /api/hello?challenge=` proves that this is the server, without either
+ *   side sending what it knows. See localProof.ts.
  */
+
+/** What the server answers to a challenge. */
+export interface Hello {
+  version: string;
+  /** Names this run of the server: its secret is made from it and the key. */
+  run: string;
+  /** For who knows the data folder's key: a tab that was let in before, or another program of the owner's. */
+  byKey: string;
+  /** For who knows only this run's secret: a page just loaded. */
+  bySecret: string;
+}
 
 /** Set by the local server on the <html> of the page it serves: the app keeps its projects there. */
 export const LOCAL_MARK = "data-local";
@@ -130,8 +141,11 @@ export interface LocalApi {
   listAgents(ask: object): { agents: PresentAgent[] };
   /** A one-time code for opening a tab; none when `unlessOpen` and a tab is open, or on its way. */
   newTab(ask: { unlessOpen: boolean }): { code: string | null };
-  /** Answers when the server is there and the secret is right. */
-  ping(ask: object): object;
+  /**
+   * The data folder's key, for a tab that has proved it knows the secret. A tab
+   * keeps it in memory only: with it, it knows the next run of the server.
+   */
+  key(ask: object): { key: string };
   /** Finishes the writes under way, then exits. */
   stop(ask: object): object;
 }

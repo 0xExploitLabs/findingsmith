@@ -75,6 +75,9 @@ async function run([command, ...rest]: string[]): Promise<void> {
 }
 
 run(process.argv.slice(2)).catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(message);
   process.exitCode = 1;
+  // For whoever started the server: on a full disk the log stays empty.
+  process.send?.(message, () => process.exit());
 });

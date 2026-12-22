@@ -1,14 +1,21 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod";
-import { AGENT_HEADER, type LocalCall, type LocalEvent, TAB_HEADER } from "../src/data/localApi";
+import {
+  AGENT_HEADER,
+  type Hello,
+  type LocalCall,
+  type LocalEvent,
+  TAB_HEADER,
+} from "../src/data/localApi";
+import { proofOf } from "../src/data/localProof";
 import { NAME_LENGTH, trackAgents } from "./agents";
 import { type Caller, createCalls, LIMIT, MB } from "./calls";
 import { Unreadable } from "./files";
 import * as records from "./records";
-import { proofOf, same } from "./secret";
+import { type Identity, same } from "./secret";
 import { openSite } from "./site";
-import { Refused, type Store } from "./store";
+import { Refused, Replaced, type Store } from "./store";
 
 const MINUTE = 60_000;
 /** How long a one-time code opens a tab. */
@@ -40,8 +47,13 @@ export interface LocalServerOptions {
   store: Store;
   /** The folder of the built app. */
   appDir: string;
-  secret: string;
+  identity: Identity;
   version: string;
+  /**
+   * Resolves once server.json names this server, or to false when it never will.
+   * Requests wait for it: who asks before has read what the file said of the last one.
+   */
+  isNamed?: Promise<boolean>;
   /** Asked to stop, by a command or by having been idle. */
   onStop: () => void;
   now?: () => number;
@@ -56,9 +68,10 @@ export type LocalServer = Awaited<ReturnType<typeof createLocalServer>>;
 export async function createLocalServer({
   store,
   appDir,
-  secret,
+  identity: { key, run, secret },
   version,
   onStop,
+  isNamed = Promise.resolve(true),
   now = Date.now,
 }: LocalServerOptions) {
   const page = openSite(appDir);
@@ -98,6 +111,7 @@ export async function createLocalServer({
       tellAll({ kind: "step", agent: by.agent, step });
     },
     agents: agents.list,
+    key,
     newCode,
     stop: onStop,
   });
@@ -173,6 +187,12 @@ export async function createLocalServer({
 
   const isCall = (name: string): name is LocalCall => Object.hasOwn(calls, name);
 
+  async function hello(challenge: string): Promise<Hello> {
+    const asked = { port, run, challenge };
+    const [byKey, bySecret] = await Promise.all([proofOf(key, asked), proofOf(secret, asked)]);
+    return { version, run, byKey, bySecret };
+  }
+
   /** The answer to a request under /api/, or undefined when it has answered by itself. */
   async function answerApi(url: URL, req: IncomingMessage, res: ServerResponse) {
     const name = url.pathname.slice("/api/".length);
@@ -183,7 +203,7 @@ export async function createLocalServer({
       needs("GET");
       const challenge = url.searchParams.get("challenge");
       if (!challenge) throw new Failure(400, "Send a challenge.");
-      return { version, proof: proofOf(secret, challenge) };
+      return hello(challenge);
     }
     if (name === "session") {
       needs("POST");
@@ -208,6 +228,7 @@ export async function createLocalServer({
     if (error instanceof Failure) return error;
     if (error instanceof Refused) return new Failure(400, error.message);
     if (error instanceof Unreadable) return new Failure(422, error.message);
+    if (error instanceof Replaced) return new Failure(503, error.message);
     console.error(error);
     return new Failure(500, error instanceof Error ? error.message : String(error));
   }
@@ -227,10 +248,16 @@ export async function createLocalServer({
     // Else a browser looks up the names in the links of a write-up before any is followed.
     res.setHeader("x-dns-prefetch-control", "off");
     try {
+      if (!(await isNamed)) throw new Replaced();
       if (!isOwn(req)) throw new Failure(403, "This server answers this computer only.");
       const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
       if (!url.pathname.startsWith("/api/")) {
         if (req.method !== "GET") throw new Failure(405, "Use GET.");
+        // The app has one address. Another user's program can listen on what else "localhost" means.
+        if (req.headers.host !== `127.0.0.1:${port}`) {
+          res.writeHead(302, { location: `http://127.0.0.1:${port}${url.pathname}` }).end();
+          return;
+        }
         const { status, headers, body } = await page(url.pathname);
         res.writeHead(status, headers).end(body);
         return;

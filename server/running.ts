@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { open, readFile, rm, stat } from "node:fs/promises";
 import { Agent, type IncomingMessage, type OutgoingHttpHeaders, request } from "node:http";
@@ -14,8 +14,9 @@ import {
   type Ask,
   type LocalCall,
 } from "../src/data/localApi";
-import { isCode, makeFolder, readRecord, Unreadable, writeWhole } from "./files";
-import { proofOf, same } from "./secret";
+import { newChallenge, proofOf } from "../src/data/localProof";
+import { isCode, makeFolder, readRecord, Unreadable, writeNew, writeWhole } from "./files";
+import { same } from "./secret";
 
 /*
  * Finding the local server, starting it, and talking to it from another
@@ -30,13 +31,16 @@ const serverFile = z.object({
   port: z.number().int().min(1).max(65535),
   pid: z.number().int(),
   version: z.string(),
+  /** Stays the same for as long as the data folder does. */
+  key: z.string().min(32),
+  /** Of this run of the server only. */
   secret: z.string().min(32),
 });
 
 /**
  * What `server.json` says of the server that runs, or last ran. It stays when
- * the server stops: the next one takes the same port and secret, so a tab left
- * open finds it again.
+ * the server stops: the next one takes the same port and key, so a tab left open
+ * finds it again.
  */
 export type ServerFile = z.infer<typeof serverFile>;
 
@@ -58,6 +62,10 @@ export const writeServerFile = (home: string, file: ServerFile) =>
 
 /** The server did not answer: it is not there, or went away meanwhile. */
 export class NotRunning extends Error {}
+/** Somebody listens on the port, and says nothing. */
+class NoAnswer extends NotRunning {}
+/** How long the server has to answer a challenge, in milliseconds. */
+const PATIENCE = 5000;
 
 // An agent of its own, so no proxy set for the tester's other traffic is ever asked for this address.
 const direct = new Agent();
@@ -75,8 +83,10 @@ function ask(
   return new Promise((resolve, reject) => {
     const to = { host: "127.0.0.1", port, path, method, headers, timeout, agent: direct };
     const req = request(to, resolve);
-    req.on("timeout", () => req.destroy(new Error("The server did not answer in time.")));
-    req.on("error", (error) => reject(new NotRunning(error.message)));
+    req.on("timeout", () => req.destroy(new NoAnswer("The server did not answer in time.")));
+    req.on("error", (error) =>
+      reject(error instanceof NotRunning ? error : new NotRunning(error.message)),
+    );
     req.end(body);
   });
 }
@@ -108,8 +118,9 @@ export async function callServer<K extends LocalCall>(
     body: JSON.stringify(body),
   });
   const answer = await readAll(res);
-  // Another server has the port, with another data folder.
+  // A later run of the server has the port, or another server with another data folder.
   if (res.statusCode === 401) throw new NotRunning("The server has another secret.");
+  if (res.statusCode === 503) throw new NotRunning("Another server has taken its place.");
   if (res.statusCode !== 200) {
     const { error } = z.object({ error: z.string() }).parse(answer);
     throw new Error(error);
@@ -118,24 +129,43 @@ export async function callServer<K extends LocalCall>(
   return answer as Answer<K>;
 }
 
-/** Tells the server that an agent is there, for as long as the connection is open. Returns what ends it. */
-export async function stayPresent({ port, secret }: ServerFile, id: string): Promise<() => void> {
+/**
+ * Tells the server that an agent is there, for as long as the connection is
+ * open. Returns what ends it. `ended` runs when it has ended, whoever did it.
+ */
+export async function stayPresent(
+  { port, secret }: ServerFile,
+  id: string,
+  ended: () => void,
+): Promise<() => void> {
   const res = await ask(port, `/api/events?as=agent&id=${id}`, {
     headers: { authorization: `Bearer ${secret}` },
   });
   res.on("error", () => {});
+  res.on("close", ended);
   res.resume();
   return () => res.destroy();
 }
 
-/** The version of the server that `file` describes, once it has proved that it knows the secret. */
-async function versionRunning(file: ServerFile): Promise<string | undefined> {
-  const challenge = randomBytes(16).toString("base64url");
+const helloAnswer = z.object({ version: z.string(), run: z.string(), byKey: z.string() });
+
+/**
+ * The version of the server that `file` describes, once it has proved that it
+ * knows the key. Throws when its process is there and does not answer: it will
+ * go on some time, and a second one beside it would write the same files.
+ */
+async function versionRunning({ port, pid, key }: ServerFile): Promise<string | undefined> {
+  const challenge = newChallenge();
   try {
-    const res = await ask(file.port, `/api/hello?challenge=${challenge}`, { timeout: 3000 });
-    const hello = z.object({ version: z.string(), proof: z.string() }).parse(await readAll(res));
-    return same(hello.proof, proofOf(file.secret, challenge)) ? hello.version : undefined;
-  } catch {
+    const res = await ask(port, `/api/hello?challenge=${challenge}`, { timeout: PATIENCE });
+    const { version, run, byKey } = helloAnswer.parse(await readAll(res));
+    return same(byKey, await proofOf(key, { port, run, challenge })) ? version : undefined;
+  } catch (error) {
+    if (error instanceof NoAnswer && isAlive(pid)) {
+      throw new Error(
+        `The local server is running and does not answer. Try again in a moment, or end the program with process ID ${pid}.`,
+      );
+    }
     // Nobody there, or somebody else: another program can have taken the port.
     return undefined;
   }
@@ -163,7 +193,7 @@ export async function stopServer(home: string): Promise<boolean> {
   await callServer(running, "stop", {});
   // Its process, not only its answers: it still writes what was asked of it before.
   for (let waited = 0; isAlive(running.pid) && waited < 10_000; waited += 50) await pause(50);
-  if (await versionRunning(running)) {
+  if (isAlive(running.pid)) {
     throw new Error(`The server with process ID ${running.pid} did not stop.`);
   }
   return true;
@@ -185,12 +215,14 @@ export async function whileStarting<T>(
   const holds = () => readFile(path, "utf8").catch(() => "");
   for (;;) {
     try {
-      const lock = await open(path, "wx", 0o600);
-      await lock.writeFile(mine);
-      await lock.close();
+      await writeNew(path, mine);
       break;
     } catch (error) {
-      if (!isCode(error, "EEXIST")) throw error;
+      if (!isCode(error, "EEXIST")) {
+        // Made and not written, on a full disk: it would hold up the next start.
+        if ((await holds()) === "") await rm(path, { force: true });
+        throw error;
+      }
       const age = await stat(path).then(
         (s) => Date.now() - s.mtimeMs,
         () => 0,
@@ -237,13 +269,18 @@ export async function ensureServer(
   await makeFolder(home);
   const log = await open(logIn(home), "a", 0o600);
   let failed = false;
+  /** Why, in the words of the server's process. */
+  let reason = "";
   try {
     // A process of its own: it outlives the one that starts it, and the agent that started that.
     const server = spawn(process.execPath, [program, "serve"], {
       cwd: home,
       detached: true,
       windowsHide: true,
-      stdio: ["ignore", log.fd, log.fd],
+      stdio: ["ignore", log.fd, log.fd, "ipc"],
+    });
+    server.on("message", (message) => {
+      reason = String(message);
     });
     server.on("error", () => {
       failed = true;
@@ -252,6 +289,7 @@ export async function ensureServer(
       failed = code !== 0;
     });
     server.unref();
+    server.channel?.unref();
   } finally {
     await log.close();
   }
@@ -260,6 +298,6 @@ export async function ensureServer(
     if (started) return started;
     await pause(50);
   }
-  const said = readFileSync(logIn(home), "utf8").trim().split("\n").at(-1);
+  const said = reason || readFileSync(logIn(home), "utf8").trim().split("\n").at(-1);
   throw new Error(`The local server did not start${said ? `: ${said}` : ""}. See ${logIn(home)}.`);
 }
