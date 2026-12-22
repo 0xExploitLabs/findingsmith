@@ -11,14 +11,20 @@ function getScheme(): Scheme {
   return document.documentElement.dataset.scheme === "light" ? "light" : "dark";
 }
 
-export function setScheme(scheme: Scheme): void {
-  document.documentElement.dataset.scheme = scheme;
-  document.getElementById("bar")?.setAttribute("content", BAR[scheme]);
+/** Keeps the choice for the next load. It changes nothing on screen. */
+export function rememberScheme(scheme: Scheme): void {
   try {
     localStorage.setItem(KEY, scheme);
   } catch {
     // Storage blocked: the choice still holds for this session.
   }
+}
+
+/** Shows a theme and keeps it as the choice. */
+export function setScheme(scheme: Scheme): void {
+  document.documentElement.dataset.scheme = scheme;
+  document.getElementById("bar")?.setAttribute("content", BAR[scheme]);
+  rememberScheme(scheme);
   for (const l of listeners) l();
 }
 
