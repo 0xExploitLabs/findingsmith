@@ -28,6 +28,9 @@ const MARKS = /[ \t]*<!--\/?app:(?:head|only)-->\n?/g;
 const APP_SCRIPT =
   /[ \t]*<(?:script type="module"|link rel="modulepreload")[^>]*>(?:<\/script>)?\n?/g;
 
+/** The HTML with every stretch the pattern matches left out. */
+const without = (html: string, pattern: RegExp) => html.split(pattern).join("");
+
 function fill(html: string, body: string): string {
   if (!html.includes(BODY)) throw new Error(`index.html has no ${BODY} for a page's body`);
   return html.replace(BODY, () => body);
@@ -55,17 +58,15 @@ function codeOf(bundle: Rollup.OutputBundle, source: string, html: string): stri
 
 function appPage(template: string, landing: string, code: string[]): string {
   if (!template.includes(LANDING_CODE)) throw new Error(`index.html has no ${LANDING_CODE}`);
-  const html = template
-    .replace(MARKS, "")
-    .replace(LANDING_CODE, () => JSON.stringify(code).slice(1, -1));
+  const html = without(template, MARKS).replace(LANDING_CODE, () =>
+    JSON.stringify(code).slice(1, -1),
+  );
   return fill(html, landing);
 }
 
 function plainPage(template: string, page: PageFile): string {
-  const html = template
-    .replace(region("app:head"), () => `    ${page.head}\n`)
-    .replace(region("app:only"), "")
-    .replace(APP_SCRIPT, "");
+  const own = template.replace(region("app:head"), () => `    ${page.head}\n`);
+  const html = without(without(own, region("app:only")), APP_SCRIPT);
   if (/<script[^>]*\bsrc=/.test(html)) {
     throw new Error(`${page.name} would load the app's script: Vite's tags have changed`);
   }
