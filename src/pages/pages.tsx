@@ -65,7 +65,7 @@ export const PAGES: ListedPage[] = [
   {
     ...SITE_PAGES.faq,
     title: `Questions and answers - ${APP_NAME}`,
-    description: `Where your data is kept, whether ${APP_NAME} works offline, which CVSS versions it scores, Word export, templates, team use and the licence.`,
+    description: `Where your data is kept, how an AI agent writes the report, whether ${APP_NAME} works offline, which CVSS versions it scores, Word export, templates, team use and the licence.`,
     body: <Faq />,
     data: {
       "@type": "FAQPage",

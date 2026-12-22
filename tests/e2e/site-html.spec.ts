@@ -77,7 +77,7 @@ test.describe("without JavaScript", () => {
       "Checks before you send",
       /^A library of \d+ findings$/,
       "Structured the way consultancies write them",
-      "Your client's data never leaves this browser",
+      "We never see your client's data",
       "Open a tab and write",
       "Questions",
     ]) {

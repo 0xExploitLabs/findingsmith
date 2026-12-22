@@ -39,24 +39,50 @@ export const FAQ: { topic: string; questions: Question[] }[] = [
       {
         question: "Where is my data?",
         answer:
-          "In this browser, on this device. Export a project file to back it up or to move it.",
+          "In this browser, on this device. Reports that an AI agent writes are files on your computer instead. Export a project file to back a report up or to move it.",
         landing: true,
       },
       {
         question: "Is any of my report uploaded?",
         answer:
-          "No. The app makes no network request with report content, and the PDF is made in the browser. The source is public, so you can check.",
+          "No. The app makes no network request with report content, and the PDF is made in the browser. The source is public, so you can check. If you use an AI agent, its model receives what the agent reads and writes.",
       },
       {
         question: "What happens if I clear my browser's data?",
         answer:
-          "Your projects are deleted with it, and nobody else has a copy. Export a project file before you clear site data or change browser.",
+          "The projects in this browser are deleted with it, and nobody else has a copy. Export a project file before you clear site data or change browser.",
       },
       {
         question: "Does it work offline?",
         answer:
           "In part. You can keep writing in an open project without a connection. Making or refreshing the PDF, opening a part of the app for the first time and reloading the page need one, because the browser then loads files from the site. Your report is not sent anywhere.",
         landing: true,
+      },
+    ],
+  },
+  {
+    topic: "AI agents",
+    questions: [
+      {
+        question: "Can an AI agent write the report?",
+        answer:
+          "Yes, on your own computer. An agent such as Claude Code creates the report, adds findings and writes their sections, while you watch and edit in your browser. Its model receives everything the agent reads and writes, so check that your client allows that.",
+        landing: true,
+      },
+      {
+        question: "How do I set up my AI agent?",
+        answer:
+          "Copy the setup prompt on the front page and paste it into your agent, which then adds Findingsmith to its own settings. You need Node.js 22 or later and an agent that can start local MCP servers. To do it by hand, add a local server named findingsmith with this command: npx --fetch-retries=0 -y @0xexploitlabs/findingsmith@latest mcp",
+      },
+      {
+        question: "What does the agent's model see of my report?",
+        answer:
+          "What the agent writes, the report's name, the titles of the findings it works on, and which parts of them you changed. If the agent tries to write over a section that has text, it is given that text. Findingsmith gives it nothing else from the report, and never your private notes. An agent that may read files on your computer can also open the report's files.",
+      },
+      {
+        question: "Can the agent work in a report I started on this website?",
+        answer:
+          "Not on the website. Export its project file here, run npx -y @0xexploitlabs/findingsmith on your computer and import the file there. Then give your agent the report's ID, which is the part after /p/ in its address.",
       },
     ],
   },
@@ -79,7 +105,7 @@ export const FAQ: { topic: string; questions: Question[] }[] = [
       {
         question: "Can I import results from Burp, Nessus or Nmap?",
         answer:
-          "No. Findings are written by hand or started from the library. Dradis is a better choice if you build reports from scanner output.",
+          "No. You or your AI agent write the findings, or you start them from the library. Dradis is a better choice if you build reports from scanner output.",
         more: SITE_PAGES.compare,
       },
     ],
@@ -91,6 +117,11 @@ export const FAQ: { topic: string; questions: Question[] }[] = [
         question: "Do finding IDs change while I work?",
         answer:
           "No. A finding keeps its ID when its severity changes or another finding is deleted, and a deleted finding's ID is not used again. Renumber starts the numbers afresh when you ask for it.",
+      },
+      {
+        question: "How do headings become report sections?",
+        answer:
+          "In the report details, each ## heading with text under it becomes a numbered section, in the order you write them. The first with summary or overview in its title opens the report, beside the risk overview. Conclusion and Strategic recommendations print after the findings, and Confidentiality statement and Disclaimer on the document properties page. In a finding, each ## heading with text prints as a part of that finding.",
       },
       {
         question: "Does the PDF mention the tool?",

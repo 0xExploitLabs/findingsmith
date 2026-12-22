@@ -27,7 +27,7 @@ const query = new URLSearchParams(location.search);
 document.documentElement.dataset.scheme = query.get("scheme") === "dark" ? "dark" : "light";
 window.__fieldSeed = Number(query.get("seed") ?? 5);
 
-const FACTS = ["No account", "Nothing leaves your browser", "Free and open source"];
+const FACTS = ["No account", "We never see your reports", "Free and open source"];
 
 const properties = [
   { label: "Affected assets", value: SAMPLE_ASSETS.join(", ") },
