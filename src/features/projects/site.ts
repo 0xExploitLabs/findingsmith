@@ -33,5 +33,19 @@ export const PAGE_PARTS = [
 
 export type PartId = (typeof PAGE_PARTS)[number][0];
 
+/** The words of the bar and its menu, in the capitals of the app's own data. */
+export const BAR_LABEL =
+  "whitespace-nowrap font-mono text-[12px] font-medium uppercase tracking-[0.04em]";
+
+/**
+ * What the pointer does to the bar's words: a block of the field's blue, in
+ * its ink. On the menu's sheet, which is that blue already, the two swap.
+ */
+const BLOCK = "rounded-md transition-colors duration-200 ease-(--ease-out)";
+export const BAR_BLOCK = {
+  page: `${BLOCK} hover:bg-field hover:text-on-field`,
+  sheet: `${BLOCK} hover:bg-on-field hover:text-field`,
+};
+
 /** The phone's menu, which the bar's menu button opens. */
 export const MENU_ID = "site-menu";
