@@ -89,11 +89,13 @@ export async function writeWhole(path: string, text: string, tmp: string): Promi
   }
 }
 
+export const readText = (path: string): Promise<string> => onceLetGo(() => readFile(path, "utf8"));
+
 /** The record in a file; undefined when there is no such file. Throws `Unreadable` for anything else. */
 export async function readRecord<T>(path: string, shape: z.ZodType<T>): Promise<T | undefined> {
   let text: string;
   try {
-    text = await onceLetGo(() => readFile(path, "utf8"));
+    text = await readText(path);
   } catch (error) {
     if (isMissing(error)) return undefined;
     throw new Unreadable(path);
