@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { z } from "zod";
 import type { Answer, Ask, LocalCall } from "../src/data/localApi";
-import { makeFolder, readRecord, Unreadable, writeWhole } from "./files";
+import { isCode, makeFolder, readRecord, Unreadable, writeWhole } from "./files";
 import { proofOf, same } from "./secret";
 
 /*
@@ -178,7 +178,7 @@ export async function whileStarting<T>(
       await lock.close();
       break;
     } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+      if (!isCode(error, "EEXIST")) throw error;
       const age = await stat(path).then(
         (s) => Date.now() - s.mtimeMs,
         () => 0,
@@ -202,7 +202,7 @@ function isAlive(pid: number): boolean {
     return true;
   } catch (error) {
     // It is there, and belongs to somebody else.
-    return error instanceof Error && "code" in error && error.code === "EPERM";
+    return isCode(error, "EPERM");
   }
 }
 

@@ -54,9 +54,11 @@ describe("what is stored", () => {
   it("leaves nothing half-written behind, and what a crash left is cleared", async () => {
     await projectWith("One");
     expect(await readdir(join(home, "tmp"))).toEqual([]);
-    await writeFile(join(home, "tmp", "cut-off"), "{");
+    await writeFile(join(home, "tmp", newId()), "{");
+    // The data folder can be one that was there before, with a "tmp" of its owner's.
+    await writeFile(join(home, "tmp", "mine.txt"), "keep");
     await openStore(home);
-    expect(await readdir(join(home, "tmp"))).toEqual([]);
+    expect(await readdir(join(home, "tmp"))).toEqual(["mine.txt"]);
   });
 });
 

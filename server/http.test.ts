@@ -41,6 +41,7 @@ beforeEach(async () => {
   port = await server.listen(0);
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await server.close();
   await rm(folder, { recursive: true, force: true });
 });
@@ -322,6 +323,24 @@ describe("the open stream", () => {
     await vi.waitFor(() =>
       expect(tab.lines[1]).toEqual({ kind: "written", projectId: project.id, by: null }),
     );
+    tab.end();
+  });
+
+  it("does not break a write that is under way when the server stops", async () => {
+    const project = createProject("Live");
+    await store.putProject(project);
+    const tab = await listen("tab");
+    const finding = createFinding(project.id, { number: 1 });
+    const edits = { projectId: project.id, project: null, findings: [finding] };
+    const save = store.saveEdits;
+    let closed = Promise.resolve();
+    vi.spyOn(store, "saveEdits").mockImplementation(async (e) => {
+      closed = server.close();
+      return save(e);
+    });
+    expect((await call("saveEdits", edits)).status).toBe(200);
+    await closed;
+    expect((await store.listFindings(project.id)).findings).toHaveLength(1);
     tab.end();
   });
 
