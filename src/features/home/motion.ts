@@ -19,9 +19,10 @@ const scrollerOf = (el: Element) => el.closest<HTMLElement>("[data-scroller]");
  * - "picture": a product picture is uncovered from its top, as a page prints;
  * - "deal": cards in a row are dealt out, each a beat after the last;
  * - "cascade": the rows of a list or a table follow each other in quickly;
- * - "lines": a display headline's lines rise out from under their own baseline.
+ * - "lines": a display headline's lines rise out from under their own baseline;
+ * - "band": a band of colour is uncovered the same way, then the pixels at its corner step in.
  */
-export type RevealKind = "head" | "picture" | "deal" | "cascade" | "lines";
+export type RevealKind = "head" | "picture" | "deal" | "cascade" | "lines" | "band";
 
 /** Marks an element to arrive in one of the page's ways the first time it scrolls into view. */
 export const reveal = (kind: RevealKind) => ({ "data-reveal": kind }) as const;
@@ -55,24 +56,35 @@ const LINE_RISE = {
   clearProps: "transform",
 } satisfies gsap.TweenVars;
 
+/** A timeline that uncovers an element from its top, as a page prints, for what comes with it to join. */
+const uncover = (el: HTMLElement, scrollTrigger: ScrollTrigger.Vars) => {
+  const radius = getComputedStyle(el).borderRadius;
+  return gsap
+    .timeline({ scrollTrigger, defaults: { duration: 1.1, ease: "expo.out" } })
+    .fromTo(
+      el,
+      { clipPath: `inset(0% 0% 100% 0% round ${radius})` },
+      { clipPath: `inset(0% 0% 0% 0% round ${radius})`, clearProps: "clipPath" },
+      0,
+    );
+};
+
 const REVEALS: Record<RevealKind, Reveal> = {
   head: rise({ y: 28 }),
   deal: rise({ y: 44 }),
   cascade: rise({ y: 14, duration: 0.6, ease: "power3.out", stagger: 0.045 }),
   picture: (el, scrollTrigger) => {
-    const radius = getComputedStyle(el).borderRadius;
-    gsap
-      .timeline({ scrollTrigger, defaults: { duration: 1.1, ease: "expo.out" } })
-      .fromTo(
-        el,
-        { clipPath: `inset(0% 0% 100% 0% round ${radius})` },
-        { clipPath: `inset(0% 0% 0% 0% round ${radius})`, clearProps: "clipPath" },
-        0,
-      )
-      .from(el.children, { y: 40, clearProps: "transform" }, 0);
+    uncover(el, scrollTrigger).from(el.children, { y: 40, clearProps: "transform" }, 0);
   },
   lines: (el, scrollTrigger) => {
     gsap.from(el.querySelectorAll(LINES), { ...LINE_RISE, scrollTrigger });
+  },
+  band: (el, scrollTrigger) => {
+    uncover(el, scrollTrigger).from(
+      el.querySelectorAll(".pixel-corner > i"),
+      { opacity: 0, scale: 0.4, duration: 0.5, stagger: 0.05, clearProps: SETTLED },
+      0.35,
+    );
   },
 };
 

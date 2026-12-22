@@ -289,6 +289,33 @@ test("the comparison shows all three of its columns on a phone", async ({ page }
   );
 });
 
+test("the comparison sets our column apart, drawn once and exactly behind it", async ({ page }) => {
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto("/");
+    const table = page.getByRole("table");
+    await table.scrollIntoViewIfNeeded();
+    const band = page.locator('[data-reveal="band"]');
+    // It arrives whole, its pixels with it, and stays.
+    await expect
+      .poll(() =>
+        band.evaluate((el) => [
+          getComputedStyle(el).clipPath,
+          ...[...el.querySelectorAll("i")].map((pixel) => getComputedStyle(pixel).opacity),
+        ]),
+      )
+      .toEqual(["none", "1", "1", "1", "1", "1", "1"]);
+    const [behind, column, whole] = await Promise.all([
+      band.boundingBox(),
+      table.getByRole("columnheader", { name: "Findingsmith" }).boundingBox(),
+      table.boundingBox(),
+    ]);
+    expect(behind?.x).toBeCloseTo(column?.x ?? 0, 0);
+    expect(behind?.width).toBeCloseTo(column?.width ?? 0, 0);
+    expect(behind?.height).toBeCloseTo(whole?.height ?? 0, 0);
+  }
+});
+
 /**
  * What each picture on the page shows at this moment. It is read in one pass in
  * the page, so no picture can change between being found and being measured.
@@ -509,26 +536,29 @@ test("the footer leads on, at its full height", async ({ page }) => {
 
 test("the source code is a click away, and the header fits a phone", async ({ page }) => {
   await page.goto("/");
-  const repo = "https://github.com/0xExploitLabs/findingsmith";
-  await expect(page.getByRole("link", { name: "Findingsmith on GitHub" })).toHaveAttribute(
-    "href",
-    repo,
-  );
-  await expect(page.getByRole("link", { name: "Source on GitHub", exact: true })).toHaveAttribute(
-    "href",
-    repo,
-  );
+  for (const name of ["Read the source on GitHub", "Source on GitHub"]) {
+    await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute(
+      "href",
+      "https://github.com/0xExploitLabs/findingsmith",
+    );
+  }
 
-  // The header's bar stays inside the screen with a margin to spare, and holds all it shows.
+  // The header holds all it shows between the page's own margins: the mark at
+  // the left one, the action at the right one.
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 700 });
-    const bar = await page.locator(".site-bar").boundingBox();
-    expect(bar?.x).toBeGreaterThanOrEqual(12);
-    expect((bar?.x ?? 0) + (bar?.width ?? width)).toBeLessThanOrEqual(width - 12);
-    const right = await page
-      .locator(".site-bar :is(a, button):visible")
-      .evaluateAll((parts) => Math.max(...parts.map((part) => part.getBoundingClientRect().right)));
-    expect(right).toBeLessThanOrEqual((bar?.x ?? 0) + (bar?.width ?? 0) - 8);
-    await expect(page.getByRole("button", { name: /Switch to/ })).toBeInViewport();
+    const edges = await page.locator(".site-bar :is(a, button):visible").evaluateAll((parts) => {
+      const boxes = parts.map((part) => part.getBoundingClientRect());
+      const room = parts[0]?.closest("[data-scroller]")?.clientWidth ?? 0;
+      return {
+        left: Math.round(Math.min(...boxes.map((box) => box.left))),
+        right: Math.round(room - Math.max(...boxes.map((box) => box.right))),
+      };
+    });
+    expect(edges).toEqual({ left: 16, right: 16 });
+    const header = page.getByRole("banner");
+    for (const name of [/Switch to/, "New project"]) {
+      await expect(header.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    }
   }
 });

@@ -98,6 +98,19 @@
   --n: 5;
   --tone: 0.27;
 }
+/* Always there, with no transition of their own: where they arrive, the page's reveal brings them in. */
+.pixel-corner[data-shown] > i {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+/* Smaller on a phone, where what they sit at the head of is narrow. */
+@media (max-width: 639px) {
+  .pixel-corner[data-shown] {
+    transform: scale(0.64);
+    transform-origin: top right;
+  }
+}
 .group:focus-within > .pixel-corner > i {
   opacity: 1;
   transform: scale(1);
