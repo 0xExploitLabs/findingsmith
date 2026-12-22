@@ -8,7 +8,7 @@ import {
   type LocalEvent,
   TAB_HEADER,
 } from "../src/data/localApi";
-import { proofOf } from "../src/data/localProof";
+import { proofOf, tabProofOf } from "../src/data/localProof";
 import { NAME_LENGTH, trackAgents } from "./agents";
 import { type Caller, createCalls, LIMIT, MB } from "./calls";
 import { Unreadable } from "./files";
@@ -111,7 +111,6 @@ export async function createLocalServer({
       tellAll({ kind: "step", agent: by.agent, step });
     },
     agents: agents.list,
-    key,
     newCode,
     stop: onStop,
   });
@@ -212,6 +211,14 @@ export async function createLocalServer({
       codes.delete(code);
       if (now() >= ends) throw new Failure(401, "This code was used or has expired.");
       return { secret };
+    }
+    if (name === "key") {
+      needs("POST");
+      const { proof } = parse(z.object({ proof: z.string() }), await readJson(req, 1024));
+      if (!same(proof, await tabProofOf(secret, { port, run }))) {
+        throw new Failure(401, "The proof is wrong.");
+      }
+      return { key };
     }
     if (!hasSecret(req)) throw new Failure(401, "The secret is missing or wrong.");
     if (name === "events") {

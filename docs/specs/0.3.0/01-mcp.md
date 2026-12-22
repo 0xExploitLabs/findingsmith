@@ -35,7 +35,7 @@ Several agents can run at once, and they all use the same local server.
 The data folder is `$FINDINGSMITH_HOME`, or `~/.findingsmith`.
 Folders have mode 0700 and files 0600.
 
-The disk holds the only copy. The tab keeps nothing in IndexedDB in local mode, so there are no two copies to merge.
+The disk holds the only copy. The tab keeps no report in IndexedDB in local mode, so there are no two copies to merge.
 
 - Records have the shapes in `src/domain/types.ts` and are read through `normalizeProject` and `normalizeFinding`.
 - A write goes to a temporary file, is synced, then renamed over the old one. A crash leaves the old file or the new one, never half of one.
@@ -72,11 +72,11 @@ The website keeps its projects in the browser, where no agent writes. Nothing is
 
 The threat is another website, another program on the network, or another user of the same computer reaching client findings through the local port.
 
-- Every API request needs the secret in an `Authorization` header, but two: exchanging the one-time code for it, and a challenge by which the server proves itself. No cookie is used, because cookies are shared between ports.
+- Every API request needs the secret in an `Authorization` header, but three: exchanging the one-time code for it, a challenge by which the server proves itself, and a tab's own proof that it knows the secret, for which it gets the key. No cookie is used, because cookies are shared between ports.
 - The browser gets the secret by exchanging a one-time code from the address it was opened with. The code is in the part after `#`, works once and expires after 60 seconds.
 - Every user can read the arguments of a program. On Linux and macOS the browser is therefore given a file, readable by the owner only, that leads to that address.
-- The tab keeps the secret in `localStorage`, which is separate for each port, and the key in memory only.
-- The tab sends neither the secret nor any text until the server has proved itself, when the page opens and again after each sign that it went away. The proof holds for one port, so a program on the old port cannot use the answer of the server on its new one.
+- The tab has the secret and the key in memory only. For the next page the browser keeps the secret as a `CryptoKey` that cannot be exported, in IndexedDB, which is separate for each port. A page can sign with it, and none can read it.
+- The tab sends neither the secret, nor a proof of it, nor any text until the server has proved itself, when the page opens and again after each sign that it went away. The proof holds for one port, so a program on the old port cannot use the answer of the server on its new one.
 - With the key an open tab works out the secret of the next start by itself. A page loaded after a restart needs a tab that did, or a new code.
 - A request whose `Host` is not `127.0.0.1` or `localhost` with the right port is refused. This stops DNS rebinding.
 - A request with a foreign `Origin` is refused, and no CORS header is ever sent.
@@ -86,7 +86,7 @@ The threat is another website, another program on the network, or another user o
 
 What is left:
 
-- A program that has the port can serve a page of its own there. If the tester loads that address, the page can read edits that this browser had not saved yet, and can stay in the browser for that address. The secret it finds opens nothing any more.
+- A program that has the port can serve a page of its own there. If the tester loads that address, the page can read edits that this browser had not saved yet, and can stay in the browser for that address. What it finds of the secret cannot be read, and opens nothing any more.
 - Between the moment the server ends and the moment the tab notices, a few milliseconds, a program that takes the port at once can receive a request.
 - A program that runs as the tester, or as root, can read the data folder itself.
 

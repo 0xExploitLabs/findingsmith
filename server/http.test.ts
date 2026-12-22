@@ -3,7 +3,7 @@ import { type IncomingMessage, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { proofOf } from "../src/data/localProof";
+import { proofOf, tabProofOf } from "../src/data/localProof";
 import { createFinding, createProject, newId } from "../src/domain/factories";
 import { createLocalServer, type LocalServer } from "./http";
 import { openStore, type Store } from "./store";
@@ -90,7 +90,7 @@ describe("the secret", () => {
       ? { ...JSON_TYPE, authorization }
       : JSON_TYPE;
     const body = JSON.stringify({ projectId: project.id });
-    for (const name of ["listProjects", "getProject", "deleteProject", "newTab", "stop", "key"]) {
+    for (const name of ["listProjects", "getProject", "deleteProject", "newTab", "stop"]) {
       const answer = await send(`/api/${name}`, { method: "POST", headers, body });
       expect([name, answer.status]).toEqual([name, 401]);
       expect(answer.text).not.toContain("Client");
@@ -183,6 +183,35 @@ describe("a request made by another website", () => {
 
   it("cannot pass as a plain form", async () => {
     expect((await call("listProjects", {}, { "content-type": "text/plain" })).status).toBe(415);
+  });
+});
+
+describe("the data folder's key", () => {
+  const askWith = (proof: unknown) =>
+    send("/api/key", { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ proof }) });
+
+  it("is given to a tab that proves it knows the secret, without the secret being sent", async () => {
+    const answer = await askWith(await tabProofOf(SECRET, { port, run: "run-1" }));
+    expect([answer.status, JSON.parse(answer.text)]).toEqual([200, { key: KEY }]);
+  });
+
+  it("is not given for anything else, nor for what the server itself answers to a challenge", async () => {
+    const hello = JSON.parse((await send("/api/hello?challenge=abc")).text);
+    const wrong = [
+      "",
+      SECRET,
+      hello.bySecret,
+      hello.byKey,
+      await tabProofOf("not-the-secret", { port, run: "run-1" }),
+      await tabProofOf(SECRET, { port, run: "run-0" }),
+      await tabProofOf(SECRET, { port: port + 1, run: "run-1" }),
+    ];
+    for (const proof of wrong) {
+      const answer = await askWith(proof);
+      expect(answer.status).toBe(401);
+      expect(answer.text).not.toContain(KEY);
+    }
+    expect((await askWith(undefined)).status).toBe(400);
   });
 });
 

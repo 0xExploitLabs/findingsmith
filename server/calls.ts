@@ -36,8 +36,6 @@ export interface Host {
   /** Tells what an agent did, before the `written` of it. Nothing to tell when the caller is not one. */
   step(by: Caller, step: AgentStep): void;
   agents(): PresentAgent[];
-  /** The data folder's key. */
-  key: string;
   /** A one-time code for a new tab; null when `unlessOpen` and one is open or on its way. */
   newCode(unlessOpen: boolean): string | null;
   stop(): void;
@@ -205,7 +203,6 @@ export function createCalls(store: Store, server: Host): Calls {
       ask: z.object({ unlessOpen: z.boolean() }),
       run: async ({ unlessOpen }) => ({ code: server.newCode(unlessOpen) }),
     },
-    key: { ask: nothing, run: async () => ({ key: server.key }) },
     stop: {
       ask: nothing,
       run: async () => {

@@ -371,7 +371,7 @@ test("a tab without the secret shows nothing, until this browser is let in", asy
   await other.close();
 });
 
-test("the page keeps nothing in the browser's database, has no landing page, and reaches no other address", async ({
+test("the page keeps no report in the browser's database, has no landing page, and reaches no other address", async ({
   page,
   computer,
 }) => {
@@ -417,7 +417,10 @@ test("the page keeps nothing in the browser's database, has no landing page, and
   expect(blocked).toEqual(["connect-src", "img-src"]);
   expect(asked).toEqual([]);
   evil.close();
-  expect(await page.evaluate(async () => (await indexedDB.databases()).length)).toBe(0);
+  // Only what lets the next page in.
+  expect(await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name))).toEqual(
+    ["findingsmith-local"],
+  );
 });
 
 test("a project file with an image comes in, and goes out again whole", async ({
@@ -543,4 +546,45 @@ test("an export waits for the edit made just before it", async ({ page, computer
   await page.getByRole("menuitem", { name: "Export project file" }).click();
   const exported = JSON.parse(await readFile(await (await download).path(), "utf8"));
   expect(exported.project.name).toBe("Shop test, retested");
+});
+
+test("what the browser keeps lets the next page in, and nothing can read the secret from it", async ({
+  page,
+  context,
+  computer,
+}) => {
+  const agent = await computer.agent();
+  await agent.call("create_project", { name: "Shop test" });
+  await page.goto(await computer.newTab());
+  const project = page.getByRole("link", { name: "Shop test", exact: true });
+  await expect(project).toBeVisible();
+
+  await page.reload();
+  await expect(project).toBeVisible();
+  const second = await context.newPage();
+  await second.goto(new URL("/", page.url()).href);
+  await expect(second.getByRole("link", { name: "Shop test", exact: true })).toBeVisible();
+
+  const { secret } = await computer.server();
+  const texts = await page.evaluate(() => JSON.stringify([{ ...localStorage }, document.cookie]));
+  expect(texts).not.toContain(secret);
+  const kept = await page.evaluate(async () => {
+    const open = indexedDB.open("findingsmith-local");
+    await new Promise((done) => {
+      open.onsuccess = done;
+    });
+    const all = open.result.transaction("keys").objectStore("keys").getAll();
+    await new Promise((done) => {
+      all.onsuccess = done;
+    });
+    return Promise.all(
+      all.result.map((key: CryptoKey) =>
+        crypto.subtle.exportKey("raw", key).then(
+          () => "readable",
+          () => "locked",
+        ),
+      ),
+    );
+  });
+  expect(kept).toEqual(["locked"]);
 });
