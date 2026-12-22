@@ -1,6 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createServer, isRunnableDevEnvironment, type Plugin, type Rollup } from "vite";
+import { policyFor } from "../server/policy.ts";
 
 /*
  * Writes the site's pages as HTML when the site is built, so a reader that
@@ -92,6 +93,20 @@ async function drawSite(mode: string) {
   }
 }
 
+/** What the site's host sends with every page. */
+function headersFor(outDir: string): Record<string, string> {
+  const pages = readdirSync(outDir, { recursive: true, encoding: "utf8" })
+    .filter((name) => name.endsWith(".html"))
+    .sort()
+    .map((name) => readFileSync(join(outDir, name), "utf8"));
+  return {
+    "Content-Security-Policy": policyFor(pages, { site: true }),
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+  };
+}
+
 /** Whether the built site has a file or a folder at an address. One that cannot be read has none. */
 function hasFile(outDir: string, url: string): boolean {
   try {
@@ -126,9 +141,22 @@ export function sitePages(): Plugin {
       }
       this.emitFile({ type: "asset", fileName: "sitemap.xml", source: site.sitemap });
     },
-    // The preview answers as the site's host does (wrangler.jsonc): an address
-    // with no file gets the 404 page, with that status.
+    // Cloudflare reads the headers it sends from this file. Written last, when
+    // the scripts in the pages, which it names by their hashes, are final.
+    writeBundle() {
+      const lines = Object.entries(headersFor(outDir)).map(
+        ([name, value]) => `  ${name}: ${value}`,
+      );
+      writeFileSync(join(outDir, "_headers"), `/*\n${lines.join("\n")}\n`);
+    },
+    // The preview answers as the site's host does (wrangler.jsonc): with those
+    // headers, and an address with no file gets the 404 page, with that status.
     configurePreviewServer(server) {
+      const headers = Object.entries(headersFor(outDir));
+      server.middlewares.use((_req, res, next) => {
+        for (const [name, value] of headers) res.setHeader(name, value);
+        next();
+      });
       return () => {
         server.middlewares.use((req, res, next) => {
           if (hasFile(outDir, req.url ?? "/")) return next();

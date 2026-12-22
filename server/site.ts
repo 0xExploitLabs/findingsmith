@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
 import { LOCAL_MARK } from "../src/data/localApi";
+import { policyFor } from "./policy";
 
 /*
  * The app's own files, as the website's build wrote them. The page is marked
@@ -23,31 +23,6 @@ const TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
   ".xml": "application/xml; charset=utf-8",
 };
-
-/**
- * What a page may load and connect to: its own address, and what it made
- * itself. Text written by an agent can name an image or a style anywhere, and
- * nothing is fetched from there. The scripts written into the HTML are allowed
- * by their hashes; styles may be inline because the editor writes its own.
- */
-function policyFor(html: string): string {
-  const scripts = [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(
-    ([, code = ""]) => `'sha256-${createHash("sha256").update(code).digest("base64")}'`,
-  );
-  return [
-    "default-src 'none'",
-    // The PDF's layout engine is WebAssembly.
-    `script-src 'self' ${[...scripts, "'wasm-unsafe-eval'"].join(" ")}`,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self' data:",
-    "connect-src 'self' data: blob:",
-    "worker-src 'self' blob:",
-    "base-uri 'none'",
-    "form-action 'none'",
-    "frame-ancestors 'none'",
-  ].join("; ");
-}
 
 export interface Page {
   status: number;
@@ -96,7 +71,7 @@ export function openSite(appDir: string) {
       headers: {
         "content-type": type,
         "cache-control": "no-store",
-        "content-security-policy": policyFor(body),
+        "content-security-policy": policyFor([body]),
       },
       body,
     };

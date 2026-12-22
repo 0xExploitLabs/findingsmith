@@ -35,7 +35,8 @@
     "!dist/og.png",
     "!dist/llms.txt",
     "!dist/robots.txt",
-    "!dist/sitemap.xml"
+    "!dist/sitemap.xml",
+    "!dist/_headers"
   ],
   "publishConfig": {
     "access": "public"
