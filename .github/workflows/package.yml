@@ -6,6 +6,10 @@ name: Package
 
 on:
   workflow_call:
+    inputs:
+      ref:
+        description: The commit to pack. Without it, the one that started the run.
+        type: string
 
 permissions:
   contents: read
@@ -17,6 +21,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       # No cache: what is published is built from the lockfile alone.
       - uses: actions/setup-node@v7
         with:
@@ -49,6 +55,8 @@ jobs:
             node: 22
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
