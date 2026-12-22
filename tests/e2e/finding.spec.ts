@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { blankFinding, downloadPdf, newProject, pdfText } from "./helpers";
 
 /** What the finding still lacks, in the top bar beside its ID. Not there when it lacks nothing. */
@@ -218,7 +218,7 @@ test("every property has its row from the start; only the CVSS score can leave t
   );
   await expect(page.getByLabel("CVSS vector or score")).toHaveAttribute(
     "placeholder",
-    "CVSS:3.1/AV:N/… or 9.8",
+    "Vector or 9.8",
   );
   await expect(page.getByLabel("CWE", { exact: true })).toHaveAttribute("placeholder", "CWE-79");
   await expect(page.getByLabel("CVE", { exact: true })).toHaveAttribute(
@@ -254,7 +254,9 @@ test("every property has its row from the start; only the CVSS score can leave t
   await expect(page.getByLabel("CVSS vector or score")).toBeFocused();
 });
 
-test("a long CVSS vector wraps between its metrics, never inside one", async ({ page }) => {
+test("a CVSS vector reads as its version and score, then its metrics a group to a line", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await newProject(page);
   await blankFinding(page, "Open redirect");
@@ -263,20 +265,42 @@ test("a long CVSS vector wraps between its metrics, never inside one", async ({ 
   await cvss.fill("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N");
   await page.getByLabel("Title", { exact: true }).focus();
 
-  // The whole vector is shown, on more than one line, and each metric sits on one of them.
-  for (const metric of ["CVSS:3.1/", "AV:N/", "AC:L/", "PR:N/", "UI:R/", "S:C/", "C:L/", "I:L/"]) {
-    const shown = rail.getByText(metric, { exact: true });
-    await expect(shown).toBeVisible();
-    // As tall as one line: a metric cut in two would stand on two.
-    expect((await shown.boundingBox())?.height).toBeLessThan(30);
+  // The version and the score lead, on the line of the row's two controls.
+  const top = async (shown: Locator) => Math.round((await shown.boundingBox())?.y ?? Number.NaN);
+  const lineOf = (text: string) => top(rail.getByText(text, { exact: true }));
+  await expect(rail.getByText("v3.1", { exact: true })).toBeVisible();
+  await expect(rail.getByText("6.1", { exact: true })).toBeVisible();
+  const calculator = rail.getByRole("button", { name: "Calculator" });
+  const remove = rail.getByRole("button", { name: "Remove CVSS" });
+  expect(Math.abs((await top(calculator)) - (await lineOf("v3.1")))).toBeLessThan(10);
+  expect(await top(remove)).toBe(await top(calculator));
+
+  // Then the exploitability metrics on one line, and scope and impact on the next.
+  const exploitability = ["AV:N/", "AC:L/", "PR:N/", "UI:R"];
+  const impact = ["S:C/", "C:L/", "I:L/", "A:N"];
+  for (const metric of [...exploitability, ...impact]) {
+    await expect(rail.getByText(metric, { exact: true })).toBeVisible();
   }
-  const tops = await rail
-    .getByText(/^(CVSS:3\.1\/|A:N)$/)
-    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
-  expect(new Set(tops).size).toBe(2);
-  // Clicking it edits it as one line of text.
+  const first = new Set(await Promise.all(exploitability.map(lineOf)));
+  const second = new Set(await Promise.all(impact.map(lineOf)));
+  expect(first.size).toBe(1);
+  expect(second.size).toBe(1);
+  expect([...second][0]).toBeGreaterThan([...first][0] ?? Number.NaN);
+
+  // Clicking it edits it as one line of text, whole.
   await rail.getByText("AV:N/", { exact: true }).click({ force: true });
   await expect(cvss).toBeFocused();
+  await expect(cvss).toHaveValue("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N");
+
+  // A 4.0 vector, much longer, breaks between its own groups.
+  await cvss.fill("CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N");
+  await page.getByLabel("Title", { exact: true }).focus();
+  await expect(rail.getByText("v4.0", { exact: true })).toBeVisible();
+  const lines = await Promise.all(["AV:N/", "UI:N", "VC:H/", "VA:H", "SC:N/", "SA:N"].map(lineOf));
+  expect(lines[0]).toBe(lines[1]);
+  expect(lines[2]).toBe(lines[3]);
+  expect(lines[4]).toBe(lines[5]);
+  expect(new Set(lines).size).toBe(3);
 });
 
 test("the sections of a finding are one menu in the top bar, and choosing one goes to it", async ({

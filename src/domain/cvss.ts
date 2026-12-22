@@ -38,6 +38,65 @@ const METRICS: Record<CvssVersion, { key: string; values: string; optional?: boo
   ],
 };
 
+/**
+ * The metrics of a vector in the groups its specification names, in the order
+ * a vector lists them. For 3.1: exploitability, then scope and impact, then
+ * the temporal and environmental metrics. For 4.0: exploitability, the two
+ * impacts, threat, the environmental metrics and the supplemental ones.
+ */
+const METRIC_GROUPS: Record<CvssVersion, string[][]> = {
+  "3.1": [
+    ["AV", "AC", "PR", "UI"],
+    ["S", "C", "I", "A"],
+    ["E", "RL", "RC"],
+    ["CR", "IR", "AR"],
+    ["MAV", "MAC", "MPR", "MUI"],
+    ["MS", "MC", "MI", "MA"],
+  ],
+  "4.0": [
+    ["AV", "AC", "AT", "PR", "UI"],
+    ["VC", "VI", "VA"],
+    ["SC", "SI", "SA"],
+    ["E"],
+    ["CR", "IR", "AR"],
+    ["MAV", "MAC", "MAT", "MPR", "MUI"],
+    ["MVC", "MVI", "MVA"],
+    ["MSC", "MSI", "MSA"],
+    ["S", "AU", "R", "V", "RE", "U"],
+  ],
+};
+
+const isVersion = (version: string): version is CvssVersion => version in METRIC_GROUPS;
+
+/** A vector as it reads best: its version, and its metrics a group to a line. */
+export interface VectorLayout {
+  version: CvssVersion;
+  lines: string[][];
+}
+
+/**
+ * Lays a vector out for reading, valid or not: a new line starts wherever
+ * the next metric belongs to another group than the one before it. Null for
+ * anything that does not start as a vector of a version known here.
+ */
+export function layoutVector(input: string): VectorLayout | null {
+  const [head = "", ...metrics] = input.trim().split("/");
+  const version = /^CVSS:(.+)$/.exec(head)?.[1];
+  if (!version || !isVersion(version)) return null;
+  const groups = METRIC_GROUPS[version];
+  const lines: string[][] = [];
+  let last: number | null = null;
+  for (const metric of metrics) {
+    const key = metric.split(":")[0] ?? "";
+    const group = groups.findIndex((keys) => keys.includes(key));
+    const line = group === last ? lines.at(-1) : undefined;
+    if (line) line.push(metric);
+    else lines.push([metric]);
+    last = group;
+  }
+  return { version, lines };
+}
+
 export type ParseResult =
   | { ok: true; version: CvssVersion; metrics: MetricSelection; vector: string }
   | { ok: false; error: string };

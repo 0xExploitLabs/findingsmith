@@ -49,7 +49,7 @@ const stored = (page: Page) =>
       }),
   );
 
-const MARKS = ["F-003", "Steps to reproduce", "Open the login page.", "302 Found", "Calculator"];
+const MARKS = ["F-003", "Steps to reproduce", "Open the login page.", "302 Found", "v3.1", "S:U"];
 
 /** Where each mark's text is drawn, from the top left corner of `root`. */
 const drawnAt = (root: Locator) =>
@@ -323,6 +323,22 @@ test("the script waits while the demo is off screen", async ({ page }) => {
   await expect(title(app)).toHaveValue(FIRST);
   await page.locator("[data-scroller]").evaluate((scroller) => scroller.scrollTo(0, 0));
   await expect(title(app)).toHaveValue(DRAFT, { timeout: 15_000 });
+});
+
+test("opened by itself, the demo's page changes its theme and goes on answering", async ({
+  page,
+}) => {
+  await page.goto("/demo.html");
+  const heading = page.getByLabel("Title", { exact: true });
+  await expect(heading).toHaveValue(FIRST);
+  // With no page around it, the frame has no theme to follow but its own.
+  await page.getByRole("button", { name: "Switch to dark theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-scheme", "dark");
+  // It still answers: a finding opens, and the theme goes back.
+  await page.locator('#project-nav a[href$="/f/f2"]').click();
+  await expect(heading).toHaveValue("Stored cross-site scripting in order notes");
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-scheme", "light");
 });
 
 test("on a phone the hero is a picture of the finding, and no editor is loaded", async ({
