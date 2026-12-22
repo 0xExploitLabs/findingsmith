@@ -1,0 +1,2 @@
+# The same bytes on every system: pnpm checks a patch by its hash, and Biome checks line ends.
+* text=auto eol=lf
