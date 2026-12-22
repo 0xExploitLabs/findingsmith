@@ -22,7 +22,7 @@ A tester copies one sentence from the site and pastes it into their AI agent. Th
 - On the projects page it is under the list, for a tester who looks for it later.
 - A click copies the sentence. The pill says so for four seconds, in the same width, and a status line says it to a screen reader.
 - When the browser refuses the clipboard, a dialog shows the sentence, selected.
-- The address in the sentence is that of the site it was copied from, so a preview and a copy hosted elsewhere point at their own page.
+- The address in the sentence is that of the site it was copied from, so a preview and a copy hosted elsewhere point at their own page. The local version gives the public site's.
 - Pressed before the app has attached, it copies once the app has. If the browser refuses by then, the dialog opens.
 - The marks are those of Claude, Codex and Cursor, in their own colours, because people know them without a name. The tooltip names more agents. Every agent named was seen to add the server, or its documentation describes local stdio servers. A phone shows two marks, and a screen under 360px none.
 

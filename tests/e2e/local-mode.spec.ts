@@ -589,3 +589,19 @@ test("what the browser keeps lets the next page in, and nothing can read the sec
   });
   expect(kept).toEqual(["locked"]);
 });
+
+test("the setup prompt copied in the local app names the public site's page, which is there without the server", async ({
+  page,
+  context,
+  computer,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(await computer.newTab());
+  await page.getByRole("button", { name: "Copy setup prompt for any MCP agent" }).click();
+  await expect(
+    page.getByRole("button", { name: "Copied. Paste it into your agent." }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "Read https://findingsmith.0xexploitlabs.org/agent-setup/prompt.md and",
+  );
+});

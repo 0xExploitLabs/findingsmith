@@ -1,5 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { SITE_URL } from "../../brand";
+import { isLocal } from "../../data/localMode";
 import { copyText } from "../../ui/clipboard";
 import { cx, Dialog, TextArea } from "../../ui/primitives";
 import { useTooltip } from "../../ui/Tooltip";
@@ -8,6 +10,9 @@ import { setupPrompt } from "./prompt";
 
 /** How long the pill says that the sentence was copied. */
 const COPIED_FOR = 4000;
+
+/** On this computer the address would work only while the local server runs, so it is the site's. */
+const prompt = () => setupPrompt(isLocal ? SITE_URL : location.origin);
 
 const LABEL = "Copy setup prompt for any MCP agent";
 const COPIED = "Copied. Paste it into your agent.";
@@ -26,7 +31,7 @@ export function AgentSetup({ className }: { className?: string }) {
   );
 
   const copy = async () => {
-    const done = await copyText(setupPrompt(location.origin));
+    const done = await copyText(prompt());
     // An earlier press's timer would close the dialog, or take this one's word away too soon.
     clearTimeout(timer.current);
     setState(done ? "copied" : "refused");
@@ -75,7 +80,7 @@ export function AgentSetup({ className }: { className?: string }) {
             data-autofocus
             aria-label="Setup prompt"
             rows={4}
-            value={setupPrompt(location.origin)}
+            value={prompt()}
             onFocus={(e) => e.currentTarget.select()}
             className="mt-px resize-none! text-[16px] leading-6 sm:text-[14px]"
           />
