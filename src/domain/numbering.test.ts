@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFinding } from "./factories";
-import { findingRef, nextNumber, numberFindings, renumber } from "./numbering";
+import { findingRef, nextNumber, numberFindings, renumber, settleNumbers } from "./numbering";
 import type { Finding, Severity } from "./types";
 
 function finding(title: string, severity: Severity, fields: Partial<Finding> = {}): Finding {
@@ -69,5 +69,31 @@ describe("renumbering", () => {
       finding("medium", "Medium", { number: 9 }),
     ];
     expect(titles(renumber(fs))).toEqual({ critical: 1, medium: 2, low: 3 });
+  });
+});
+
+describe("storing findings beside others written meanwhile", () => {
+  const settle = (saving: Finding[], others: Finding[], last = 0, stored = new Map()) =>
+    titles(settleNumbers(saving, { others, stored, last }));
+
+  it("leaves a number nobody else has", () => {
+    const saving = [finding("new", "Low", { number: 2 })];
+    expect(settle(saving, [finding("other", "Low", { number: 1 })])).toEqual({ new: 2 });
+  });
+
+  it("gives the next free number when another finding took it first", () => {
+    const saving = [finding("new", "Low", { number: 2 }), finding("newer", "Low", { number: 3 })];
+    const others = [finding("agent's", "Low", { number: 2 })];
+    expect(settle(saving, others)).toEqual({ new: 4, newer: 3 });
+    expect(settle(saving, others, 9)).toEqual({ new: 10, newer: 3 });
+  });
+
+  it("keeps the number it was given then, though the tab still sends the old one", () => {
+    const saving = [finding("new", "Low", { number: 2 })];
+    const others = [
+      finding("agent's", "Low", { number: 2 }),
+      finding("later", "Low", { number: 4 }),
+    ];
+    expect(settle(saving, others, 0, new Map([[saving[0]?.id, 3]]))).toEqual({ new: 3 });
   });
 });

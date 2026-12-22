@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headingLines, splitSections } from "./sections";
+import { headingLines, splitSections, withSection } from "./sections";
 
 describe("splitSections", () => {
   it("splits at level-2 headings and keeps deeper headings inside", () => {
@@ -50,5 +50,40 @@ describe("headingLines", () => {
   });
   it("needs a space after the hashes and some text", () => {
     expect(headingLines("##Tight\n## \n# Title\n")).toEqual([]);
+  });
+});
+
+describe("writing one section", () => {
+  const doc =
+    "## Description\n\n\n\n## Impact\n\nOld.\n\n### Detail\n\nOlder.\n\n## References\n\n";
+
+  it("replaces what is under its heading, and nothing else", () => {
+    expect(withSection(doc, "impact", "New.\n")).toBe(
+      "## Description\n\n\n\n## Impact\n\nNew.\n\n## References\n\n",
+    );
+  });
+
+  it("fills an empty one, and the last one", () => {
+    const filled = withSection(withSection(doc, "Description", "It breaks."), "References", "- a");
+    expect(splitSections(filled).map((s) => [s.title, s.markdown])).toEqual([
+      ["Description", "It breaks."],
+      ["Impact", "Old.\n\n### Detail\n\nOlder."],
+      ["References", "- a"],
+    ]);
+  });
+
+  it("adds a section the document lacks at its end", () => {
+    expect(withSection("## Impact\n\nOld.\n", "Proof of concept", "It works.")).toBe(
+      "## Impact\n\nOld.\n\n## Proof of concept\n\nIt works.\n",
+    );
+    expect(withSection("", "Scope", "All of it.")).toBe("## Scope\n\nAll of it.\n");
+  });
+
+  it("does not take a heading inside code for the section", () => {
+    const code = "## Steps\n\n```\n## Impact\n```\n";
+    expect(splitSections(withSection(code, "Impact", "Real.")).map((s) => s.title)).toEqual([
+      "Steps",
+      "Impact",
+    ]);
   });
 });
