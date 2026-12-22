@@ -6,6 +6,9 @@ The tester edits them and downloads the PDF from that tab.
 
 ## Commands
 
+The npm package is `@0xexploitlabs/findingsmith` and its command is `findingsmith`.
+Without installing it, `npx -y @0xexploitlabs/findingsmith` stands for `findingsmith` below.
+
 | Command             | What it does                                                                               |
 | ------------------- | ------------------------------------------------------------------------------------------ |
 | `findingsmith`      | Starts the local server if it is not running and opens the app in the browser              |
