@@ -1,6 +1,6 @@
 # Findingsmith
 
-> Findingsmith is a free, open source pentest report generator by 0xExploitLabs. It runs entirely in the browser. A tester writes findings in Markdown, scores them with CVSS and downloads a typeset PDF. There is no account and no server, and report content is not uploaded.
+> Findingsmith is a free, open source pentest report generator by 0xExploitLabs. A tester writes findings in Markdown, scores them with CVSS and downloads a typeset PDF. The website runs in the browser, with no account, and does not upload report content. An npm package runs the same app on the tester's computer, where an AI agent can write the report.
 
 Findingsmith is for penetration testers who write their own reports, such as freelancers and small consultancies, and for work where client data must not leave the tester's machine. The code is licensed under MIT or Apache-2.0.
 
@@ -12,7 +12,16 @@ Findingsmith is for penetration testers who write their own reports, such as fre
 - The PDF has a cover, linked contents, an executive summary, a findings summary, the detailed findings and a severity appendix. The logo and colour are the tester's. It carries no tool name and no watermark.
 - Checks list what the report still lacks before it is sent.
 - Findings can carry a retest status.
-- Projects are stored in the browser's IndexedDB. A project can be exported to one file and imported in another browser.
+- On the website, projects are stored in the browser's IndexedDB. A project can be exported to one file and imported in another browser or in the app on the tester's computer.
+
+## With an AI agent
+
+- The npm package `@0xexploitlabs/findingsmith` has a Model Context Protocol (MCP) server for agents that can start local servers over stdio. It needs Node.js 22 or later.
+- The command an agent starts is `npx --fetch-retries=0 -y @0xexploitlabs/findingsmith@latest mcp`.
+- The tools are `create_project`, `add_finding` and `write_section`. No tool deletes anything or makes the PDF.
+- The tester watches the text arrive in a browser tab, edits it there and downloads the PDF from it.
+- These reports are files in `~/.findingsmith` on the tester's computer. They are apart from the projects on the website.
+- Findingsmith does not upload them. The agent's model receives what the agent reads and writes, so with a cloud model that text leaves the computer.
 
 ## What it does not do
 
@@ -20,7 +29,7 @@ Findingsmith is for penetration testers who write their own reports, such as fre
 - It does not export Word files.
 - It does not import scanner output from tools such as Burp Suite or Nessus.
 - It has no CVSS 4.0 calculator.
-- It has no template editor and no API.
+- It has no template editor and no web API. An AI agent uses the local MCP server instead.
 
 SysReptor, Ghostwriter, PwnDoc and Dradis are better choices for teams that need those. The comparison page says when to choose each.
 
@@ -30,6 +39,6 @@ SysReptor, Ghostwriter, PwnDoc and Dradis are better choices for teams that need
 - [Comparison](https://findingsmith.0xexploitlabs.org/compare/): Findingsmith beside SysReptor, Ghostwriter, PwnDoc, Dradis and a Word template, with sources
 - [Finding library](https://findingsmith.0xexploitlabs.org/library/): every write-up by kind of test, with severity and CWE
 - [CVSS scoring](https://findingsmith.0xexploitlabs.org/cvss/): CVSS 3.1 and 4.0 in a pentest report
-- [Questions](https://findingsmith.0xexploitlabs.org/faq/): data, offline use, export, team use and licence
+- [Questions](https://findingsmith.0xexploitlabs.org/faq/): data, AI agents, offline use, export, team use and licence
 - [Agent setup](https://findingsmith.0xexploitlabs.org/agent-setup/prompt.md): the steps an AI agent follows to add the Findingsmith MCP server, which runs on the user's computer
 - [Source code](https://github.com/0xExploitLabs/findingsmith): the repository and README
