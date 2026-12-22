@@ -40,9 +40,17 @@ const mark = (page: Page, selector: string) =>
   page.locator(selector).evaluate((el) => el.setAttribute("data-from-html", ""));
 const kept = (page: Page, selector: string) => page.locator(`${selector}[data-from-html]`);
 
-/** The bar's own theme toggle: the phone's menu, shut inside the bar, has another. */
 const barToggle = (page: Page) =>
-  page.getByRole("banner").locator("button[aria-label^='Switch to']").filter({ visible: true });
+  page.getByRole("banner").getByRole("button", { name: /^Switch to/ });
+
+/** Where the bar and everything in it stand on the screen. */
+const barBoxes = (page: Page) =>
+  page.getByRole("banner").evaluate((el) =>
+    [el, ...el.querySelectorAll("div, a, nav, button")].map((part) => {
+      const { x, y, width, height } = part.getBoundingClientRect();
+      return { part: part.textContent, x, y, width, height };
+    }),
+  );
 
 /** The landing page's code has attached to the first screen: it sets the tab's title. */
 const attached = (page: Page) =>
@@ -150,9 +158,13 @@ test("the app attaches to the HTML's page: the same elements, no errors, on a wi
       await expect(toggle.locator(".lucide-sun")).toBeVisible({ visible: scheme === "dark" });
       await expect(toggle.locator(".lucide-moon")).toBeVisible({ visible: scheme === "light" });
     }
+    await page.evaluate(() => document.fonts.ready);
+    const boxes = await barBoxes(page);
     release();
     await attached(page);
     await expect(kept(page, "h1")).toBeVisible();
+    // Nothing in the bar moves as the app takes it over.
+    expect(await barBoxes(page)).toEqual(boxes);
     // The tour's code has arrived too once the report's parts answer a press.
     const part = page.locator("#report").getByRole("button").nth(2);
     await expect(async () => {
