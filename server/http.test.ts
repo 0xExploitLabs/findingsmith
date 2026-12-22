@@ -3,10 +3,12 @@ import { type IncomingMessage, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { proofOf } from "../src/data/localProof";
 import { createFinding, createProject, newId } from "../src/domain/factories";
 import { createLocalServer, type LocalServer } from "./http";
 import { openStore, type Store } from "./store";
 
+const KEY = "the-key";
 const SECRET = "the-secret";
 const HTML = `<!doctype html><html lang="en"><head><script>var theme;</script></head><body></body></html>`;
 
@@ -33,7 +35,7 @@ beforeEach(async () => {
   server = await createLocalServer({
     store,
     appDir: app,
-    secret: SECRET,
+    identity: { key: KEY, run: "run-1", secret: SECRET },
     version: "1.2.3",
     now: () => now,
     onStop: stopped,
@@ -88,7 +90,7 @@ describe("the secret", () => {
       ? { ...JSON_TYPE, authorization }
       : JSON_TYPE;
     const body = JSON.stringify({ projectId: project.id });
-    for (const name of ["listProjects", "getProject", "deleteProject", "newTab", "stop", "ping"]) {
+    for (const name of ["listProjects", "getProject", "deleteProject", "newTab", "stop", "key"]) {
       const answer = await send(`/api/${name}`, { method: "POST", headers, body });
       expect([name, answer.status]).toEqual([name, 401]);
       expect(answer.text).not.toContain("Client");
@@ -108,11 +110,18 @@ describe("the secret", () => {
     expect(answer.status).toBe(401);
   });
 
-  it("is proved by the server without being sent", async () => {
-    const { proofOf } = await import("./secret");
+  it("is proved by the server without being sent, in an answer that is no use on another port", async () => {
     const answer = await send("/api/hello?challenge=abc");
-    expect(JSON.parse(answer.text)).toEqual({ version: "1.2.3", proof: proofOf(SECRET, "abc") });
-    expect(answer.text).not.toContain(SECRET);
+    const asked = { port, run: "run-1", challenge: "abc" };
+    const hello = JSON.parse(answer.text);
+    expect(hello).toEqual({
+      version: "1.2.3",
+      run: "run-1",
+      byKey: await proofOf(KEY, asked),
+      bySecret: await proofOf(SECRET, asked),
+    });
+    expect(hello.byKey).not.toBe(await proofOf(KEY, { ...asked, port: port + 1 }));
+    for (const known of [KEY, SECRET]) expect(answer.text).not.toContain(known);
     expect((await send("/api/hello")).status).toBe(400);
   });
 });
@@ -132,6 +141,11 @@ describe("the address a request was made to", () => {
     expect((await call("listProjects", {}, { host })).status).toBe(403);
     const session = { method: "POST", headers: { ...JSON_TYPE, host }, body: '{"code":"x"}' };
     expect((await send("/api/session", session)).status).toBe(403);
+  });
+
+  it("is one address for the page: another name of this computer leads to it", async () => {
+    const { status, headers } = await send("/faq", { headers: { host: `localhost:${port}` } });
+    expect([status, headers.location]).toEqual([302, `http://127.0.0.1:${port}/faq`]);
   });
 
   it("is this computer's own, by number or by name", async () => {
@@ -219,18 +233,22 @@ describe("what a request may hold", () => {
   });
 
   it("is limited in size, and the server goes on", async () => {
-    const huge = await call("ping", { filler: "x".repeat(17 * 1024 * 1024) }).catch(() => null);
+    const huge = await call("listAgents", { filler: "x".repeat(17 * 1024 * 1024) }).catch(
+      () => null,
+    );
     // The answer, or the connection closed before the rest was sent.
     if (huge) expect(huge.status).toBe(413);
-    expect((await call("ping")).status).toBe(200);
+    expect((await call("listAgents")).status).toBe(200);
   });
 
   it("is JSON, for a call that exists", async () => {
     const headers = { ...JSON_TYPE, authorization: `Bearer ${SECRET}` };
-    expect((await send("/api/ping", { method: "POST", headers, body: "{" })).status).toBe(400);
+    expect((await send("/api/listAgents", { method: "POST", headers, body: "{" })).status).toBe(
+      400,
+    );
     expect((await call("noSuchCall")).status).toBe(404);
     expect((await call("constructor")).status).toBe(404);
-    expect((await send("/api/ping", { headers })).status).toBe(405);
+    expect((await send("/api/listAgents", { headers })).status).toBe(405);
   });
 });
 
@@ -316,7 +334,13 @@ describe("the open stream", () => {
     await call("putProject", { project }, as);
     const id = newId();
     await call("addFinding", { projectId: project.id, id, draft: { title: "New" } }, as);
-    const section = { projectId: project.id, ref: "F-001", title: "Impact", text: "Bad.\n" };
+    const section = {
+      projectId: project.id,
+      ref: "F-001",
+      findingId: id,
+      title: "Impact",
+      text: "Bad.\n",
+    };
     await call("writeSection", section, as);
 
     const at = { projectId: project.id, project: "Live" };

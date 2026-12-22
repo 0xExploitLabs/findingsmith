@@ -1,8 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { App, loadHome } from "./App";
+import { enter } from "./data/localLink";
 import { isLocal } from "./data/localMode";
-import { enter, listen } from "./data/localServer";
+import { listen } from "./data/localServer";
 import { watchAgents } from "./state/agents";
 import { answerPresses, dropLanding, landingStays } from "./state/landing";
 import { currentRoute } from "./state/router";

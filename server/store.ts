@@ -35,6 +35,13 @@ import { revisionOf } from "./revision";
 /** Asked for something that cannot be done as asked: the caller's mistake, not the server's. */
 export class Refused extends Error {}
 
+/** Another server writes this folder now. Whoever asked finds that one, and asks it again. */
+export class Replaced extends Error {
+  constructor() {
+    super("Another Findingsmith server has taken the place of this one.");
+  }
+}
+
 function checked(id: string): string {
   if (!records.isId(id)) throw new Refused(`${JSON.stringify(id)} is not a valid ID.`);
   return id;
@@ -89,9 +96,10 @@ export type Store = Awaited<ReturnType<typeof openStore>>;
  *
  * Only one process, the local server, opens it to write. A write is on the
  * disk before its promise resolves, and the writes to one project run one
- * after another.
+ * after another. `mayWrite` is asked at the start of each turn, and throws once
+ * another process has taken over.
  */
-export async function openStore(home: string) {
+export async function openStore(home: string, mayWrite: () => Promise<void> = async () => {}) {
   const projects = join(home, "projects");
   const library = join(home, "library");
   const tmp = join(home, "tmp");
@@ -116,7 +124,7 @@ export async function openStore(home: string) {
   const queues = new Map<string, Promise<void>>();
   /** Runs `work` once every write asked for before it is done. */
   function inTurn<T>(key: string, work: () => Promise<T>): Promise<T> {
-    const run = (queues.get(key) ?? Promise.resolve()).then(work);
+    const run = (queues.get(key) ?? Promise.resolve()).then(mayWrite).then(work);
     const settled = run.then(
       () => {},
       () => {},

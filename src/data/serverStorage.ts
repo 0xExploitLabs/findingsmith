@@ -1,14 +1,14 @@
 import type { Asset, Finding, Project } from "../domain/types";
 import { blobToDataUrl, dataUrlToBlob } from "./dataUrl";
 import type { StoredAsset } from "./localApi";
-import { ask, onAnyWritten, onWritten, read, reportUnreadable } from "./localServer";
+import { ask, onceThere, onReturn } from "./localLink";
+import { onAnyWritten, onWritten, reportUnreadable } from "./localServer";
 import type { CustomEntry } from "./myLibrary";
 import { clearPending, readPending } from "./pending";
 import { type Edits, type Place, PROJECT_GONE } from "./storage";
 
-export { onReturn } from "./localServer";
 export { clearPending, stashPending } from "./pending";
-export { onAnyWritten as onListChanged, onWritten as onWrittenElsewhere };
+export { onAnyWritten as onListChanged, onReturn, onWritten as onWrittenElsewhere };
 
 /*
  * Projects as files on this computer, through the local server. The files are
@@ -54,13 +54,22 @@ export async function finishPending(): Promise<void> {
   }
 }
 
-/** Once, as soon as the server lets this tab in and before anything is read, so that what is read has it. */
+/**
+ * Done when the page opens, and each time the server is back. What is read
+ * waits for it, so that it has every edit that was kept: a screen may have been
+ * left, and its edits with it, while the server was away.
+ */
 let finished: Promise<void> | undefined;
-const get: typeof read = async (name, what) => {
-  finished ??= read("ping", {}).then(finishPending);
-  await finished;
-  return read(name, what);
-};
+onReturn(() => {
+  // After the open project has kept its latest edits, which it does as it hears the same.
+  finished = Promise.resolve().then(finishPending);
+});
+const get: typeof ask = (name, what) =>
+  onceThere(async () => {
+    finished ??= finishPending();
+    await finished;
+    return ask(name, what);
+  });
 
 export async function listProjects(): Promise<Project[]> {
   const { projects, unreadable } = await get("listProjects", {});
