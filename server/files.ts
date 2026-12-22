@@ -25,6 +25,26 @@ export async function makeFolder(path: string): Promise<void> {
   await mkdir(path, { recursive: true, mode: FOLDER });
 }
 
+/**
+ * Does something to a file. On Windows another program, such as a virus
+ * scanner, may hold the file for a moment: it is tried again for half a second.
+ */
+async function onceLetGo<T>(work: () => Promise<T>): Promise<T> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await work();
+    } catch (error) {
+      const held = process.platform === "win32" && isCode(error, "EPERM", "EACCES", "EBUSY");
+      if (!held || tries === 10) throw error;
+      await pause(tries * 10);
+    }
+  }
+}
+
+/** Deletes a file or a folder, whether or not it is there. */
+export const remove = (path: string): Promise<void> =>
+  onceLetGo(() => rm(path, { recursive: true, force: true }));
+
 /** Makes the names in a folder last through a power cut. Windows has no way to ask for it. */
 export async function syncFolder(path: string): Promise<void> {
   if (process.platform === "win32") return;
@@ -36,18 +56,9 @@ export async function syncFolder(path: string): Promise<void> {
   }
 }
 
-/** Renames over what is there. On Windows a virus scanner may hold a file for a moment: it is asked again. */
+/** Renames over what is there. */
 export async function moveInto(from: string, to: string): Promise<void> {
-  for (let tries = 1; ; tries++) {
-    try {
-      await rename(from, to);
-      break;
-    } catch (error) {
-      const held = process.platform === "win32" && isCode(error, "EPERM", "EACCES", "EBUSY");
-      if (!held || tries === 10) throw error;
-      await pause(tries * 10);
-    }
-  }
+  await onceLetGo(() => rename(from, to));
   await syncFolder(dirname(to));
 }
 
@@ -55,7 +66,7 @@ export async function moveInto(from: string, to: string): Promise<void> {
 export async function writeNew(path: string, text: string): Promise<void> {
   let file: FileHandle | undefined;
   try {
-    file = await open(path, "wx", FILE);
+    file = await onceLetGo(() => open(path, "wx", FILE));
     await file.writeFile(text);
     await file.sync();
   } finally {
@@ -73,7 +84,7 @@ export async function writeWhole(path: string, text: string, tmp: string): Promi
     await writeNew(unfinished, text);
     await moveInto(unfinished, path);
   } catch (error) {
-    await rm(unfinished, { force: true }).catch(() => {});
+    await remove(unfinished).catch(() => {});
     throw error;
   }
 }
@@ -82,7 +93,7 @@ export async function writeWhole(path: string, text: string, tmp: string): Promi
 export async function readRecord<T>(path: string, shape: z.ZodType<T>): Promise<T | undefined> {
   let text: string;
   try {
-    text = await readFile(path, "utf8");
+    text = await onceLetGo(() => readFile(path, "utf8"));
   } catch (error) {
     if (isMissing(error)) return undefined;
     throw new Unreadable(path);

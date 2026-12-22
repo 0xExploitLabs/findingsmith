@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { open, readFile, rm, stat } from "node:fs/promises";
+import { open, readFile, stat } from "node:fs/promises";
 import { Agent, type IncomingMessage, type OutgoingHttpHeaders, request } from "node:http";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -15,7 +15,7 @@ import {
   type LocalCall,
 } from "../src/data/localApi";
 import { newChallenge, proofOf } from "../src/data/localProof";
-import { isCode, makeFolder, readRecord, Unreadable, writeNew, writeWhole } from "./files";
+import { isCode, makeFolder, readRecord, remove, Unreadable, writeNew, writeWhole } from "./files";
 import { same } from "./secret";
 
 /*
@@ -222,7 +222,7 @@ export async function whileStarting<T>(
     } catch (error) {
       if (!isCode(error, "EEXIST")) {
         // Made and not written, on a full disk: it would hold up the next start.
-        if ((await holds()) === "") await rm(path, { force: true });
+        if ((await holds()) === "") await remove(path);
         throw error;
       }
       const age = await stat(path).then(
@@ -230,7 +230,7 @@ export async function whileStarting<T>(
         () => 0,
       );
       const pid = Number.parseInt(await holds(), 10);
-      if (age > START || (pid && !isAlive(pid))) await rm(path, { force: true });
+      if (age > START || (pid && !isAlive(pid))) await remove(path);
       else await pause(50);
     }
   }
@@ -238,7 +238,7 @@ export async function whileStarting<T>(
   try {
     return await work(stillMine);
   } finally {
-    if (await stillMine()) await rm(path, { force: true });
+    if (await stillMine()) await remove(path);
   }
 }
 
