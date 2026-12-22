@@ -40,6 +40,36 @@ export function numberFindings(findings: Finding[]): Finding[] {
 }
 
 /**
+ * Findings about to be stored beside the project's `others`, each with a
+ * number of its own. One whose number another finding took in the meantime
+ * goes back to the number it is `stored` with, or gets the next free one.
+ */
+export function settleNumbers(
+  saving: Finding[],
+  {
+    others,
+    stored,
+    last,
+  }: { others: Finding[]; stored: ReadonlyMap<string, number>; last: number },
+): Finding[] {
+  const taken = new Set(others.map((f) => f.number));
+  const claim = (number = 0) => {
+    if (number < 1 || taken.has(number)) return false;
+    taken.add(number);
+    return true;
+  };
+  const clashing = new Set(saving.filter((f) => !claim(f.number)));
+  return saving.map((f) => {
+    if (!clashing.has(f)) return f;
+    const before = stored.get(f.id);
+    if (before && claim(before)) return { ...f, number: before };
+    const number = Math.max(last, ...taken) + 1;
+    taken.add(number);
+    return { ...f, number };
+  });
+}
+
+/**
  * Numbers the findings 1 to n in severity order, closing the gaps deletions
  * left. Findings whose number does not change are returned as they were.
  */

@@ -77,6 +77,23 @@ export function headingLines(markdown: string): HeadingLine[] {
 }
 
 /**
+ * The document with `text` as the section under the `##` heading `title`: in
+ * place of what the section held, or in a new section at the end.
+ */
+export function withSection(markdown: string, title: string, text: string): string {
+  const heads = headingLines(markdown);
+  const at = heads.findIndex((h) => h.title.toLowerCase() === title.toLowerCase());
+  const head = heads[at];
+  if (!head) {
+    const before = markdown.trimEnd();
+    return `${before ? `${before}\n\n` : ""}## ${title}\n\n${text.trim()}\n`;
+  }
+  const lines = markdown.split("\n");
+  const rest = lines.slice(heads[at + 1]?.line ?? lines.length);
+  return [...lines.slice(0, head.line + 1), "", text.trim(), "", ...rest].join("\n");
+}
+
+/**
  * Every line of a document outside fenced code, with the title of the `##`
  * section it is in ("" before the first heading). Headings are left out.
  */

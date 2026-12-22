@@ -1,0 +1,90 @@
+import type { Asset, Finding, Project } from "../domain/types";
+import type { CustomEntry } from "./myLibrary";
+
+/*
+ * What the local server (server/) answers, to the app in a tab and to
+ * `findingsmith mcp`. Each call is `POST /api/<name>` with its argument as
+ * JSON, and needs the secret in an `Authorization: Bearer` header. Three
+ * addresses stand apart:
+ *
+ * - `GET /api/events` keeps an open stream of `LocalEvent`s, a line of JSON
+ *   each, and tells the server that a tab or an agent is there.
+ * - `POST /api/session` gives the secret for a one-time code.
+ * - `GET /api/hello` proves that the server knows the secret, without either
+ *   side sending it.
+ */
+
+/** Set by the local server on the <html> of the page it serves: the app keeps its projects there. */
+export const LOCAL_MARK = "data-local";
+
+/** Names the tab a write comes from, so that tab is not told of its own write. */
+export const TAB_HEADER = "x-findingsmith-tab";
+
+/** An image as a project file holds it: its bytes as a data URL. */
+export interface StoredAsset extends Omit<Asset, "blob"> {
+  data: string;
+}
+
+/** What an agent says of a new finding. The rest is the server's: its number, its place, its dates. */
+export type FindingDraft = Partial<
+  Pick<
+    Finding,
+    "title" | "cvss" | "manualSeverity" | "cwe" | "cve" | "assets" | "properties" | "body"
+  >
+>;
+
+export interface AddedFinding {
+  finding: Finding;
+  /** Changes whenever what an agent can read or write of the finding does. */
+  revision: string;
+  project: Pick<Project, "name" | "idPrefix">;
+}
+
+export interface LocalApi {
+  /** `unreadable` names files that were left as they are because they could not be read. */
+  listProjects(ask: object): { projects: Project[]; unreadable: string[] };
+  getProject(ask: { projectId: string }): { project: Project | null };
+  putProject(ask: { project: Project }): object;
+  putProjectBundle(ask: { project: Project; findings: Finding[]; assets: StoredAsset[] }): object;
+  saveEdits(ask: {
+    projectId: string;
+    project: Project | null;
+    findings: Finding[];
+    /** Leaves out records that were deleted, or stored later than these. */
+    onlyNewer?: boolean;
+  }): { kept: boolean };
+  renameProject(ask: { projectId: string; name: string }): { kept: boolean };
+  deleteProject(ask: { projectId: string }): object;
+  listFindings(ask: { projectId: string }): { findings: Finding[]; unreadable: string[] };
+  deleteFindings(ask: { projectId: string; ids: string[] }): object;
+  getAsset(ask: { id: string }): { asset: StoredAsset | null };
+  listAssets(ask: { projectId: string }): { assets: StoredAsset[] };
+  putAsset(ask: { asset: StoredAsset }): { kept: boolean };
+  listLibraryEntries(ask: object): { entries: CustomEntry[]; unreadable: string[] };
+  putLibraryEntries(ask: { entries: CustomEntry[] }): object;
+  deleteLibraryEntry(ask: { id: string }): object;
+
+  /**
+   * Adds an agent's finding with the next free number. The agent's process
+   * picks `id`, so asking again after a lost answer adds nothing twice.
+   */
+  addFinding(ask: { projectId: string; id: string; draft: FindingDraft }): {
+    added: AddedFinding | null;
+  };
+  /** A one-time code for opening a tab; none when `unlessOpen` and a tab is open, or on its way. */
+  newTab(ask: { unlessOpen: boolean }): { code: string | null };
+  /** Answers when the server is there and the secret is right. */
+  ping(ask: object): object;
+  /** Finishes the writes under way, then exits. */
+  stop(ask: object): object;
+}
+
+export type LocalCall = keyof LocalApi;
+export type Ask<K extends LocalCall> = Parameters<LocalApi[K]>[0];
+export type Answer<K extends LocalCall> = ReturnType<LocalApi[K]>;
+
+export type LocalEvent =
+  /** The first line of every stream. */
+  | { kind: "connected"; version: string }
+  /** Something was written to a project, or it was deleted. `by` is the tab that did, null for an agent. */
+  | { kind: "written"; projectId: string; by: string | null };

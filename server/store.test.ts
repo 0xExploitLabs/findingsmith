@@ -1,0 +1,272 @@
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createFinding, createProject, newId } from "../src/domain/factories";
+import type { Finding, Project } from "../src/domain/types";
+import { openStore, type Store } from "./store";
+
+let home: string;
+let store: Store;
+
+beforeEach(async () => {
+  home = await mkdtemp(join(tmpdir(), "findingsmith-store-"));
+  store = await openStore(home);
+});
+afterEach(() => rm(home, { recursive: true, force: true }));
+
+const projectFile = (p: Project) => join(home, "projects", p.id, "project.json");
+const findingFile = (f: Finding) => join(home, "projects", f.projectId, "findings", `${f.id}.json`);
+
+async function projectWith(...titles: string[]) {
+  const project = createProject("Acme");
+  const findings = titles.map((title, i) => ({
+    ...createFinding(project.id, { order: i, number: i + 1 }),
+    title,
+  }));
+  await store.putProjectBundle(project, findings, []);
+  return { project, findings };
+}
+
+const titlesOf = async (id: string) => (await store.listFindings(id)).findings.map((f) => f.title);
+
+describe("what is stored", () => {
+  it("is there for the next server that opens the folder", async () => {
+    const { project } = await projectWith("One", "Two");
+    const next = await openStore(home);
+    expect((await next.listProjects()).projects).toEqual([project]);
+    expect((await next.listFindings(project.id)).findings.map((f) => f.title)).toEqual([
+      "One",
+      "Two",
+    ]);
+  });
+
+  it.skipIf(process.platform === "win32")("can be read by its owner only", async () => {
+    const { project, findings } = await projectWith("One");
+    const mode = async (path: string) => (await stat(path)).mode & 0o777;
+    expect(await mode(projectFile(project))).toBe(0o600);
+    expect(await mode(findingFile(findings[0] as Finding))).toBe(0o600);
+    expect(await mode(join(home, "projects"))).toBe(0o700);
+    expect(await mode(join(home, "projects", project.id))).toBe(0o700);
+    expect(await mode(join(home, "projects", project.id, "findings"))).toBe(0o700);
+  });
+
+  it("leaves nothing half-written behind, and what a crash left is cleared", async () => {
+    await projectWith("One");
+    expect(await readdir(join(home, "tmp"))).toEqual([]);
+    await writeFile(join(home, "tmp", "cut-off"), "{");
+    await openStore(home);
+    expect(await readdir(join(home, "tmp"))).toEqual([]);
+  });
+});
+
+describe("an ID that is not a UUID", () => {
+  const ids = ["../../etc", "..", "", "a/b", "A0000000-0000-4000-8000-000000000000", "x\0"];
+
+  it.each(ids)("%j is refused before it reaches a path", async (id) => {
+    const project = { ...createProject("Out"), id };
+    await expect(store.getProject(id)).rejects.toThrow("not a valid ID");
+    await expect(store.putProject(project)).rejects.toThrow("not a valid ID");
+    await expect(store.deleteProject(id)).rejects.toThrow("not a valid ID");
+    await expect(store.listFindings(id)).rejects.toThrow("not a valid ID");
+    await expect(store.getAsset(id)).rejects.toThrow("not a valid ID");
+    await expect(store.deleteLibraryEntry(id)).rejects.toThrow("not a valid ID");
+  });
+
+  it("is refused inside a project too, with nothing written", async () => {
+    const { project } = await projectWith("One");
+    const bad = { ...createFinding(project.id), id: "../project", title: "Out" };
+    await expect(
+      store.saveEdits({ projectId: project.id, project: null, findings: [bad] }),
+    ).rejects.toThrow("not a valid ID");
+    await expect(store.deleteFindings(project.id, ["../project"])).rejects.toThrow(
+      "not a valid ID",
+    );
+    expect(await store.getProject(project.id)).toEqual(project);
+  });
+});
+
+describe("a file that cannot be read", () => {
+  it("is reported, and neither overwritten nor in the way of the others", async () => {
+    const { project, findings } = await projectWith("Broken", "Fine");
+    const broken = findings[0] as Finding;
+    await writeFile(findingFile(broken), '{"id": "cut o');
+
+    const { findings: read, unreadable } = await store.listFindings(project.id);
+    expect(read.map((f) => f.title)).toEqual(["Fine"]);
+    expect(unreadable).toEqual([findingFile(broken)]);
+
+    const edits = { projectId: project.id, project: null, findings: [broken] };
+    await expect(store.saveEdits(edits)).rejects.toThrow("could not be read");
+    expect(await readFile(findingFile(broken), "utf8")).toBe('{"id": "cut o');
+  });
+
+  it("is a project's own too: listed as unreadable, never as deleted or new", async () => {
+    const { project } = await projectWith("One");
+    await writeFile(projectFile(project), "[]");
+    expect(await store.listProjects()).toEqual({
+      projects: [],
+      unreadable: [projectFile(project)],
+    });
+    await expect(store.getProject(project.id)).rejects.toThrow("could not be read");
+    await expect(store.putProject(project)).rejects.toThrow("could not be read");
+    await expect(store.renameProject(project.id, "New")).rejects.toThrow("could not be read");
+    expect(await readFile(projectFile(project), "utf8")).toBe("[]");
+  });
+
+  it("is also one that holds another record than its name says", async () => {
+    const { project, findings } = await projectWith("One");
+    const copy = join(home, "projects", project.id, "findings", `${newId()}.json`);
+    await writeFile(copy, JSON.stringify(findings[0]));
+    expect((await store.listFindings(project.id)).unreadable).toEqual([copy]);
+  });
+
+  it("is not a stray file, which is left out", async () => {
+    const { project } = await projectWith("One");
+    await writeFile(join(home, "projects", project.id, "findings", ".DS_Store"), "");
+    await mkdir(join(home, "projects", "notes"));
+    expect((await store.listFindings(project.id)).unreadable).toEqual([]);
+    expect((await store.listProjects()).unreadable).toEqual([]);
+  });
+});
+
+describe("a write that fails", () => {
+  it.skipIf(process.platform === "win32")("leaves the file as it was", async () => {
+    const { project, findings } = await projectWith("Before");
+    // A folder where the temporary file would go: nothing can be written there.
+    await rm(join(home, "tmp"), { recursive: true });
+    await writeFile(join(home, "tmp"), "");
+    const after = { ...(findings[0] as Finding), title: "After" };
+    await expect(
+      store.saveEdits({ projectId: project.id, project: null, findings: [after] }),
+    ).rejects.toThrow();
+    expect(await titlesOf(project.id)).toEqual(["Before"]);
+  });
+});
+
+describe("edits", () => {
+  it("are written only while the project exists", async () => {
+    const project = createProject("Gone");
+    const finding = createFinding(project.id);
+    const edits = { projectId: project.id, project, findings: [finding] };
+    expect(await store.saveEdits(edits)).toEqual({ kept: false, changed: false });
+    expect(await store.listProjects()).toEqual({ projects: [], unreadable: [] });
+  });
+
+  it("do not reach another project", async () => {
+    const { project } = await projectWith("One");
+    const { findings } = await projectWith("Other's");
+    const edits = { projectId: project.id, project: null, findings };
+    await expect(store.saveEdits(edits)).rejects.toThrow("another project");
+  });
+
+  it("replayed from a closed tab leave deleted findings deleted and later edits in place", async () => {
+    const { project, findings } = await projectWith("Deleted", "Edited since", "Cut off");
+    const [deleted, edited, cutOff] = findings as [Finding, Finding, Finding];
+    const at = (f: Finding, title: string, second: number) => ({
+      ...f,
+      title,
+      updatedAt: new Date(Date.parse(f.updatedAt) + second * 1000).toISOString(),
+    });
+    await store.deleteFindings(project.id, [deleted.id]);
+    await store.saveEdits({
+      projectId: project.id,
+      project: null,
+      findings: [at(edited, "Newest", 20)],
+    });
+    await store.saveEdits({
+      projectId: project.id,
+      project: null,
+      findings: [at(deleted, "Back", 10), at(edited, "Older", 10), at(cutOff, "Typed", 10)],
+      onlyNewer: true,
+    });
+    expect(await titlesOf(project.id)).toEqual(["Newest", "Typed"]);
+  });
+});
+
+describe("a finding from an agent", () => {
+  it("gets the next number and place, and is added once though asked twice", async () => {
+    const { project } = await projectWith("One");
+    const id = newId();
+    const first = await store.addFinding(project.id, id, { title: "Agent's" });
+    expect(first?.finding).toMatchObject({ id, number: 2, order: 1, title: "Agent's" });
+    const again = await store.addFinding(project.id, id, { title: "Agent's" });
+    expect(again).toEqual(first);
+    expect(await titlesOf(project.id)).toEqual(["One", "Agent's"]);
+  });
+
+  it("is not added to a project that is not there", async () => {
+    expect(await store.addFinding(newId(), newId(), { title: "Lost" })).toBeNull();
+  });
+
+  it("never gets the ID of a finding just deleted", async () => {
+    const { project, findings } = await projectWith("One", "Two");
+    await store.deleteFindings(project.id, [(findings[1] as Finding).id]);
+    const added = await store.addFinding(project.id, newId(), { title: "Three" });
+    expect(added?.finding.number).toBe(3);
+  });
+
+  it("has an ID of its own when many arrive at once, among edits from a tab", async () => {
+    const { project, findings } = await projectWith("One");
+    const tab = findings[0] as Finding;
+    await Promise.all(
+      Array.from({ length: 20 }, (_, i) => [
+        store.addFinding(project.id, newId(), { title: `Agent ${i}` }),
+        store.saveEdits({
+          projectId: project.id,
+          project,
+          findings: [{ ...tab, title: `Typed ${i}` }],
+        }),
+      ]).flat(),
+    );
+    const { findings: all } = await store.listFindings(project.id);
+    expect(all).toHaveLength(21);
+    expect(new Set(all.map((f) => f.number)).size).toBe(21);
+    expect(all[0]?.title).toBe("Typed 19");
+  });
+
+  it("keeps its ID when a tab adds one with the same number a moment later", async () => {
+    const { project } = await projectWith("One");
+    const agents = await store.addFinding(project.id, newId(), { title: "Agent's" });
+    const tabs = { ...createFinding(project.id, { order: 1, number: 2 }), title: "Tab's" };
+    const saved = await store.saveEdits({ projectId: project.id, project: null, findings: [tabs] });
+    // The tab is told, since it is shown with another ID than it was given.
+    expect(saved).toEqual({ kept: true, changed: true });
+    const { findings: all } = await store.listFindings(project.id);
+    expect(all.find((f) => f.id === agents?.finding.id)?.number).toBe(2);
+    expect(all.find((f) => f.id === tabs.id)?.number).toBe(3);
+  });
+
+  it("has a revision that follows what an agent can change, not the tester's own notes", async () => {
+    const { project } = await projectWith();
+    const added = await store.addFinding(project.id, newId(), { title: "Agent's" });
+    if (!added) throw new Error("not added");
+    const { revisionOf } = await import("./revision");
+    expect(revisionOf({ ...added.finding, notes: "Mine", order: 4 })).toBe(added.revision);
+    expect(revisionOf({ ...added.finding, body: "Edited" })).not.toBe(added.revision);
+  });
+});
+
+describe("a deleted project", () => {
+  it("takes its findings and images with it, and stays deleted", async () => {
+    const { project, findings } = await projectWith("One");
+    const asset = {
+      id: newId(),
+      projectId: project.id,
+      name: "shot",
+      type: "image/png",
+      width: 1,
+      height: 1,
+      createdAt: project.createdAt,
+      data: "data:image/png;base64,AAAA",
+    };
+    expect(await store.putAsset(asset)).toBe(true);
+    expect(await store.getAsset(asset.id)).toEqual(asset);
+    await store.deleteProject(project.id);
+    expect(await store.getAsset(asset.id)).toBeNull();
+    expect(await store.putAsset(asset)).toBe(false);
+    expect(await store.renameProject(project.id, "Back")).toBe(false);
+    await store.saveEdits({ projectId: project.id, project, findings });
+    expect(await readdir(join(home, "projects"))).toEqual([]);
+  });
+});

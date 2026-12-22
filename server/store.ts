@@ -1,0 +1,345 @@
+import { randomUUID } from "node:crypto";
+import { rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import type { AddedFinding, Answer, Ask, FindingDraft, StoredAsset } from "../src/data/localApi";
+import type { CustomEntry } from "../src/data/myLibrary";
+import { createFinding } from "../src/domain/factories";
+import { nextNumber, numberFindings, settleNumbers } from "../src/domain/numbering";
+import type { Finding, Project } from "../src/domain/types";
+import {
+  isMissing,
+  makeFolder,
+  moveInto,
+  namesIn,
+  readFolder,
+  readRecord,
+  syncFolder,
+  Unreadable,
+  writeNew,
+  writeWhole,
+} from "./files";
+import * as records from "./records";
+import { revisionOf } from "./revision";
+
+/** Asked for something that cannot be done as asked: the caller's mistake, not the server's. */
+export class Refused extends Error {}
+
+function checked(id: string): string {
+  if (!records.isId(id)) throw new Refused(`${JSON.stringify(id)} is not a valid ID.`);
+  return id;
+}
+
+const newest = (a: { updatedAt: string }, b: { updatedAt: string }) =>
+  b.updatedAt.localeCompare(a.updatedAt);
+
+export type Store = Awaited<ReturnType<typeof openStore>>;
+
+/**
+ * The projects in the data folder, which hold the only copy:
+ *
+ *     projects/<project>/project.json
+ *     projects/<project>/findings/<finding>.json
+ *     projects/<project>/assets/<image>.json
+ *     library/<entry>.json
+ *     tmp/                       what is being written or deleted
+ *
+ * Only one process, the local server, opens it to write. A write is on the
+ * disk before its promise resolves, and the writes to one project run one
+ * after another.
+ */
+export async function openStore(home: string) {
+  const projects = join(home, "projects");
+  const library = join(home, "library");
+  const tmp = join(home, "tmp");
+
+  // Whatever is in there, a crash cut off.
+  await rm(tmp, { recursive: true, force: true });
+  for (const folder of [home, projects, library, tmp]) await makeFolder(folder);
+
+  const folderOf = (projectId: string) => join(projects, checked(projectId));
+  const projectFile = (id: string) => join(folderOf(id), "project.json");
+  const findingsFolder = (projectId: string) => join(folderOf(projectId), "findings");
+  const findingFile = (f: Pick<Finding, "id" | "projectId">) =>
+    join(findingsFolder(f.projectId), `${checked(f.id)}.json`);
+  const assetsFolder = (projectId: string) => join(folderOf(projectId), "assets");
+  const libraryFile = (id: string) => join(library, `${checked(id)}.json`);
+
+  const write = (path: string, record: object) => writeWhole(path, JSON.stringify(record), tmp);
+
+  /** The last write asked for of each project, settled or not. */
+  const queues = new Map<string, Promise<void>>();
+  /** Runs `work` once every write asked for before it is done. */
+  function inTurn<T>(key: string, work: () => Promise<T>): Promise<T> {
+    const run = (queues.get(key) ?? Promise.resolve()).then(work);
+    const settled = run.then(
+      () => {},
+      () => {},
+    );
+    queues.set(key, settled);
+    void settled.then(() => {
+      if (queues.get(key) === settled) queues.delete(key);
+    });
+    return run;
+  }
+
+  /** Takes a file or a folder out of the way in one step, then deletes it. */
+  async function discard(path: string): Promise<void> {
+    const gone = join(tmp, randomUUID());
+    try {
+      await moveInto(path, gone);
+    } catch (error) {
+      if (isMissing(error)) return;
+      throw error;
+    }
+    await syncFolder(dirname(path));
+    await rm(gone, { recursive: true, force: true });
+  }
+
+  async function readProject(id: string): Promise<Project | undefined> {
+    const project = await readRecord(projectFile(id), records.project);
+    if (project && project.id !== id) throw new Unreadable(projectFile(id));
+    return project;
+  }
+
+  /** A project's findings, oldest first. Only in the project's turn: it writes the numbers that were missing. */
+  async function readFindings(projectId: string) {
+    const { records: stored, unreadable } = await readFolder(
+      findingsFolder(projectId),
+      records.finding,
+      (f) => f.projectId === projectId,
+    );
+    stored.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const findings = numberFindings(stored);
+    for (const [i, f] of findings.entries()) if (f !== stored[i]) await write(findingFile(f), f);
+    return { findings, unreadable };
+  }
+
+  /** Puts a whole new project in place in one step. */
+  async function create(project: Project, findings: Finding[], assets: StoredAsset[]) {
+    const folder = join(tmp, randomUUID());
+    const parts: [string, { id: string; projectId: string }[]][] = [
+      [join(folder, "findings"), findings],
+      [join(folder, "assets"), assets],
+    ];
+    try {
+      await makeFolder(folder);
+      await writeNew(join(folder, "project.json"), JSON.stringify(project));
+      for (const [part, all] of parts) {
+        await makeFolder(part);
+        for (const record of all) {
+          if (record.projectId !== project.id) throw new Refused("It is part of another project.");
+          await writeNew(join(part, `${checked(record.id)}.json`), JSON.stringify(record));
+        }
+        await syncFolder(part);
+      }
+      await syncFolder(folder);
+      await moveInto(folder, folderOf(project.id));
+    } catch (error) {
+      await rm(folder, { recursive: true, force: true }).catch(() => {});
+      throw error;
+    }
+  }
+
+  return {
+    async listProjects(): Promise<Answer<"listProjects">> {
+      const found: Project[] = [];
+      const unreadable: string[] = [];
+      for (const id of (await namesIn(projects)).filter(records.isId)) {
+        try {
+          const project = await readProject(id);
+          if (project) found.push(project);
+        } catch (error) {
+          if (!(error instanceof Unreadable)) throw error;
+          unreadable.push(error.path);
+        }
+      }
+      return { projects: found.sort(newest), unreadable };
+    },
+
+    async getProject(id: string): Promise<Project | undefined> {
+      return readProject(id);
+    },
+
+    async putProject(project: Project): Promise<void> {
+      const path = projectFile(project.id);
+      await inTurn(project.id, async () => {
+        if (await readProject(project.id)) await write(path, project);
+        else await create(project, [], []);
+      });
+    },
+
+    async putProjectBundle(
+      project: Project,
+      findings: Finding[],
+      assets: StoredAsset[],
+    ): Promise<void> {
+      checked(project.id);
+      await inTurn(project.id, async () => {
+        if (await readProject(project.id)) throw new Refused("This project is already stored.");
+        await create(project, findings, assets);
+      });
+    },
+
+    /** `changed` says that a finding was stored with another number than it came with. */
+    async saveEdits({
+      projectId,
+      project,
+      findings,
+      onlyNewer,
+    }: Ask<"saveEdits">): Promise<{ kept: boolean; changed: boolean }> {
+      checked(projectId);
+      for (const f of findings) checked(f.id);
+      if ([project?.id, ...findings.map((f) => f.projectId)].some((id) => id && id !== projectId)) {
+        throw new Refused("An edit is of another project.");
+      }
+      return inTurn(projectId, async () => {
+        const before = await readProject(projectId);
+        if (!before) return { kept: false, changed: false };
+        const { findings: stored, unreadable } = await readFindings(projectId);
+        const blocked = findings.map(findingFile).find((path) => unreadable.includes(path));
+        if (blocked) throw new Unreadable(blocked);
+
+        const known = new Map(stored.map((f) => [f.id, f]));
+        const isNewer = (edit: { updatedAt: string }, over?: { updatedAt: string }) =>
+          !onlyNewer || (!!over && edit.updatedAt >= over.updatedAt);
+        const next = project && isNewer(project, before) ? project : null;
+        const saving = findings.filter((f) => isNewer(f, known.get(f.id)));
+        const ids = new Set(saving.map((f) => f.id));
+        const settled = settleNumbers(saving, {
+          others: stored.filter((f) => !ids.has(f.id)),
+          stored: new Map(stored.map((f) => [f.id, f.number])),
+          last: (next ?? before).lastNumber,
+        });
+        for (const f of settled) await write(findingFile(f), f);
+        if (next) await write(projectFile(projectId), next);
+        return { kept: true, changed: settled.some((f, i) => f !== saving[i]) };
+      });
+    },
+
+    async renameProject(id: string, name: string): Promise<boolean> {
+      checked(id);
+      return inTurn(id, async () => {
+        const project = await readProject(id);
+        if (!project) return false;
+        await write(projectFile(id), { ...project, name, updatedAt: new Date().toISOString() });
+        return true;
+      });
+    },
+
+    async deleteProject(id: string): Promise<void> {
+      const folder = folderOf(id);
+      await inTurn(id, () => discard(folder));
+    },
+
+    async listFindings(projectId: string): Promise<Answer<"listFindings">> {
+      checked(projectId);
+      const { findings, unreadable } = await inTurn(projectId, () => readFindings(projectId));
+      return { findings: findings.sort((a, b) => a.order - b.order), unreadable };
+    },
+
+    async deleteFindings(projectId: string, ids: string[]): Promise<void> {
+      checked(projectId);
+      for (const id of ids) checked(id);
+      await inTurn(projectId, async () => {
+        const project = await readProject(projectId);
+        if (!project) return;
+        const { findings } = await readFindings(projectId);
+        const gone = findings.filter((f) => ids.includes(f.id));
+        // First, so that no finding added from here on gets an ID the client may have seen.
+        const lastNumber = nextNumber(gone, project.lastNumber) - 1;
+        if (lastNumber !== project.lastNumber) {
+          await write(projectFile(projectId), { ...project, lastNumber });
+        }
+        for (const f of gone) await discard(findingFile(f));
+      });
+    },
+
+    /** Null when there is no such project. The same `id` again adds nothing, and answers the same. */
+    async addFinding(
+      projectId: string,
+      id: string,
+      draft: FindingDraft,
+    ): Promise<AddedFinding | null> {
+      checked(projectId);
+      checked(id);
+      return inTurn(projectId, async () => {
+        const project = await readProject(projectId);
+        if (!project) return null;
+        const { findings } = await readFindings(projectId);
+        const already = findings.find((f) => f.id === id);
+        const finding: Finding = already ?? {
+          ...createFinding(projectId, {
+            order: findings.reduce((max, f) => Math.max(max, f.order), -1) + 1,
+            number: nextNumber(findings, project.lastNumber),
+          }),
+          ...draft,
+          id,
+        };
+        if (!already) {
+          await write(findingFile(finding), finding);
+          await write(projectFile(projectId), { ...project, updatedAt: finding.updatedAt });
+        }
+        const { name, idPrefix } = project;
+        return { finding, revision: revisionOf(finding), project: { name, idPrefix } };
+      });
+    },
+
+    /** An image is asked for by its own ID alone: a write-up does not say which project it is in. */
+    async getAsset(id: string): Promise<StoredAsset | null> {
+      checked(id);
+      for (const projectId of (await namesIn(projects)).filter(records.isId)) {
+        const path = join(assetsFolder(projectId), `${id}.json`);
+        const asset = await readRecord(path, records.asset);
+        if (asset) return asset;
+      }
+      return null;
+    },
+
+    async listAssets(projectId: string): Promise<StoredAsset[]> {
+      const { records: assets, unreadable } = await readFolder(
+        assetsFolder(projectId),
+        records.asset,
+      );
+      // Asked for by an export: a file without one of its images could pass for a backup.
+      if (unreadable[0]) throw new Unreadable(unreadable[0]);
+      return assets;
+    },
+
+    async putAsset(asset: StoredAsset): Promise<boolean> {
+      const path = join(assetsFolder(asset.projectId), `${checked(asset.id)}.json`);
+      return inTurn(asset.projectId, async () => {
+        if (!(await readProject(asset.projectId))) return false;
+        await write(path, asset);
+        return true;
+      });
+    },
+
+    async listLibraryEntries(): Promise<Answer<"listLibraryEntries">> {
+      const { records: entries, unreadable } = await readFolder(library, records.libraryEntry);
+      return { entries: entries.sort(newest), unreadable };
+    },
+
+    async putLibraryEntries(entries: CustomEntry[]): Promise<void> {
+      for (const e of entries) checked(e.id);
+      await inTurn("library", async () => {
+        for (const e of entries) {
+          // Throws when what is there cannot be read.
+          await readRecord(libraryFile(e.id), records.libraryEntry);
+          await write(libraryFile(e.id), e);
+        }
+      });
+    },
+
+    async deleteLibraryEntry(id: string): Promise<void> {
+      const path = libraryFile(id);
+      await inTurn("library", async () => {
+        if (await readRecord(path, records.libraryEntry)) await discard(path);
+      });
+    },
+
+    /** Resolves once every write asked for so far is done. */
+    async settled(): Promise<void> {
+      await Promise.all(queues.values());
+    },
+  };
+}
