@@ -428,32 +428,41 @@ test("a card shows its pixel corner under the pointer", async ({ page }) => {
   await expect(pixel).toHaveCSS("opacity", "1");
 });
 
+/** How many of the cloud's pixels are inked inside each box of the hero's words, and in all; and its picture. */
+function cloud(page: Page) {
+  return page.evaluate(() => {
+    const canvas = document.querySelector("canvas");
+    const ctx = canvas?.getContext("2d");
+    const words = document.querySelector(".hero-words");
+    if (!canvas || !ctx || !words) throw new Error("no hero");
+    const field = canvas.getBoundingClientRect();
+    const scale = canvas.width / field.width;
+    let inked = 0;
+    for (const child of words.children) {
+      const box = child.getBoundingClientRect();
+      const data = ctx.getImageData(
+        Math.round((box.left - field.left) * scale),
+        Math.round((box.top - field.top) * scale),
+        Math.max(1, Math.round(box.width * scale)),
+        Math.max(1, Math.round(box.height * scale)),
+      ).data;
+      for (let i = 3; i < data.length; i += 4) if (data[i]) inked++;
+    }
+    const all = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let total = 0;
+    for (let i = 3; i < all.length; i += 4) if (all[i]) total++;
+    return { inked, total, picture: canvas.toDataURL() };
+  });
+}
+
+/** Once the hero's faces have loaded and its words have risen into place. */
+async function heroSettled(page: Page) {
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(1500);
+}
+
 test("the cloud is different on every load and never covers the words", async ({ page }) => {
-  // How many of the field's pixels are inked inside each box of the hero's words, and its picture.
-  const read = () =>
-    page.evaluate(() => {
-      const canvas = document.querySelector("canvas");
-      const ctx = canvas?.getContext("2d");
-      const words = document.querySelector(".hero-words");
-      if (!canvas || !ctx || !words) throw new Error("no hero");
-      const field = canvas.getBoundingClientRect();
-      const scale = canvas.width / field.width;
-      let inked = 0;
-      for (const child of words.children) {
-        const box = child.getBoundingClientRect();
-        const data = ctx.getImageData(
-          Math.round((box.left - field.left) * scale),
-          Math.round((box.top - field.top) * scale),
-          Math.max(1, Math.round(box.width * scale)),
-          Math.max(1, Math.round(box.height * scale)),
-        ).data;
-        for (let i = 3; i < data.length; i += 4) if (data[i]) inked++;
-      }
-      const all = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      let total = 0;
-      for (let i = 3; i < all.length; i += 4) if (all[i]) total++;
-      return { inked, total, picture: canvas.toDataURL() };
-    });
   const pictures = new Set<string>();
   for (const [width, height] of [
     [1440, 900],
@@ -463,11 +472,8 @@ test("the cloud is different on every load and never covers the words", async ({
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.reload();
-    await expect(page.getByRole("button", { name: "New project" }).first()).toBeVisible();
-    // Once the faces have loaded and the words have risen into place.
-    await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(1500);
-    const { inked, total, picture } = await read();
+    await heroSettled(page);
+    const { inked, total, picture } = await cloud(page);
     expect(inked).toBe(0);
     // And there is a cloud: a good share of the screen is inked.
     expect(total).toBeGreaterThan(width * height * 0.12);
@@ -475,8 +481,25 @@ test("the cloud is different on every load and never covers the words", async ({
   }
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  pictures.add((await read()).picture);
+  pictures.add((await cloud(page)).picture);
   expect(pictures.size).toBe(4);
+});
+
+test("the cloud clears the words wherever the hero sits on the page", async ({ page }) => {
+  // The hero pushed down: the clearing is measured from the cloud, not from the page's top.
+  await page.addInitScript(() =>
+    addEventListener("DOMContentLoaded", () => {
+      const style = document.createElement("style");
+      style.textContent = "[aria-labelledby='hero-title'] { margin-top: 40px !important }";
+      document.head.append(style);
+    }),
+  );
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    await heroSettled(page);
+    expect((await cloud(page)).inked).toBe(0);
+  }
 });
 
 test("the footer says where the organisation is found", async ({ page }) => {
