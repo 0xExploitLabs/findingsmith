@@ -63,19 +63,19 @@ function db(): Promise<IDBPDatabase<AppDB>> {
  */
 async function replayPending(database: IDBPDatabase<AppDB>): Promise<void> {
   const pending = readPending();
-  const { projects, findings } = pending;
+  const projects = pending.flatMap((kept) => kept.projects);
+  const findings = pending.flatMap((kept) => kept.findings);
   if (projects.length + findings.length === 0) return;
   const tx = database.transaction(["projects", "findings"], "readwrite");
   const put = async <S extends "projects" | "findings">(store: S, record: AppDB[S]["value"]) => {
     const stored = await tx.objectStore(store).get(record.id);
     if (stored && record.updatedAt >= stored.updatedAt) await tx.objectStore(store).put(record);
   };
-  await Promise.all([
-    ...projects.map((p) => put("projects", p)),
-    ...findings.map((f) => put("findings", f)),
-    tx.done,
-  ]);
-  clearPending(pending);
+  // One after another: two tabs may each have kept an edit of the same record.
+  for (const p of projects) await put("projects", p);
+  for (const f of findings) await put("findings", f);
+  await tx.done;
+  for (const kept of pending) clearPending(kept);
   for (const id of new Set([...projects.map((p) => p.id), ...findings.map((f) => f.projectId)])) {
     otherTabs().postMessage(id);
   }

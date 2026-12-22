@@ -62,7 +62,7 @@ The tester and an agent can write to one finding, or to the report, at the same 
 - What only one side changed is taken from that side. This goes for each field, and in the text for each `##` section.
 - In the same field or section the tester's stands. The CVSS vector, the severity and the reason for another severity count as one field.
 - A heading the tester renamed keeps its new name. Text an agent wrote under the old name meanwhile comes back under the old name, beside it. A section the tester removed comes back only when an agent wrote new text in it.
-- An edit that was cut off by a reload or a closed tab is kept with the record it started from, and joined in the same way. It is left out when a person has edited the record since.
+- An edit that was cut off by a reload or a closed tab is kept with the record it started from, for each tab on its own, and joined in the same way. One whose project is not in the data folder waits 30 days for its own to be served again. It is left out when a person has edited the record since.
 - An agent's next call on a finding says what others have changed in it since its last call.
 - Text that arrives in the editor leaves the tester's cursor, selection, place on the screen and Undo alone.
 
@@ -130,7 +130,7 @@ An MCP server receives a call only when the agent has finished writing it. Word 
 - `add_finding` takes the title and the facts: CVSS vector or severity, assets, CWE, CVE. It no longer takes the write-up. The finding is in the tab as soon as the agent knows what it found.
 - `write_section` writes one section of a finding, such as Description or Impact. One call for each section.
 - `write_section` writes only in the finding that the agent was given under that ID. When the tester has renumbered, or the agent was given nothing in this session, it writes nothing and says which finding is which.
-- Text that would not stay one section, or that the report would not print, is refused: HTML outside of code, a `##` heading, a code block that is not closed. The report's own parser decides.
+- Text that would not stay one section, or that the report would not print, is refused: HTML outside of code, a `##` heading, a code block that is not closed, a fence inside a block of the same fence. The report's own parser decides.
 - `write_section` replaces nothing that somebody else wrote. A section that already has text needs the finding's revision, as `update_finding` does.
 - The instructions tell the agent to add a finding first and then write its sections one at a time, in order.
 - The input schema of `add_finding` says that it needs a CVSS vector or a severity, so an agent does not learn it from an error. It is one required field, `rating`, that takes either: the Claude API does not accept a schema that says "one of these two fields".

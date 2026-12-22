@@ -269,6 +269,80 @@ test("an edit cut off by closing the tab while the server is gone is saved by th
     .toEqual(["Typed, then closed"]);
 });
 
+test("two tabs with unsaved edits in one finding both have them saved, though one was closed", async ({
+  page,
+  context,
+  computer,
+}) => {
+  const agent = await computer.agent();
+  const created = await agent.call("create_project", { name: "Shop test" });
+  await agent.call("add_finding", { project_id: projectId(created.data), ...SQLI });
+  await page.goto(await computer.newTab());
+  await page.getByRole("link", { name: "Shop test", exact: true }).click();
+  await nav(page)
+    .getByRole("link", { name: /SQL injection/ })
+    .click();
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(other.getByLabel("Title")).toHaveValue(SQLI.title);
+  await computer.kill();
+  const type = async (tab: Page, heading: string, text: string) => {
+    await tab.bringToFront();
+    await writeUp(tab).locator(".cm-line", { hasText: heading }).first().click();
+    await tab.keyboard.press("End");
+    await tab.keyboard.press("ArrowDown");
+    await tab.keyboard.press("ArrowDown");
+    await tab.keyboard.type(text);
+    await expect(nav(tab).getByRole("status")).toHaveText("Not saved");
+  };
+  await type(page, "Description", "Typed in the first tab.");
+  await type(other, "Remediation", "Typed in the second tab.");
+  await page.close();
+
+  await computer.run();
+  await saved(other);
+  for (const text of ["Typed in the first tab.", "Typed in the second tab."]) {
+    await expect.poll(async () => (await computer.stored())[0]?.body).toContain(text);
+    await expect(writeUp(other)).toContainText(text);
+  }
+});
+
+test("an unsaved edit waits for its own data folder while another is served on the port", async ({
+  page,
+  context,
+  computer,
+}) => {
+  const agent = await computer.agent();
+  const created = await agent.call("create_project", { name: "Shop test" });
+  await agent.call("add_finding", { project_id: projectId(created.data), ...SQLI });
+  await agent.client.close();
+  await page.goto(await computer.newTab());
+  await page.getByRole("link", { name: "Shop test", exact: true }).click();
+  await nav(page)
+    .getByRole("link", { name: /SQL injection/ })
+    .click();
+  await computer.kill();
+  await page.getByLabel("Title").fill("Typed, then closed");
+  await expect(nav(page).getByRole("status")).toHaveText("Not saved");
+  await page.close();
+
+  const { home } = computer;
+  computer.env.FINDINGSMITH_HOME = join(home, "another");
+  const next = await context.newPage();
+  const sent = next.waitForResponse("**/api/saveEdits");
+  await next.goto(await computer.newTab());
+  expect(await (await sent).json()).toEqual({ kept: false });
+  await expect(next.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
+  await computer.run(["stop"]);
+
+  computer.env.FINDINGSMITH_HOME = home;
+  await next.goto(await computer.newTab());
+  await next.reload();
+  await expect
+    .poll(async () => (await computer.stored()).map((f) => f.title))
+    .toEqual(["Typed, then closed"]);
+});
+
 test("a tab without the secret shows nothing, until this browser is let in", async ({
   page,
   browser,

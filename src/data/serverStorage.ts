@@ -4,7 +4,7 @@ import type { StoredAsset } from "./localApi";
 import { ask, onceThere, onReturn } from "./localLink";
 import { onAnyWritten, onWritten, reportUnreadable } from "./localServer";
 import type { CustomEntry } from "./myLibrary";
-import { clearPending, readPending } from "./pending";
+import { clearPending, isOutdated, type Pending, readPending } from "./pending";
 import { type Edits, type Place, PROJECT_GONE, type WholeProject } from "./storage";
 
 export { clearPending, stashPending } from "./pending";
@@ -28,30 +28,43 @@ const write: typeof ask = (name, what) => {
   return run;
 };
 
-/** Writes what a tab was cut off from writing as it closed, unless a person has edited it later. */
+/** What a tab has kept, by project: an edit is written to one at a time. */
+function byProject({ key, projects, findings, base }: Pending) {
+  const ids = new Set([...projects.map((p) => p.id), ...findings.map((f) => f.projectId)]);
+  return [...ids].map((projectId) => {
+    const of = (kept: Pick<Pending, "projects" | "findings">) => ({
+      projects: kept.projects.filter((p) => p.id === projectId),
+      findings: kept.findings.filter((f) => f.projectId === projectId),
+    });
+    return { projectId, edits: { key, ...of({ projects, findings }) }, base: base && of(base) };
+  });
+}
+
+/**
+ * Writes what tabs were cut off from writing as they closed, unless a person
+ * has edited it later. All of it is asked for at once, so that an edit made in
+ * this tab from here on is written after it.
+ */
 export async function finishPending(): Promise<void> {
-  const pending = readPending();
-  for (const projectId of new Set([
-    ...pending.projects.map((p) => p.id),
-    ...pending.findings.map((f) => f.projectId),
-  ])) {
-    const edits = {
-      projects: pending.projects.filter((p) => p.id === projectId),
-      findings: pending.findings.filter((f) => f.projectId === projectId),
-    };
-    const [project = null] = edits.projects;
-    const base = {
-      project: pending.base?.projects.find((p) => p.id === projectId) ?? null,
-      findings: pending.base?.findings.filter((f) => f.projectId === projectId) ?? [],
-    };
-    try {
-      const { findings } = edits;
-      await write("saveEdits", { projectId, project, findings, base, onlyNewer: true });
-      clearPending(edits);
-    } catch {
-      // Kept, for the next time.
-    }
-  }
+  await Promise.all(
+    readPending()
+      .flatMap(byProject)
+      .map(async ({ projectId, edits, base }) => {
+        try {
+          const { kept } = await write("saveEdits", {
+            projectId,
+            project: edits.projects[0] ?? null,
+            findings: edits.findings,
+            base: { project: base?.projects[0] ?? null, findings: base?.findings ?? [] },
+            onlyNewer: true,
+          });
+          // A project that is not there may be in another data folder, served here at another time.
+          if (kept || isOutdated(edits)) clearPending(edits);
+        } catch {
+          // Kept, for the next time.
+        }
+      }),
+  );
 }
 
 /**
