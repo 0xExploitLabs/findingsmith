@@ -108,12 +108,12 @@ interface Box {
   h: number;
 }
 
-/** An element's box as laid out inside `root`, whatever transforms it wears. */
-function layoutBox(el: HTMLElement, root: Element | null): Box {
+/** An element's box as laid out on the page, whatever transforms it wears. */
+function layoutBox(el: HTMLElement): Box {
   let x = 0;
   let y = 0;
   let node: HTMLElement | null = el;
-  while (node && node !== root) {
+  while (node) {
     x += node.offsetLeft;
     y += node.offsetTop;
     node = node.offsetParent as HTMLElement | null;
@@ -274,11 +274,11 @@ export function PixelField({
       // What stays clear, in pixels: the boxes of the words the cloud gathers around.
       const boxes: Box[] = [];
       if (shape === "cloud" && clear?.current) {
-        const root = canvas.offsetParent;
-        const self = layoutBox(canvas, root);
+        // Both from the page's own origin: the words are not inside what holds the canvas.
+        const self = layoutBox(canvas);
         for (const child of clear.current.children) {
           if (!(child instanceof HTMLElement) || !child.offsetWidth) continue;
-          const b = layoutBox(child, root);
+          const b = layoutBox(child);
           boxes.push({ x: b.x - self.x, y: b.y - self.y, w: b.w, h: b.h });
         }
       }
