@@ -94,6 +94,12 @@ test("the PDF prints payloads and references as they were written, and links onl
       "## References",
       "",
       "[ssl]: https://example.com/advisory",
+      "",
+      "[//]: # (PRIVATE one)",
+      "",
+      "[comment]: <> (PRIVATE two)",
+      "",
+      "[//]: https://example.com/private (PRIVATE three)",
     ].join("\n");
     Object.assign(file.findings[0] ?? {}, { body });
   });
@@ -106,6 +112,8 @@ test("the PDF prints payloads and references as they were written, and links onl
   expect(words).toContain("<img src=x onerror=alert(1)>");
   expect(words).toContain("the proof (javascript:alert(1))");
   expect(words).toContain("https://example.com/advisory");
+  // The usual ways to write a note that is not to be printed.
+  expect(words).not.toMatch(/private/i);
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const pdf = await getDocument({ data: new Uint8Array(await readFile(file)) }).promise;
   const targets: string[] = [];

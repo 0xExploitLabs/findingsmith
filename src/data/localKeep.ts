@@ -44,5 +44,9 @@ export async function kept(): Promise<CryptoKey | undefined> {
 
 /** Another tab of this browser was let in. */
 export function onKept(then: () => void): void {
-  tabs().addEventListener("message", then);
+  try {
+    tabs().addEventListener("message", then);
+  } catch {
+    // Storage blocked: this tab looks again every second by itself.
+  }
 }

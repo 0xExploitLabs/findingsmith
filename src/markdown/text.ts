@@ -14,9 +14,16 @@ function outside(text: string, open: string, close: string): string[] {
   }
 }
 
-/** Tags that only lay text out: nothing is lost with them. */
-const LAYOUT =
-  /^\/?(?:b|i|u|s|p|em|strong|small|sub|sup|mark|kbd|code|pre|div|span|center|details|summary|ul|ol|li|table|thead|tbody|tr|td|th|h[1-6]|hr|wbr)\s*\/?$/i;
+/**
+ * Tags that only lay text out: nothing is lost with them. One with any other
+ * attribute than these, or with more than a plain word in one, is evidence.
+ */
+const LAYOUT = new RegExp(
+  "^/?(?:b|i|u|s|p|em|strong|small|sub|sup|mark|kbd|code|pre|div|span|font|center|details|summary|ul|ol|li|table|thead|tbody|tr|td|th|h[1-6]|hr|wbr)" +
+    "(?:\\s+(?:open|align|valign|class|id|width|height|colspan|rowspan|start|color|size)(?:=(?:\"[\\w #%-]*\"|'[\\w #%-]*'|[\\w#%-]+))?)*" +
+    "\\s*/?$",
+  "i",
+);
 
 /**
  * HTML in Markdown, as the text a report prints for it. A line break is one, a
