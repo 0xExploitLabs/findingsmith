@@ -54,6 +54,17 @@ test.describe("on a computer set to dark mode", () => {
     await page.getByRole("button", { name: "Switch to dark theme" }).first().click();
     await page.reload();
     await expect.poll(chrome).toEqual(dark);
+
+    // Even when the reload comes in the same instant as the click, before the cross-fade has begun.
+    await expect(page.getByRole("button", { name: "Switch to light theme" }).first()).toBeVisible();
+    await Promise.all([
+      page.waitForEvent("load"),
+      page.evaluate(() => {
+        document.querySelector<HTMLElement>('button[aria-label="Switch to light theme"]')?.click();
+        location.reload();
+      }),
+    ]);
+    await expect.poll(chrome).toEqual(light);
   });
 });
 
