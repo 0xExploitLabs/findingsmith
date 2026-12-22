@@ -1,6 +1,6 @@
 import { Moon, Sun } from "lucide-react";
 import { flushSync } from "react-dom";
-import { setScheme, useScheme } from "../state/scheme";
+import { rememberScheme, setScheme, useScheme } from "../state/scheme";
 import { reducedMotion } from "./motion";
 import { IconButton } from "./primitives";
 
@@ -12,6 +12,9 @@ export function ThemeToggle({ className = "size-7" }: { className?: string }) {
     <IconButton
       label={`Switch to ${next} theme`}
       onClick={() => {
+        // Kept at once: the cross-fade below shows the theme a frame or more later,
+        // and a reload in that gap must still open in the theme that was chosen.
+        rememberScheme(next);
         // A short cross-fade, so the whole screen does not cut from one palette to the other.
         if (document.startViewTransition && !reducedMotion()) {
           document.startViewTransition(() => flushSync(() => setScheme(next)));
