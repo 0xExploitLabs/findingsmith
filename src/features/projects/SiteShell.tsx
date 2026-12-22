@@ -75,7 +75,7 @@ function useSmoothScroll(
   return smooth;
 }
 
-/** How far down the screen a part must reach before the header names it: just under the header. */
+/** How far down the screen a part must reach before the header names it. */
 const PART_LINE = 0.4;
 
 /** The part of the landing page under the reader's eye, if any: the one crossing a line 40% down the screen. */
@@ -244,6 +244,8 @@ const BAR_LINK =
   "relative flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13.5px] font-medium text-ink-muted transition-colors duration-(--dur-press) ease-(--ease-enter) hover:text-ink aria-[current]:text-ink max-sm:px-2.5";
 const BAR_ICON =
   "inline-flex size-8 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color,scale] duration-(--dur-press) ease-(--ease-enter) hover:bg-hover hover:text-ink active:scale-[0.94]";
+/** The bar's main action. A phone has no room for it; the first screen's own button is right under the bar there. */
+const BAR_ACTION = siteButton("solid", "ml-1 max-sm:hidden", "sm");
 
 /**
  * One bar across the page's width: the mark, the page's parts, then the
@@ -323,24 +325,15 @@ function SiteHeader({
             </a>
             <ThemeToggle className="size-8 rounded-lg" />
             {/* The projects page has its own "New project" beside its title. */}
-            {current === "home" ? (
-              projectCount ? (
-                <a
-                  href={href({ name: "projects" })}
-                  className={siteButton("solid", "ml-1 max-sm:hidden", "sm")}
-                >
-                  Open projects
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onNewProject}
-                  className={siteButton("solid", "ml-1 max-sm:hidden", "sm")}
-                >
-                  New project
-                </button>
-              )
-            ) : null}
+            {current !== "home" ? null : projectCount ? (
+              <a href={href({ name: "projects" })} className={BAR_ACTION}>
+                Open projects
+              </a>
+            ) : (
+              <button type="button" onClick={onNewProject} className={BAR_ACTION}>
+                New project
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -352,7 +345,7 @@ function SiteHeader({
  * The header's links, with one marker that slides under whichever is current:
  * the part of the page being read, or the projects page.
  */
-function BarNav({ here, children }: { here: string | null; children: ReactNode }) {
+function BarNav({ here, children }: { here: PartId | "projects" | null; children: ReactNode }) {
   const nav = useRef<HTMLElement>(null);
   // The marker is as wide as the links and cut down to the current one, so
   // moving it writes no layout. It fades where it stands when nothing is current.
