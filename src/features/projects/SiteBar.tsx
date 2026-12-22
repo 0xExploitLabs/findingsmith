@@ -1,129 +1,142 @@
-import type { ReactNode, RefObject } from "react";
+import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react";
 import { APP_NAME } from "../../brand";
-import { href } from "../../state/router";
 import { cx } from "../../ui/primitives";
-import { ThemeToggle } from "../../ui/ThemeToggle";
 import { Cicada } from "../../ui/Wordmark";
-import {
-  BAR_ACTION,
-  BAR_CELL,
-  BAR_MARK,
-  BAR_PIECE,
-  BAR_ROW,
-  MENU_ID,
-  PAGE_PARTS,
-  type PartId,
-} from "./site";
+import { PAGE_PARTS, type PartId } from "./site";
+
+/** Everything in the bar that is not its one action is text. */
+export const BAR_TEXT =
+  "flex h-8 items-center rounded-md px-3 text-[14px] font-medium text-ink-muted transition-colors duration-(--dur-press) ease-(--ease-enter) hover:text-ink";
 
 /**
- * The bar over both site pages: three solid pieces on one line, the page
- * showing between them, always in the same place. The mark and name; the
- * page's parts; then the theme, the saved projects and the one action. Where
- * the parts do not fit, a menu button stands for them and opens the menu,
- * which the bar holds as its child: the menu's sheet lies under the pieces.
+ * The bar that floats over every page of the site: one solid box on the page's
+ * grid, always in the same place, with the page showing all round it. The mark
+ * and name, the landing page's parts as a group of their own, then `children`,
+ * what the page can do.
  */
 export function SiteBar({
-  current,
-  part,
-  projectCount,
-  bar,
-  menuOpen,
-  menuButton,
-  onMenu,
-  onNewProject,
+  ref,
+  home,
+  parts,
   children,
 }: {
-  current: "home" | "projects";
-  part: PartId | null;
-  projectCount: number | null;
-  bar: RefObject<HTMLElement | null>;
-  menuOpen: boolean;
-  menuButton: RefObject<HTMLButtonElement | null>;
-  onMenu: () => void;
-  onNewProject: () => void;
-  children?: ReactNode;
+  ref?: Ref<HTMLElement>;
+  /** Where the mark leads. */
+  home: string;
+  parts?: ReactNode;
+  children: ReactNode;
 }) {
-  const home = current === "home";
   return (
     <header
-      ref={bar}
-      data-menu={menuOpen ? "" : undefined}
+      ref={ref}
       // The page's scroll padding keeps targets clear of this bar. The bar's own
       // controls sit inside that padding, so they give it back: focusing one
       // (a dialog handing focus back, or Tab) must not scroll the page.
-      className="site-bar pointer-events-none sticky top-0 z-20 h-(--site-bar) shrink-0 [&_:is(a,button)]:scroll-mt-[calc(-1*var(--site-bar)-8px)]"
+      className="pointer-events-none sticky top-0 z-20 h-(--site-bar) shrink-0 [&_:is(a,button)]:scroll-mt-[calc(-1*var(--site-bar)-8px)]"
     >
-      {/* Three columns once there is room, so the parts sit at the page's centre whatever flanks them; before that, spread evenly. */}
-      <div className={BAR_ROW}>
-        <a href={href({ name: "home" })} aria-label={`${APP_NAME}, home`} className={BAR_MARK}>
-          <Cicada flap="greet" className="h-[11px]" />
-          {/* The narrowest phones keep the mark and leave its name to the menu. */}
-          <span className="text-[13.5px] font-semibold tracking-[-0.015em] max-[339px]:hidden">
-            {APP_NAME}
-          </span>
-        </a>
-        {home ? (
-          <nav aria-label="Main" className={cx(BAR_PIECE, "max-md:hidden")}>
-            {PAGE_PARTS.map(([id, label]) => (
-              <a
-                key={id}
-                href={`#${id}`}
-                aria-current={part === id ? "location" : undefined}
-                className={cx(BAR_CELL, "group relative px-[18px] max-lg:px-3")}
-              >
-                {/* The part being read wears the brand's pixel, in the room before its name. */}
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1/2 left-2 size-1 -translate-y-1/2 bg-accent opacity-0 transition-colors duration-200 ease-(--ease-out) group-hover:bg-on-field group-aria-[current]:opacity-100 max-lg:left-1"
-                />
-                {label}
-              </a>
-            ))}
-          </nav>
-        ) : null}
-        <div className={cx(BAR_PIECE, "justify-self-end lg:col-start-3")}>
-          {/* On a phone the theme is in the menu, where there is one. */}
-          <ThemeToggle
-            className={cx(
-              "size-[38px]! rounded-md! text-ink! duration-200! ease-(--ease-out)! enabled:hover:bg-field! enabled:hover:text-on-field! max-md:size-11!",
-              home && "max-md:hidden",
-            )}
-          />
-          {home ? (
-            <>
-              {projectCount ? (
-                <a
-                  href={href({ name: "projects" })}
-                  className={cx(BAR_CELL, "px-[18px] max-lg:px-3 max-md:hidden")}
-                >
-                  Projects
-                </a>
-              ) : null}
-              {/* The menu carries the action at its foot, so the bar's melts into the sheet. */}
-              <button
-                type="button"
-                onClick={onNewProject}
-                className={cx(BAR_ACTION, menuOpen && "invisible opacity-0")}
-              >
-                New project
-              </button>
-              <button
-                ref={menuButton}
-                type="button"
-                aria-label="Menu"
-                aria-expanded={menuOpen}
-                aria-controls={MENU_ID}
-                onClick={onMenu}
-                className="menu-button relative size-11 shrink-0 rounded-md transition-[background-color,scale] duration-(--dur-press) ease-(--ease-enter) active:scale-[0.97] md:hidden"
-              >
-                <span />
-                <span />
-              </button>
-            </>
-          ) : null}
+      <div className="mx-auto max-w-[1240px] px-6 pt-2 max-md:px-2">
+        {/* Three columns once the parts fit, so they sit at the page's centre whatever flanks them; before that, the two ends. */}
+        <div className="pointer-events-auto flex h-14 items-center justify-between gap-4 rounded-2xl border border-line bg-surface-1 px-4 shadow-(--shadow-bar) max-md:h-[52px] max-md:gap-2 max-md:px-3 md:grid md:grid-cols-[1fr_auto_1fr]">
+          <a
+            href={home}
+            aria-label={`${APP_NAME}, home`}
+            className="flex h-8 items-center gap-2 justify-self-start rounded-md text-ink"
+          >
+            <Cicada flap="greet" className="h-[11px]" />
+            <span className="text-[13px] font-semibold tracking-[-0.015em]">{APP_NAME}</span>
+          </a>
+          {parts}
+          <div className="flex items-center justify-self-end md:col-start-3">{children}</div>
         </div>
       </div>
-      {children}
     </header>
+  );
+}
+
+/**
+ * The page's parts, in a group of their own. A soft highlight slides to the
+ * link under the pointer or the keyboard, and rests on the part being read.
+ * A window too narrow for them leaves them out.
+ */
+export function BarParts({
+  here = null,
+  page = "",
+}: {
+  here?: PartId | null;
+  /** The landing page's address, from a page that is not it and runs no script. */
+  page?: string;
+}) {
+  const nav = useRef<HTMLElement>(null);
+  const [over, setOver] = useState<PartId | null>(null);
+  const lit = over ?? here;
+  // The highlight is as wide as the group and cut down to one link, so moving
+  // it writes no layout. It slides between links, and fades where it stands.
+  const [mark, setMark] = useState({ left: 0, right: 0, on: false, slide: false });
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    const place = () => {
+      const link = lit ? el.querySelector<HTMLElement>(`[data-key="${lit}"]`) : null;
+      // Hidden with the rest on a narrow window, a link has no box to mark.
+      setMark((old) =>
+        link?.offsetWidth
+          ? {
+              left: link.offsetLeft,
+              right: el.offsetWidth - link.offsetLeft - link.offsetWidth,
+              on: true,
+              // Coming from nowhere it appears in place; it only travels from a link.
+              slide: old.on,
+            }
+          : { ...old, on: false },
+      );
+    };
+    place();
+    const resized = new ResizeObserver(place);
+    resized.observe(el);
+    return () => resized.disconnect();
+  }, [lit]);
+  const light = (target: EventTarget) => {
+    const key = target instanceof HTMLElement ? target.dataset.key : undefined;
+    setOver(PAGE_PARTS.find(([id]) => id === key)?.[0] ?? null);
+  };
+  return (
+    <nav
+      ref={nav}
+      aria-label="Main"
+      // A touch leaves no pointer behind to take the highlight away again.
+      onPointerOver={(e) => e.pointerType === "mouse" && light(e.target)}
+      onPointerLeave={() => setOver(null)}
+      onFocus={(e) => light(e.target)}
+      onBlur={() => setOver(null)}
+      className="relative flex items-center rounded-[10px] bg-hover p-1 max-md:hidden"
+    >
+      <span
+        aria-hidden="true"
+        className={cx(
+          "absolute inset-0 bg-press duration-(--dur-short) ease-(--ease-out)",
+          mark.slide ? "transition-[clip-path,opacity]" : "transition-opacity",
+        )}
+        style={{
+          clipPath: `inset(4px ${mark.right}px 4px ${mark.left}px round 6px)`,
+          opacity: mark.on ? 1 : 0,
+        }}
+      />
+      {PAGE_PARTS.map(([id, label]) => (
+        <a
+          key={id}
+          href={`${page}#${id}`}
+          data-key={id}
+          aria-current={here === id ? "location" : undefined}
+          className={cx(
+            BAR_TEXT,
+            "relative aria-[current]:text-ink",
+            // No script slides the highlight there, so each link lights up by itself.
+            page && "hover:bg-press focus-visible:bg-press",
+          )}
+        >
+          {label}
+        </a>
+      ))}
+    </nav>
   );
 }

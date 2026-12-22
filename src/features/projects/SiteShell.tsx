@@ -8,15 +8,16 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import type { Route } from "../../state/router";
+import { href, type Route } from "../../state/router";
 import { reducedMotion } from "../../ui/motion";
 import { cx } from "../../ui/primitives";
 import type { SmoothScroll } from "../../ui/smoothScroll";
-import { SiteBar } from "./SiteBar";
+import { ThemeToggle } from "../../ui/ThemeToggle";
+import { BAR_TEXT, BarParts, SiteBar } from "./SiteBar";
 import { SiteFooter } from "./SiteFooter";
 import { SiteMenu } from "./SiteMenu";
 import { importFile } from "./shared";
-import { PAGE_PARTS, type PartId, siteButton } from "./site";
+import { MENU_ID, PAGE_PARTS, type PartId, SKIP_LINK, siteButton } from "./site";
 
 /**
  * Eases the wheel on a site page, once the code for it has loaded. With
@@ -125,7 +126,8 @@ export function SiteShell({
   useEffect(() => {
     if (document.activeElement === document.body) scroller.current?.focus({ preventScroll: true });
   }, []);
-  const part = useCurrentPart(scroller, current === "home");
+  const home = current === "home";
+  const part = useCurrentPart(scroller, home);
 
   // A link to a part of this page travels there; the address keeps the part, to share or come back to.
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
@@ -158,7 +160,7 @@ export function SiteShell({
       data-scroller=""
       tabIndex={-1}
       className={cx(
-        "relative h-full scroll-pt-[calc(var(--site-bar)+8px)] outline-none [--site-bar:72px]",
+        "relative h-full scroll-pt-[calc(var(--site-bar)+8px)] outline-none",
         // Under an open menu the page cannot be scrolled, and keeps its scrollbar's room so nothing shifts.
         menuOpen ? "overflow-y-hidden [scrollbar-gutter:stable]" : "overflow-y-auto",
       )}
@@ -187,12 +189,11 @@ export function SiteShell({
             type="button"
             inert={menuOpen}
             onClick={() => main.current?.focus()}
+            // Like the bar's controls it sits inside the page's scroll padding and gives it back,
+            // so reaching it does not move the page.
             className={siteButton(
               "soft",
-              // Unseen where it stands, over the bar's mark, until the keyboard reaches it. Like the
-              // bar's controls it sits inside the page's scroll padding and gives it back, so reaching it
-              // does not move the page.
-              "pointer-events-none absolute top-[19px] left-[max(27px,calc(50%-593px))] scroll-mt-[calc(-1*var(--site-bar)-8px)] opacity-0 shadow-float focus-visible:pointer-events-auto focus-visible:opacity-100 max-md:top-[22px] max-md:left-[22px]",
+              cx(SKIP_LINK, "absolute scroll-mt-[calc(-1*var(--site-bar)-8px)]"),
               "sm",
             )}
           >
@@ -200,26 +201,58 @@ export function SiteShell({
           </button>
         </div>
         <SiteBar
-          current={current}
-          part={part}
-          projectCount={projectCount}
-          bar={bar}
-          menuOpen={menuOpen}
-          menuButton={menuButton}
-          onMenu={() => setMenuOpen((open) => !open)}
-          onNewProject={onNewProject}
+          ref={bar}
+          home={href({ name: "home" })}
+          parts={home ? <BarParts here={part} /> : null}
         >
-          {current === "home" ? (
-            <SiteMenu
-              open={menuOpen}
-              part={part}
-              projectCount={projectCount}
-              bar={bar}
-              onClose={closeMenu}
-              onNewProject={onNewProject}
-            />
+          {/* On a phone the theme is in the menu, where there is one. */}
+          <ThemeToggle className={cx(home && "max-md:hidden")} />
+          {home ? (
+            <>
+              {projectCount ? (
+                <a href={href({ name: "projects" })} className={cx(BAR_TEXT, "max-md:hidden")}>
+                  Projects
+                </a>
+              ) : null}
+              {/* The menu carries the action at its foot, so the bar's steps aside for it.
+                  It sits closer to the bar's edge than the padding: as far from it as from the top and the bottom. */}
+              <button
+                type="button"
+                onClick={onNewProject}
+                className={siteButton(
+                  "solid",
+                  // The narrowest phones still hold the name, the action and the menu button.
+                  cx("max-[359px]:px-2.5 md:-mr-[7px] md:ml-2", menuOpen && "invisible"),
+                  "sm",
+                )}
+              >
+                New project
+              </button>
+              <button
+                ref={menuButton}
+                type="button"
+                aria-label="Menu"
+                aria-expanded={menuOpen}
+                aria-controls={MENU_ID}
+                onClick={() => setMenuOpen((open) => !open)}
+                className="menu-button relative -mr-[9px] ml-1.5 size-11 shrink-0 rounded-xl bg-hover text-ink transition-[background-color,scale] duration-(--dur-press) ease-(--ease-enter) hover:bg-press active:scale-[0.97] md:hidden"
+              >
+                <span />
+                <span />
+              </button>
+            </>
           ) : null}
         </SiteBar>
+        {home ? (
+          <SiteMenu
+            open={menuOpen}
+            part={part}
+            projectCount={projectCount}
+            bar={bar}
+            onClose={closeMenu}
+            onNewProject={onNewProject}
+          />
+        ) : null}
         {/* The page behind an open menu is out of the keyboard's and a screen reader's reach. */}
         <main ref={main} tabIndex={-1} inert={menuOpen} className="flex-1 outline-none">
           {children}
