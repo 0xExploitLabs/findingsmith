@@ -4,8 +4,7 @@ import { rememberScheme, setScheme, useScheme } from "../state/scheme";
 import { reducedMotion } from "./motion";
 import { IconButton } from "./primitives";
 
-/** Switches between the light and the dark theme. `className` sizes it where it sits. */
-export function ThemeToggle({ className = "size-7" }: { className?: string }) {
+export function ThemeToggle() {
   const scheme = useScheme();
   const next = scheme === "dark" ? "light" : "dark";
   return (
@@ -20,7 +19,7 @@ export function ThemeToggle({ className = "size-7" }: { className?: string }) {
           document.startViewTransition(() => flushSync(() => setScheme(next)));
         } else setScheme(next);
       }}
-      className={className}
+      className="size-7"
     >
       {scheme === "dark" ? <Sun /> : <Moon />}
     </IconButton>

@@ -1,6 +1,8 @@
 import { ArrowUpRight, Database, FileJson, Plus, ServerOff } from "lucide-react";
 import type { ReactNode } from "react";
-import { REPO_URL } from "../../brand";
+import { APP_NAME, REPO_URL } from "../../brand";
+import { PixelCorner } from "../../ui/motion";
+import { Cicada } from "../../ui/Wordmark";
 import { siteButton } from "../projects/SiteShell";
 import { reveal } from "./motion";
 import { Lines, PAGE, SectionHead } from "./Section";
@@ -71,6 +73,8 @@ const COMPARISON: [string, string, string][] = [
   ["Several people at once", "No: share a project file", "Built in"],
 ];
 
+const CELL = "px-5 py-3.5 max-sm:px-2.5";
+
 export function Comparison() {
   return (
     <section aria-labelledby="compare-title" className={`${PAGE} pb-24 sm:pb-32`}>
@@ -78,18 +82,35 @@ export function Comparison() {
         PwnDoc, SysReptor, Ghostwriter and WriteHat are good tools for a team that runs a server.
         Findingsmith is for the tester who wants to start now.
       </SectionHead>
-      {/* It scrolls sideways only: rows on their way in must not give it a height to scroll, or the keyboard would stop on it. */}
-      <div className="mt-12 overflow-x-auto overflow-y-hidden rounded-[14px] border border-line bg-surface-1 sm:mt-14">
-        <table className="w-full border-collapse text-left text-[14.5px] max-sm:text-[13.5px] [&_:is(td,th)]:align-top">
+      {/* It scrolls sideways only: rows on their way in must not give it a height to scroll, or the keyboard would stop on it.
+          The columns' widths are set here, so the band behind ours can be placed without measuring. */}
+      <div className="relative mt-12 overflow-x-auto overflow-y-hidden rounded-[14px] border border-line bg-surface-1 [--ours:34%] [--topic:28%] max-sm:[--ours:40%] max-sm:[--topic:24%] sm:mt-14">
+        {/* Our column stands apart: a band of the brand's sky blue behind it, pixels at its head. */}
+        <div
+          aria-hidden="true"
+          {...reveal("band")}
+          className="absolute inset-y-0 left-(--topic) w-(--ours) border-x border-t-2 border-field/25 border-t-field bg-field/10"
+        >
+          <PixelCorner shown />
+        </div>
+        <table className="relative w-full table-fixed border-collapse text-left text-[14.5px] max-sm:text-[13.5px] [&_:is(td,th)]:align-top">
+          <colgroup>
+            <col className="w-(--topic)" />
+            <col className="w-(--ours)" />
+            <col />
+          </colgroup>
           <thead>
             <tr className="border-b border-line text-[13px] text-ink-muted">
-              <th scope="col" className="w-[28%] px-5 py-3.5 max-sm:px-2.5 font-normal">
+              <th scope="col" className={`${CELL} font-normal`}>
                 <span className="sr-only">Topic</span>
               </th>
-              <th scope="col" className="px-5 py-3.5 max-sm:px-2.5 font-semibold text-ink">
-                Findingsmith
+              <th scope="col" className={`${CELL} font-semibold text-ink`}>
+                <span className="flex items-center gap-2">
+                  <Cicada className="h-[12px] shrink-0 max-sm:hidden" />
+                  {APP_NAME}
+                </span>
               </th>
-              <th scope="col" className="px-5 py-3.5 max-sm:px-2.5 font-medium">
+              <th scope="col" className={`${CELL} font-medium`}>
                 Self-hosted report platforms
               </th>
             </tr>
@@ -97,11 +118,11 @@ export function Comparison() {
           <tbody {...reveal("cascade")}>
             {COMPARISON.map(([topic, ours, theirs]) => (
               <tr key={topic} className="border-b border-line last:border-b-0">
-                <th scope="row" className="px-5 py-3.5 max-sm:px-2.5 font-normal text-ink-muted">
+                <th scope="row" className={`${CELL} font-normal text-ink-muted`}>
                   {topic}
                 </th>
-                <td className="px-5 py-3.5 max-sm:px-2.5 text-ink">{ours}</td>
-                <td className="px-5 py-3.5 max-sm:px-2.5 text-ink-muted">{theirs}</td>
+                <td className={`${CELL} font-medium text-ink`}>{ours}</td>
+                <td className={`${CELL} text-ink-muted`}>{theirs}</td>
               </tr>
             ))}
           </tbody>

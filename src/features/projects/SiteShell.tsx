@@ -9,7 +9,6 @@ import {
 } from "react";
 import { APP_NAME, ORG_EMAIL, ORG_LINKS, ORG_NAME, ORG_URL, REPO_URL } from "../../brand";
 import { href, type Route } from "../../state/router";
-import { GitHubMark } from "../../ui/GitHubMark";
 import { reducedMotion } from "../../ui/motion";
 import { cx } from "../../ui/primitives";
 import type { SmoothScroll } from "../../ui/smoothScroll";
@@ -182,7 +181,7 @@ export function SiteShell({
       // The header floats over the page: keep focused and linked-to targets clear of it.
       data-scroller=""
       tabIndex={-1}
-      className="relative h-full scroll-pt-[76px] overflow-y-auto outline-none"
+      className="relative h-full scroll-pt-[72px] overflow-y-auto outline-none"
       onClick={onClick}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes("Files")) return;
@@ -207,8 +206,8 @@ export function SiteShell({
           onClick={() => main.current?.focus()}
           className={siteButton(
             "soft",
-            // Out of sight above the window until the keyboard reaches it.
-            "absolute top-4 left-6 z-30 -translate-y-24 shadow-float focus-visible:translate-y-0 max-sm:left-3",
+            // Out of sight above the window until the keyboard reaches it, then over the mark, on the page's left edge.
+            "absolute top-3 left-[max(1.5rem,calc(50%-596px))] z-30 -translate-y-24 shadow-float focus-visible:translate-y-0 max-sm:left-4",
             "sm",
           )}
         >
@@ -241,16 +240,18 @@ export function SiteShell({
 }
 
 const BAR_LINK =
-  "relative flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13.5px] font-medium text-ink-muted transition-colors duration-(--dur-press) ease-(--ease-enter) hover:text-ink aria-[current]:text-ink max-sm:px-2.5";
-const BAR_ICON =
-  "inline-flex size-8 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color,scale] duration-(--dur-press) ease-(--ease-enter) hover:bg-hover hover:text-ink active:scale-[0.94]";
-/** The bar's main action. A phone has no room for it; the first screen's own button is right under the bar there. */
-const BAR_ACTION = siteButton("solid", "ml-1 max-sm:hidden", "sm");
+  "flex h-8 items-center rounded-md px-3 text-[14px] font-medium text-ink-muted transition-colors duration-(--dur-press) ease-(--ease-enter) hover:text-ink aria-[current]:text-ink";
+
+/** A link's padding at each side, in pixels: the line under it is as wide as its word. */
+const LINK_INSET = 12;
+
+/** The bar's one action, the visitor's next step: back to their projects, or a first one. */
+const BAR_ACTION = siteButton("solid", undefined, "sm");
 
 /**
- * One bar across the page's width: the mark, the page's parts, then the
- * projects, the source, the theme and the main action. It rests on the page
- * at the top and lifts off it once the page scrolls under it.
+ * A plain bar across the top, in the page's own colour and on the page's own
+ * grid: the mark and name, the page's parts in the middle, then the theme and
+ * the one action. It has no edge of its own until the page scrolls under it.
  */
 function SiteHeader({
   current,
@@ -265,76 +266,50 @@ function SiteHeader({
   projectCount: number | null;
   onNewProject: () => void;
 }) {
-  const here = current === "projects" ? "projects" : part;
   return (
-    <header className="pointer-events-none sticky top-0 z-20 h-[68px] shrink-0">
-      <div className="mx-auto flex h-full max-w-[1240px] items-center px-6 max-sm:px-3">
-        <div
-          data-scrolled={scrolled ? "" : undefined}
-          // The page's scroll padding keeps targets clear of this bar. The bar's own
-          // controls sit inside that padding, so they give it back: focusing one
-          // (a dialog handing focus back, or Tab) must not scroll the page.
-          className="site-bar pointer-events-auto [&_:is(a,button)]:scroll-mt-[-76px] flex h-[52px] w-full items-center gap-1 rounded-2xl border border-line bg-bar pl-4 pr-2 backdrop-blur-md transition-[border-color,box-shadow,background-color] duration-(--dur-dialog) ease-(--ease-enter) data-[scrolled]:border-line-strong data-[scrolled]:shadow-float max-sm:pl-3"
+    <header
+      data-scrolled={scrolled ? "" : undefined}
+      // The page's scroll padding keeps targets clear of this bar. The bar's own
+      // controls sit inside that padding, so they give it back: focusing one
+      // (a dialog handing focus back, or Tab) must not scroll the page.
+      className="site-bar sticky top-0 z-20 box-content h-[60px] shrink-0 border-b border-transparent bg-bg transition-[border-color] duration-(--dur-dialog) ease-(--ease-enter) data-[scrolled]:border-line [&_:is(a,button)]:scroll-mt-[-72px]"
+    >
+      {/* Three columns once the parts fit, so they sit at the page's centre whatever flanks them; before that, the two ends. */}
+      <div className="mx-auto flex h-full max-w-[1240px] items-center justify-between gap-6 px-6 max-sm:px-4 md:grid md:grid-cols-[1fr_auto_1fr]">
+        <a
+          href={href({ name: "home" })}
+          aria-label={`${APP_NAME}, home`}
+          className="flex h-8 items-center justify-self-start rounded-md"
         >
-          <a
-            href={href({ name: "home" })}
-            aria-label={`${APP_NAME}, home`}
-            className="mr-3 flex h-8 items-center rounded-lg max-sm:mr-1"
-          >
-            <Wordmark compact flap />
-          </a>
-          <BarNav here={here}>
-            {current === "home"
-              ? PAGE_PARTS.map(([id, label]) => (
-                  <a
-                    key={id}
-                    href={`#${id}`}
-                    data-key={id}
-                    aria-current={part === id ? "location" : undefined}
-                    className={cx(BAR_LINK, "max-lg:hidden")}
-                  >
-                    {label}
-                  </a>
-                ))
-              : null}
-            <a
-              href={href({ name: "projects" })}
-              data-key="projects"
-              aria-current={current === "projects" ? "page" : undefined}
-              className={BAR_LINK}
-            >
-              Projects
-              {projectCount ? (
-                <span className="rounded-[5px] bg-hover px-1.5 text-[12px] leading-[18px] tabular-nums text-ink-muted">
-                  {projectCount}
-                </span>
-              ) : null}
-            </a>
-          </BarNav>
-          <div className="ml-auto flex items-center gap-1">
-            <a
-              href={REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`${APP_NAME} on GitHub`}
-              title={`${APP_NAME} on GitHub`}
-              // The narrowest phones have no room for it; the footer links there too.
-              className={cx(BAR_ICON, "max-[359px]:hidden")}
-            >
-              <GitHubMark className="size-4" />
-            </a>
-            <ThemeToggle className="size-8 rounded-lg" />
-            {/* The projects page has its own "New project" beside its title. */}
-            {current !== "home" ? null : projectCount ? (
-              <a href={href({ name: "projects" })} className={BAR_ACTION}>
-                Open projects
+          <Wordmark compact flap />
+        </a>
+        {current === "home" ? (
+          <BarNav here={part}>
+            {PAGE_PARTS.map(([id, label]) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                data-key={id}
+                aria-current={part === id ? "location" : undefined}
+                className={BAR_LINK}
+              >
+                {label}
               </a>
-            ) : (
-              <button type="button" onClick={onNewProject} className={BAR_ACTION}>
-                New project
-              </button>
-            )}
-          </div>
+            ))}
+          </BarNav>
+        ) : null}
+        <div className="flex items-center gap-2 justify-self-end md:col-start-3">
+          <ThemeToggle />
+          {/* The projects page has its own "New project" beside its title. */}
+          {current !== "home" ? null : projectCount ? (
+            <a href={href({ name: "projects" })} className={BAR_ACTION}>
+              Open projects
+            </a>
+          ) : (
+            <button type="button" onClick={onNewProject} className={BAR_ACTION}>
+              New project
+            </button>
+          )}
         </div>
       </div>
     </header>
@@ -342,12 +317,12 @@ function SiteHeader({
 }
 
 /**
- * The header's links, with one marker that slides under whichever is current:
- * the part of the page being read, or the projects page.
+ * The page's parts, with one short line on the bar's lower edge under the part
+ * being read. A window too narrow for them leaves them out: the page is one scroll.
  */
-function BarNav({ here, children }: { here: PartId | "projects" | null; children: ReactNode }) {
+function BarNav({ here, children }: { here: PartId | null; children: ReactNode }) {
   const nav = useRef<HTMLElement>(null);
-  // The marker is as wide as the links and cut down to the current one, so
+  // The line is as wide as the links and cut down to the current one, so
   // moving it writes no layout. It fades where it stands when nothing is current.
   const [mark, setMark] = useState({ left: 0, right: 0, on: false });
   useLayoutEffect(() => {
@@ -355,12 +330,12 @@ function BarNav({ here, children }: { here: PartId | "projects" | null; children
     if (!el) return;
     const place = () => {
       const link = here ? el.querySelector<HTMLElement>(`[data-key="${here}"]`) : null;
-      // A link the window is too narrow to show has no box to mark.
+      // Hidden with the rest on a narrow window, a link has no box to mark.
       setMark((old) =>
         link?.offsetWidth
           ? {
-              left: link.offsetLeft,
-              right: el.offsetWidth - link.offsetLeft - link.offsetWidth,
+              left: link.offsetLeft + LINK_INSET,
+              right: el.offsetWidth - link.offsetLeft - link.offsetWidth + LINK_INSET,
               on: true,
             }
           : { ...old, on: false },
@@ -372,16 +347,20 @@ function BarNav({ here, children }: { here: PartId | "projects" | null; children
     return () => resized.disconnect();
   }, [here]);
   return (
-    <nav ref={nav} aria-label="Main" className="relative flex items-center gap-0.5">
+    <nav
+      ref={nav}
+      aria-label="Main"
+      className="relative flex items-center self-stretch max-md:hidden"
+    >
+      {children}
       <span
         aria-hidden="true"
-        className="absolute inset-0 bg-hover transition-[clip-path,opacity] duration-(--dur-dialog) ease-(--ease-enter)"
+        className="absolute inset-x-0 -bottom-px h-0.5 bg-accent transition-[clip-path,opacity] duration-(--dur-dialog) ease-(--ease-enter)"
         style={{
-          clipPath: `inset(0 ${mark.right}px 0 ${mark.left}px round 8px)`,
+          clipPath: `inset(0 ${mark.right}px 0 ${mark.left}px)`,
           opacity: mark.on ? 1 : 0,
         }}
       />
-      {children}
     </nav>
   );
 }

@@ -151,7 +151,6 @@
   --color-sheet-rule: rgb(213 223 225);
   --color-sheet-wash: rgb(243 246 247);
   --color-sheet-accent: rgb(3 104 119);
-  --color-bar: rgb(var(--brand-bg) / 0.86);
   --color-sev-critical: rgb(var(--sev-critical));
   --color-sev-high: rgb(var(--sev-high));
   --color-sev-medium: rgb(var(--sev-medium));
