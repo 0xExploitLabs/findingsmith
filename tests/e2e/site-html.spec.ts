@@ -55,8 +55,10 @@ test.describe("without JavaScript", () => {
     page,
   }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(HEADLINE);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const headline = page.getByRole("heading", { level: 1 });
+    await expect(headline).toBeVisible();
+    // Read as text, the headline's two lines are words apart.
+    expect(await headline.textContent()).toBe(HEADLINE);
     await expect(
       page.getByText("Write each finding in Markdown, start from a library of write-ups"),
     ).toBeVisible();
@@ -108,9 +110,6 @@ test("the HTML alone holds one headline, the sections' words and data a crawler 
 }) => {
   const html = await (await request.get("/")).text();
   expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
-  // Read as text, the headline's two lines are words apart.
-  const h1 = /<h1[^>]*>(.*?)<\/h1>/.exec(html)?.[1]?.replace(/<[^>]+>/g, "");
-  expect(h1).toBe(HEADLINE);
   for (const words of [
     "Pick it from the library, or start from a blank one.",
     "Build a CVSS 3.1 vector in the calculator or paste a 3.1 or 4.0 one",
