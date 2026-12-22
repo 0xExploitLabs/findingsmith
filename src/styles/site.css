@@ -179,3 +179,117 @@
     animation-name: wing-idle-right;
   }
 }
+
+/* The bar leaves as the page is read downwards and returns as it turns upwards.
+   It fades where it stands, lifting a little: its controls stay inside the
+   window, so the keyboard reaching one of them does not move the page. */
+.site-bar {
+  transition:
+    opacity 240ms var(--ease-out),
+    translate 240ms var(--ease-out);
+}
+.site-bar[data-away] {
+  opacity: 0;
+  translate: 0 -8px;
+  transition:
+    opacity 180ms var(--ease-enter),
+    translate 180ms var(--ease-enter);
+}
+
+/* Two bars that cross into the close control, in place. */
+.menu-button > span {
+  position: absolute;
+  top: calc(50% - 1px);
+  left: calc(50% - 9px);
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transition:
+    translate var(--dur-short) var(--ease-out),
+    rotate var(--dur-short) var(--ease-out);
+}
+.menu-button > span:first-child {
+  translate: 0 -3px;
+}
+.menu-button > span:last-child {
+  translate: 0 3px;
+}
+.menu-button[aria-expanded="true"] > span:first-child {
+  translate: 0 0;
+  rotate: 45deg;
+}
+.menu-button[aria-expanded="true"] > span:last-child {
+  translate: 0 0;
+  rotate: -45deg;
+}
+
+/* The menu is drawn down over the page from under the bar, as the page's pictures
+   are uncovered, and goes back up quicker; either can be turned round midway. */
+.site-menu {
+  visibility: hidden;
+  clip-path: inset(0 0 100% 0);
+  transition:
+    clip-path 200ms var(--ease-enter),
+    visibility 0s 200ms;
+}
+.site-menu[data-open] {
+  visibility: visible;
+  clip-path: inset(0 0 0 0);
+  transition:
+    clip-path 320ms var(--ease-out),
+    visibility 0s;
+}
+/* Its lines step up into place one after another; on the way out they go with it. */
+.site-menu li:nth-child(2) {
+  --step: 1;
+}
+.site-menu li:nth-child(3) {
+  --step: 2;
+}
+.site-menu li:nth-child(4) {
+  --step: 3;
+}
+.menu-foot {
+  --step: 4;
+}
+.menu-action {
+  --step: 5;
+}
+.menu-step {
+  opacity: 0;
+  translate: 0 14px;
+  transition:
+    opacity 200ms var(--ease-enter),
+    translate 0s 200ms;
+}
+.site-menu[data-open] .menu-step {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 280ms var(--ease-out) calc(40ms + var(--step, 0) * 35ms),
+    translate 280ms var(--ease-out) calc(40ms + var(--step, 0) * 35ms);
+}
+/* With reduced motion nothing travels: the menu and its lines fade. */
+@media (prefers-reduced-motion: reduce) {
+  .site-menu {
+    clip-path: none;
+    opacity: 0;
+    transition:
+      opacity 160ms linear,
+      visibility 0s 160ms;
+  }
+  .site-menu[data-open] {
+    clip-path: none;
+    opacity: 1;
+    transition:
+      opacity 160ms linear,
+      visibility 0s;
+  }
+  .menu-step {
+    translate: none;
+  }
+  .menu-button > span {
+    transition: none;
+  }
+}

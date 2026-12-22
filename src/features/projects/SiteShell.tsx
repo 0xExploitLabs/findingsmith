@@ -7,47 +7,17 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { APP_NAME, ORG_EMAIL, ORG_LINKS, ORG_NAME, ORG_URL, REPO_URL } from "../../brand";
 import { href, type Route } from "../../state/router";
 import { reducedMotion } from "../../ui/motion";
 import { cx } from "../../ui/primitives";
 import type { SmoothScroll } from "../../ui/smoothScroll";
-import { ThemeToggle } from "../../ui/ThemeToggle";
-import { Cicada, Wordmark } from "../../ui/Wordmark";
+import { Cicada } from "../../ui/Wordmark";
+import { SiteBar } from "./SiteBar";
+import { SiteMenu } from "./SiteMenu";
 import { importFile } from "./shared";
-
-/**
- * The buttons of the two site pages: "solid" is the one main action, in the
- * accent so it cannot be missed in either theme; "soft" sits beside it;
- * "field" stands on the sky blue field. "sm" is the size the header uses.
- */
-export function siteButton(
-  kind: "solid" | "soft" | "field",
-  className?: string,
-  size: "md" | "sm" = "md",
-): string {
-  return cx(
-    "inline-flex select-none items-center justify-center whitespace-nowrap font-medium transition-[scale,background-color,border-color] duration-(--dur-press) ease-(--ease-enter) active:scale-[0.97] [&_svg]:shrink-0",
-    size === "md"
-      ? "h-11 gap-2 rounded-[10px] px-5 text-[14.5px] [&_svg]:size-4"
-      : "h-9 gap-1.5 rounded-lg px-3.5 text-[13.5px] [&_svg]:size-3.5",
-    kind === "solid" && "bg-accent text-ink-inverse hover:bg-accent-deep",
-    kind === "soft" &&
-      "border border-line-strong bg-surface-2 text-ink hover:border-line-hover hover:bg-surface-3",
-    kind === "field" && "bg-on-field text-sheet",
-    className,
-  );
-}
-
-/** The parts of the landing page the header links to, by the id of their section. */
-export const PAGE_PARTS = [
-  ["features", "Features"],
-  ["library", "Library"],
-  ["report", "Report"],
-  ["faq", "FAQ"],
-] as const;
-
-type PartId = (typeof PAGE_PARTS)[number][0];
+import { PAGE_PARTS, type PartId, siteButton } from "./site";
 
 /**
  * Eases the wheel on a site page, once the code for it has loaded. With
@@ -56,14 +26,24 @@ type PartId = (typeof PAGE_PARTS)[number][0];
 function useSmoothScroll(
   scroller: RefObject<HTMLElement | null>,
   content: RefObject<HTMLElement | null>,
+  /** Something covers the page: it holds still until that is gone. */
+  held: boolean,
 ): RefObject<SmoothScroll | null> {
   const smooth = useRef<SmoothScroll | null>(null);
+  const holding = useRef(held);
+  // In the same commit as what covers or uncovers the page, so a link in a
+  // menu that shuts as it is followed finds the page free to travel.
+  useLayoutEffect(() => {
+    holding.current = held;
+    smooth.current?.hold(held);
+  }, [held]);
   useEffect(() => {
     if (reducedMotion()) return;
     let gone = false;
     void import("../../ui/smoothScroll").then(({ startSmoothScroll }) => {
       if (gone || !scroller.current || !content.current) return;
       smooth.current = startSmoothScroll(scroller.current, content.current);
+      smooth.current.hold(holding.current);
     });
     return () => {
       gone = true;
@@ -110,22 +90,8 @@ function useCurrentPart(scroller: RefObject<HTMLElement | null>, on: boolean): P
   return part;
 }
 
-/** Whether the page has left its top, which is when the header lifts off it. */
-function useScrolled(scroller: RefObject<HTMLElement | null>): boolean {
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const read = () => setScrolled(el.scrollTop > 8);
-    read();
-    el.addEventListener("scroll", read, { passive: true });
-    return () => el.removeEventListener("scroll", read);
-  }, [scroller]);
-  return scrolled;
-}
-
 /**
- * The frame both site pages share: the floating header, the footer, and a
+ * The frame both site pages share: the floating bar, its menu, the footer, and a
  * page-wide drop target for project files. The wheel is eased; everything
  * else scrolls natively.
  */
@@ -144,7 +110,16 @@ export function SiteShell({
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
-  const smooth = useSmoothScroll(scroller, content);
+  const bar = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const smooth = useSmoothScroll(scroller, content, menuOpen);
+  // Shut at once, not on the next render: what shut it may go on to move the
+  // page or open a dialog, and both need the page given back first.
+  const closeMenu = (to: "button" | "page") => {
+    flushSync(() => setMenuOpen(false));
+    if (to === "button") menuButton.current?.focus();
+  };
   // The page scrolls inside this frame, not the window: it takes the focus when
   // nothing else has it, so the arrow keys, Space and Page Down scroll it from
   // the start, without a click in the page first.
@@ -152,14 +127,15 @@ export function SiteShell({
     if (document.activeElement === document.body) scroller.current?.focus({ preventScroll: true });
   }, []);
   const part = useCurrentPart(scroller, current === "home");
-  const scrolled = useScrolled(scroller);
 
   // A link to a part of this page travels there; the address keeps the part, to share or come back to.
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
-    const id = link?.getAttribute("href")?.slice(1);
-    const target = id && !id.startsWith("/") ? document.getElementById(id) : null;
+    const link = e.target instanceof Element ? e.target.closest("a") : null;
+    // Any link followed from under an open menu shuts it first, and frees the page to travel.
+    if (link && menuOpen) closeMenu("page");
+    const id = link?.getAttribute("href")?.match(/^#(?!\/)(.+)/)?.[1];
+    const target = id ? document.getElementById(id) : null;
     if (!target) return;
     e.preventDefault();
     history.pushState(null, "", `#${id}`);
@@ -181,7 +157,11 @@ export function SiteShell({
       // The header floats over the page: keep focused and linked-to targets clear of it.
       data-scroller=""
       tabIndex={-1}
-      className="relative h-full scroll-pt-[72px] overflow-y-auto outline-none"
+      className={cx(
+        "relative h-full scroll-pt-[calc(var(--site-bar)+8px)] outline-none [--site-bar:68px] md:[--site-bar:72px]",
+        // Under an open menu the page cannot be scrolled, and keeps its scrollbar's room so nothing shifts.
+        menuOpen ? "overflow-y-hidden [scrollbar-gutter:stable]" : "overflow-y-auto",
+      )}
       onClick={onClick}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes("Files")) return;
@@ -200,30 +180,51 @@ export function SiteShell({
       }}
     >
       <div ref={content} className="flex min-h-full flex-col">
-        {/* The first stop for the keyboard: past the header's links, straight to the page. */}
-        <button
-          type="button"
-          onClick={() => main.current?.focus()}
-          className={siteButton(
-            "soft",
-            // Out of sight above the window until the keyboard reaches it, then over the mark, on the page's left edge.
-            "absolute top-3 left-[max(1.5rem,calc(50%-596px))] z-30 -translate-y-24 shadow-float focus-visible:translate-y-0 max-sm:left-4",
-            "sm",
-          )}
-        >
-          Skip to content
-        </button>
-        <SiteHeader
+        {/* The first stop for the keyboard: past the bar's links, straight to the page.
+            It keeps to the window's top, so it is in sight wherever the page has been read to. */}
+        <div className="sticky top-0 z-30 h-0">
+          <button
+            type="button"
+            inert={menuOpen}
+            onClick={() => main.current?.focus()}
+            className={siteButton(
+              "soft",
+              // Unseen where it stands, over the mark in the bar, until the keyboard reaches it. Like the
+              // bar's controls it sits inside the page's scroll padding and gives it back, so reaching it
+              // does not move the page.
+              "pointer-events-none absolute top-[18px] left-[max(2.25rem,calc(50%-584px))] scroll-mt-[calc(-1*var(--site-bar)-8px)] opacity-0 shadow-float focus-visible:pointer-events-auto focus-visible:opacity-100 max-md:top-4 max-md:left-4",
+              "sm",
+            )}
+          >
+            Skip to content
+          </button>
+        </div>
+        <SiteBar
           current={current}
           part={part}
-          scrolled={scrolled}
           projectCount={projectCount}
+          scroller={scroller}
+          bar={bar}
+          menuOpen={menuOpen}
+          menuButton={menuButton}
+          onMenu={() => setMenuOpen((open) => !open)}
           onNewProject={onNewProject}
         />
-        <main ref={main} tabIndex={-1} className="flex-1 outline-none">
+        {current === "home" ? (
+          <SiteMenu
+            open={menuOpen}
+            part={part}
+            projectCount={projectCount}
+            bar={bar}
+            onClose={closeMenu}
+            onNewProject={onNewProject}
+          />
+        ) : null}
+        {/* The page behind an open menu is out of the keyboard's and a screen reader's reach. */}
+        <main ref={main} tabIndex={-1} inert={menuOpen} className="flex-1 outline-none">
           {children}
         </main>
-        <SiteFooter onNewProject={onNewProject} />
+        <SiteFooter inert={menuOpen} onNewProject={onNewProject} />
       </div>
       {dragging ? (
         <div
@@ -239,139 +240,17 @@ export function SiteShell({
   );
 }
 
-const BAR_LINK =
-  "flex h-8 items-center rounded-md px-3 text-[14px] font-medium text-ink-muted transition-colors duration-(--dur-press) ease-(--ease-enter) hover:text-ink aria-[current]:text-ink";
-
-/** A link's padding at each side, in pixels: the line under it is as wide as its word. */
-const LINK_INSET = 12;
-
-/** The bar's one action, the visitor's next step: back to their projects, or a first one. */
-const BAR_ACTION = siteButton("solid", undefined, "sm");
-
-/**
- * A plain bar across the top, in the page's own colour and on the page's own
- * grid: the mark and name, the page's parts in the middle, then the theme and
- * the one action. It has no edge of its own until the page scrolls under it.
- */
-function SiteHeader({
-  current,
-  part,
-  scrolled,
-  projectCount,
-  onNewProject,
-}: {
-  current: "home" | "projects";
-  part: PartId | null;
-  scrolled: boolean;
-  projectCount: number | null;
-  onNewProject: () => void;
-}) {
-  return (
-    <header
-      data-scrolled={scrolled ? "" : undefined}
-      // The page's scroll padding keeps targets clear of this bar. The bar's own
-      // controls sit inside that padding, so they give it back: focusing one
-      // (a dialog handing focus back, or Tab) must not scroll the page.
-      className="site-bar sticky top-0 z-20 box-content h-[60px] shrink-0 border-b border-transparent bg-bg transition-[border-color] duration-(--dur-dialog) ease-(--ease-enter) data-[scrolled]:border-line [&_:is(a,button)]:scroll-mt-[-72px]"
-    >
-      {/* Three columns once the parts fit, so they sit at the page's centre whatever flanks them; before that, the two ends. */}
-      <div className="mx-auto flex h-full max-w-[1240px] items-center justify-between gap-6 px-6 max-sm:px-4 md:grid md:grid-cols-[1fr_auto_1fr]">
-        <a
-          href={href({ name: "home" })}
-          aria-label={`${APP_NAME}, home`}
-          className="flex h-8 items-center justify-self-start rounded-md"
-        >
-          <Wordmark compact flap />
-        </a>
-        {current === "home" ? (
-          <BarNav here={part}>
-            {PAGE_PARTS.map(([id, label]) => (
-              <a
-                key={id}
-                href={`#${id}`}
-                data-key={id}
-                aria-current={part === id ? "location" : undefined}
-                className={BAR_LINK}
-              >
-                {label}
-              </a>
-            ))}
-          </BarNav>
-        ) : null}
-        <div className="flex items-center gap-2 justify-self-end md:col-start-3">
-          <ThemeToggle />
-          {/* The projects page has its own "New project" beside its title. */}
-          {current !== "home" ? null : projectCount ? (
-            <a href={href({ name: "projects" })} className={BAR_ACTION}>
-              Open projects
-            </a>
-          ) : (
-            <button type="button" onClick={onNewProject} className={BAR_ACTION}>
-              New project
-            </button>
-          )}
-        </div>
-      </div>
-    </header>
-  );
-}
-
-/**
- * The page's parts, with one short line on the bar's lower edge under the part
- * being read. A window too narrow for them leaves them out: the page is one scroll.
- */
-function BarNav({ here, children }: { here: PartId | null; children: ReactNode }) {
-  const nav = useRef<HTMLElement>(null);
-  // The line is as wide as the links and cut down to the current one, so
-  // moving it writes no layout. It fades where it stands when nothing is current.
-  const [mark, setMark] = useState({ left: 0, right: 0, on: false });
-  useLayoutEffect(() => {
-    const el = nav.current;
-    if (!el) return;
-    const place = () => {
-      const link = here ? el.querySelector<HTMLElement>(`[data-key="${here}"]`) : null;
-      // Hidden with the rest on a narrow window, a link has no box to mark.
-      setMark((old) =>
-        link?.offsetWidth
-          ? {
-              left: link.offsetLeft + LINK_INSET,
-              right: el.offsetWidth - link.offsetLeft - link.offsetWidth + LINK_INSET,
-              on: true,
-            }
-          : { ...old, on: false },
-      );
-    };
-    place();
-    const resized = new ResizeObserver(place);
-    resized.observe(el);
-    return () => resized.disconnect();
-  }, [here]);
-  return (
-    <nav
-      ref={nav}
-      aria-label="Main"
-      className="relative flex items-center self-stretch max-md:hidden"
-    >
-      {children}
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-0 -bottom-px h-0.5 bg-accent transition-[clip-path,opacity] duration-(--dur-dialog) ease-(--ease-enter)"
-        style={{
-          clipPath: `inset(0 ${mark.right}px 0 ${mark.left}px)`,
-          opacity: mark.on ? 1 : 0,
-        }}
-      />
-    </nav>
-  );
-}
-
 const FOOT_LINK =
   "rounded-sm text-ink underline decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-(--dur-press) hover:decoration-current";
 
-function SiteFooter({ onNewProject }: { onNewProject: () => void }) {
+function SiteFooter({ inert, onNewProject }: { inert: boolean; onNewProject: () => void }) {
   return (
     // data-live: the big cicada at its foot rests its wings slowly.
-    <footer data-live="" className="site-footer shrink-0 overflow-hidden pt-20 sm:pt-28">
+    <footer
+      data-live=""
+      inert={inert}
+      className="site-footer shrink-0 overflow-hidden pt-20 sm:pt-28"
+    >
       <div className="mx-auto max-w-[1240px] px-6">
         <div className="grid gap-x-16 gap-y-12 md:grid-cols-[minmax(0,1fr)_auto_auto]">
           <div>

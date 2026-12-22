@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { PixelCorner } from "../../ui/motion";
 import { cx } from "../../ui/primitives";
-import { PAGE_PARTS } from "../projects/SiteShell";
+import { PAGE_PARTS } from "../projects/site";
 import { Closing, Comparison, Faq, Privacy } from "./Facts";
 import { reveal, useReveals } from "./motion";
 import { ReportRun } from "./ReportRun";
