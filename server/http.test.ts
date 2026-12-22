@@ -267,12 +267,12 @@ describe("the page", () => {
 });
 
 describe("the open stream", () => {
-  async function listen(as: "tab" | "agent") {
+  async function listen(as: "tab" | "agent", id = "") {
     const lines: unknown[] = [];
     const req = request({
       host: "127.0.0.1",
       port,
-      path: `/api/events?as=${as}`,
+      path: `/api/events?as=${as}&id=${id}`,
       headers: { authorization: `Bearer ${SECRET}` },
     });
     req.end();
@@ -305,6 +305,61 @@ describe("the open stream", () => {
       ]),
     );
     tab.end();
+  });
+
+  it("tells what an agent does, before the write that brings it, and when it leaves", async () => {
+    const project = createProject("Live");
+    const agent = { id: newId(), name: "Zoë 🦊" };
+    const as = { "x-findingsmith-agent": encodeURIComponent(JSON.stringify(agent)) };
+    const tab = await listen("tab");
+    const stream = await listen("agent", agent.id);
+    await call("putProject", { project }, as);
+    const id = newId();
+    await call("addFinding", { projectId: project.id, id, draft: { title: "New" } }, as);
+    const section = { projectId: project.id, ref: "F-001", title: "Impact", text: "Bad.\n" };
+    await call("writeSection", section, as);
+
+    const at = { projectId: project.id, project: "Live" };
+    const written = { kind: "written", projectId: project.id, by: null };
+    const last = {
+      ...at,
+      kind: "section",
+      findingId: id,
+      ref: "F-001",
+      title: "Impact",
+      length: 4,
+    };
+    await vi.waitFor(() =>
+      expect(tab.lines).toEqual([
+        { kind: "connected", version: "1.2.3" },
+        { kind: "step", agent, step: { ...at, kind: "project" } },
+        written,
+        { kind: "step", agent, step: { ...at, kind: "finding", findingId: id, ref: "F-001" } },
+        written,
+        { kind: "step", agent, step: last },
+        written,
+      ]),
+    );
+    const listed = async () => JSON.parse((await call("listAgents")).text).agents;
+    expect(await listed()).toEqual([{ ...agent, last }]);
+
+    stream.end();
+    await vi.waitFor(() => expect(tab.lines.at(-1)).toEqual({ kind: "left", agentId: agent.id }));
+    expect(await listed()).toEqual([]);
+    tab.end();
+  });
+
+  it("does not take an agent's word for what it is called", async () => {
+    const project = createProject("Live");
+    const names = [{ id: "../x", name: "A" }, { id: newId(), name: "x".repeat(200) }, "A", {}];
+    for (const agent of names) {
+      const as = { "x-findingsmith-agent": encodeURIComponent(JSON.stringify(agent)) };
+      expect((await call("putProject", { project }, as)).status).toBe(400);
+    }
+    expect((await call("putProject", { project }, { "x-findingsmith-agent": "%" })).status).toBe(
+      400,
+    );
+    expect(await store.getProject(project.id)).toBeUndefined();
   });
 
   it("tells the writer too when its finding was given another number", async () => {

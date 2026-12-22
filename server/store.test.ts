@@ -249,6 +249,65 @@ describe("a finding from an agent", () => {
   });
 });
 
+describe("a section from an agent", () => {
+  async function added() {
+    const { project } = await projectWith();
+    const one = await store.addFinding(project.id, newId(), { title: "Agent's" });
+    if (!one) throw new Error("not added");
+    const write = (title: string, text: string, revision?: string) =>
+      store.writeSection({ projectId: project.id, ref: "f-001", title, text, revision });
+    const body = async () => (await store.listFindings(project.id)).findings[0]?.body ?? "";
+    return { project, one, write, body };
+  }
+
+  it("fills an empty one, and an untouched list, without a revision", async () => {
+    const { one, write, body } = await added();
+    const first = await write("Impact", "Bad.");
+    expect(first).toMatchObject({ kind: "written", finding: { id: one.finding.id, number: 1 } });
+    expect(first).not.toMatchObject({ revision: one.revision });
+    expect((await write("Steps to reproduce", "1. Go.")).kind).toBe("written");
+    expect(await body()).toContain("## Impact\n\nBad.\n");
+    expect(await body()).toContain("## Steps to reproduce\n\n1. Go.\n");
+  });
+
+  it("replaces text only for one that knows the finding as it is now", async () => {
+    const { project, one, write, body } = await added();
+    await write("Impact", "Agent's.");
+    const [finding] = (await store.listFindings(project.id)).findings as [Finding];
+    const edited = { ...finding, body: finding.body.replace("Agent's.", "The tester's.") };
+    await store.saveEdits({ projectId: project.id, project: null, findings: [edited] });
+
+    for (const revision of [undefined, one.revision, "made up"]) {
+      const answer = await write("Impact", "Again.", revision);
+      expect(answer).toMatchObject({ kind: "taken", text: "The tester's." });
+      expect(await body()).toBe(edited.body);
+    }
+    const refused = await write("Impact", "Again.");
+    if (refused.kind !== "taken") throw new Error("written");
+    expect((await write("Impact", "Again.", refused.revision)).kind).toBe("written");
+    expect(await body()).toContain("Again.");
+  });
+
+  it("asked for twice is written once", async () => {
+    const { write, body } = await added();
+    const first = await write("Proof of concept", "It works.");
+    const once = await body();
+    expect(await write("Proof of concept", "It works.")).toEqual(first);
+    expect(await body()).toBe(once);
+  });
+
+  it("goes nowhere when its finding or its project is not there", async () => {
+    const { project } = await added();
+    const section = { title: "Impact", text: "x" };
+    expect(await store.writeSection({ projectId: project.id, ref: "F-009", ...section })).toEqual({
+      kind: "noFinding",
+    });
+    expect(await store.writeSection({ projectId: newId(), ref: "F-001", ...section })).toEqual({
+      kind: "noProject",
+    });
+  });
+});
+
 describe("a deleted project", () => {
   it("takes its findings and images with it, and stays deleted", async () => {
     const { project, findings } = await projectWith("One");

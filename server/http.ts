@@ -1,9 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod";
-import { type LocalCall, type LocalEvent, TAB_HEADER } from "../src/data/localApi";
-import { createCalls, LIMIT, MB } from "./calls";
+import { AGENT_HEADER, type LocalCall, type LocalEvent, TAB_HEADER } from "../src/data/localApi";
+import { NAME_LENGTH, trackAgents } from "./agents";
+import { type Caller, createCalls, LIMIT, MB } from "./calls";
 import { Unreadable } from "./files";
+import * as records from "./records";
 import { proofOf, same } from "./secret";
 import { openSite } from "./site";
 import { Refused, type Store } from "./store";
@@ -15,6 +17,14 @@ const CODE_LIFE = MINUTE;
 const IDLE = 30 * MINUTE;
 /** Often enough that neither end takes a quiet stream for a dead one. */
 const HEARTBEAT = 30_000;
+
+const agentHeader = z.object({
+  id: records.id,
+  name: z
+    .string()
+    .min(1)
+    .max(2 * NAME_LENGTH),
+});
 
 /** An answer that is not the one asked for, in words for whoever asked. */
 class Failure extends Error {
@@ -62,9 +72,10 @@ export async function createLocalServer({
   };
   let lastPresent = now();
   const tell = (res: ServerResponse, event: LocalEvent) => res.write(`${JSON.stringify(event)}\n`);
-  const written = (projectId: string, by: string | null) => {
-    for (const res of streams.keys()) tell(res, { kind: "written", projectId, by });
+  const tellAll = (event: LocalEvent) => {
+    for (const res of streams.keys()) tell(res, event);
   };
+  const agents = trackAgents();
 
   /** One-time codes, and when each stops working. */
   const codes = new Map<string, number>();
@@ -79,7 +90,17 @@ export async function createLocalServer({
     return code;
   }
 
-  const calls = createCalls(store, { written, newCode, stop: onStop });
+  const calls = createCalls(store, {
+    written: (projectId, by) =>
+      tellAll({ kind: "written", projectId, by: by?.kind === "tab" ? by.id : null }),
+    step: (by, step) => {
+      if (by?.kind !== "agent" || !agents.did(by.agent, step)) return;
+      tellAll({ kind: "step", agent: by.agent, step });
+    },
+    agents: agents.list,
+    newCode,
+    stop: onStop,
+  });
 
   async function readJson(req: IncomingMessage, limit: number): Promise<unknown> {
     if (req.headers["content-type"]?.split(";")[0]?.trim() !== "application/json") {
@@ -108,10 +129,21 @@ export async function createLocalServer({
     throw new Failure(400, `${issue?.path.join(".") || "The request"}: ${issue?.message}.`);
   }
 
+  function callerOf({ headers }: IncomingMessage): Caller {
+    const tab = headers[TAB_HEADER];
+    if (typeof tab === "string") return { kind: "tab", id: tab };
+    const agent = headers[AGENT_HEADER];
+    if (typeof agent !== "string") return null;
+    try {
+      return { kind: "agent", agent: agentHeader.parse(JSON.parse(decodeURIComponent(agent))) };
+    } catch {
+      throw new Failure(400, "The agent is not named as it should be.");
+    }
+  }
+
   async function answerCall<K extends LocalCall>(name: K, req: IncomingMessage) {
     const { ask, limit = LIMIT.records, run } = calls[name];
-    const by = req.headers[TAB_HEADER];
-    return run(parse(ask, await readJson(req, limit)), typeof by === "string" ? by : null);
+    return run(parse(ask, await readJson(req, limit)), callerOf(req));
   }
 
   /** Whether a request was sent to this server's own address, by its own page or by no page at all. */
@@ -124,14 +156,18 @@ export async function createLocalServer({
   const hasSecret = (req: IncomingMessage) =>
     same(req.headers.authorization ?? "", `Bearer ${secret}`);
 
-  function openStream(req: IncomingMessage, res: ServerResponse, as: string | null) {
+  function openStream(req: IncomingMessage, res: ServerResponse, query: URLSearchParams) {
+    const as = query.get("as") === "tab" ? "tab" : "agent";
+    const agentId = as === "agent" ? query.get("id") : null;
     res.writeHead(200, { "content-type": "application/x-ndjson" });
-    streams.set(res, as === "tab" ? "tab" : "agent");
+    streams.set(res, as);
     if (as === "tab") tabExpected = 0;
+    if (agentId) agents.came(agentId);
     tell(res, { kind: "connected", version });
     req.on("close", () => {
       streams.delete(res);
       lastPresent = now();
+      if (agentId && agents.left(agentId)) tellAll({ kind: "left", agentId });
     });
   }
 
@@ -160,7 +196,7 @@ export async function createLocalServer({
     if (!hasSecret(req)) throw new Failure(401, "The secret is missing or wrong.");
     if (name === "events") {
       needs("GET");
-      openStream(req, res, url.searchParams.get("as"));
+      openStream(req, res, url.searchParams);
       return undefined;
     }
     if (!isCall(name)) throw new Failure(404, "There is no such call.");

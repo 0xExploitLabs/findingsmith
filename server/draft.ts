@@ -38,40 +38,23 @@ export const projectInput = z.object({
   scope: markdown("What was tested and what was out of scope, as a list or a table."),
 });
 
+const project_id = z.string().describe("The ID that create_project returned.");
+
 export const findingInput = z.object({
-  project_id: z.string().describe("The ID that create_project returned."),
+  project_id,
   title: z
     .string()
     .trim()
     .min(1)
     .max(300)
     .describe('The flaw and where it is: "SQL injection in the product search".'),
-  description: markdown("What is wrong and where, in a paragraph or two."),
-  impact: markdown("What an attacker gains, and what that costs the business."),
-  steps_to_reproduce: markdown(
-    "Numbered steps anyone can follow, with requests and responses in fenced code blocks.",
-  ),
-  remediation: markdown("How to fix it, the most effective measure first."),
-  references: markdown("A list of links to the weakness, the standard or the advisory."),
-  other_sections: z
-    .array(
-      z.object({
-        heading: z.string().trim().min(1).max(200).describe('Such as "Proof of concept".'),
-        text: z.string().describe("Markdown."),
-      }),
-    )
-    .optional()
-    .describe("More sections, placed after the ones above."),
-  cvss: z
+  rating: z
     .string()
-    .optional()
+    .trim()
+    .min(1)
     .describe(
-      "A full CVSS 3.1 or 4.0 base vector, such as CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H. It decides the severity.",
+      `How severe it is. A full CVSS 3.1 or 4.0 base vector, such as CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H, which also gives the score. Only when no vector fits the finding, one of: ${SEVERITIES.join(", ")}.`,
     ),
-  severity: z
-    .enum(SEVERITIES)
-    .optional()
-    .describe("Only for a finding that has no CVSS vector; not used when cvss is given."),
   affected_assets: z
     .array(z.string())
     .optional()
@@ -90,29 +73,58 @@ export const findingInput = z.object({
     .describe("Only for a published vulnerability, such as CVE-2021-44228."),
 });
 
+export const sectionInput = z.object({
+  project_id,
+  finding_id: z.string().trim().describe("The finding's ID as add_finding returned it: F-001."),
+  section: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .describe(
+      "The section's heading. Every finding has Description (what is wrong and where), Impact (what an attacker gains, and what that costs the business), Steps to reproduce (numbered, with requests and responses in fenced code blocks), Remediation (the most effective measure first) and References (a list of links). Any other heading, such as Proof of concept, adds a section after them.",
+    ),
+  text: z
+    .string()
+    .trim()
+    .min(1)
+    .describe(
+      "The section's whole text in Markdown, without its heading. Use ### for headings in it.",
+    ),
+  revision: z
+    .string()
+    .trim()
+    .optional()
+    .describe(
+      "Only to replace text that the section has already: the finding's revision, as the last call for it returned it.",
+    ),
+});
+
 export type ProjectInput = z.infer<typeof projectInput>;
 export type FindingInput = Omit<z.infer<typeof findingInput>, "project_id">;
+export type SectionInput = Pick<z.infer<typeof sectionInput>, "section" | "text">;
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
-/** Writes sections into a document, each under its heading, and makes sure that each is still one. */
-function withSections(
-  body: string,
-  sections: { field: string; heading: string; text: string | undefined }[],
-): string {
-  let next = body;
-  for (const { field, heading, text } of sections) {
-    if (!text?.trim()) continue;
-    // A heading after the text that is not found again is inside a code block the text left open.
-    const probe = headingLines(`${text}\n\n## End`);
-    if (probe.at(-1)?.title !== "End") {
-      throw new Error(
-        `${field} has a code block that is not closed. End it with a line of its own that has only the fence.`,
-      );
-    }
-    next = withSection(next, heading, text);
+/**
+ * The text of one section, once it is sure to stay one: `field` is what the
+ * agent knows it by.
+ */
+function sectionText(field: string, text: string): string {
+  // A heading after the text that is not found again is inside a code block the text left open.
+  const headings = headingLines(`${text}\n\n## End`);
+  if (headings.at(-1)?.title !== "End") {
+    throw new Error(
+      `${field} has a code block that is not closed. End it with a line of its own that has only the fence.`,
+    );
   }
-  return next;
+  const [inside] = headings.slice(0, -1);
+  if (inside) {
+    throw new Error(
+      `${field} has the heading "## ${inside.title}", which would start another section. Use ### for a heading inside a section, or write that section with a call of its own.`,
+    );
+  }
+  return text.trim();
 }
 
 export function draftProject(input: ProjectInput): Project {
@@ -121,51 +133,66 @@ export function draftProject(input: ProjectInput): Project {
     throw new Error("end_date is before start_date.");
   }
   const project = createProject(oneLine(input.name));
+  const scope = input.scope?.trim() && sectionText("scope", input.scope);
   return {
     ...project,
     client: oneLine(input.client ?? ""),
     startDate: start_date,
     endDate: end_date,
-    body: withSections(project.body, [{ field: "scope", heading: "Scope", text: input.scope }]),
+    body: scope ? withSection(project.body, "Scope", scope) : project.body,
   };
 }
 
-export function draftFinding(input: FindingInput): FindingDraft {
-  const { cvss = "", severity, cwe, cve } = input;
-  const vector = cvss.trim();
-  if (vector) {
-    const read = readCvss(vector);
-    if (!read.ok) throw new Error(`cvss: ${read.error}`);
-  } else if (!severity) {
-    throw new Error("Give cvss, or severity when the finding has no CVSS vector.");
+/** A severity by its name, whatever the case it is written in. */
+const severityOf = (rating: string) =>
+  SEVERITIES.find((s) => s.toLowerCase() === rating.trim().toLowerCase());
+
+export function draftFinding({
+  title,
+  rating,
+  affected_assets = [],
+  cwe,
+  cve,
+}: FindingInput): FindingDraft {
+  const severity = severityOf(rating);
+  const cvss = severity ? "" : rating.trim();
+  const read = severity ? null : readCvss(cvss);
+  if (read?.ok === false) {
+    throw new Error(
+      `rating is neither a severity (${SEVERITIES.join(", ")}) nor a CVSS vector: ${read.error}`,
+    );
   }
-  const blank = createFinding("");
   return {
-    title: oneLine(input.title),
-    cvss: vector,
+    title: oneLine(title),
+    cvss,
     ...(severity && { manualSeverity: severity }),
     cwe: cwe ? `CWE-${cwe.replace(/\D/g, "")}` : "",
     cve: cve?.toUpperCase() ?? "",
     properties: [
-      ...blank.properties,
+      ...createFinding("").properties,
       ...(cwe ? ["cwe" as const] : []),
       ...(cve ? ["cve" as const] : []),
     ],
-    assets: [...new Set((input.affected_assets ?? []).map(oneLine).filter(Boolean))],
-    body: withSections(blank.body, [
-      { field: "description", heading: "Description", text: input.description },
-      { field: "impact", heading: "Impact", text: input.impact },
-      {
-        field: "steps_to_reproduce",
-        heading: "Steps to reproduce",
-        text: input.steps_to_reproduce,
-      },
-      { field: "remediation", heading: "Remediation", text: input.remediation },
-      { field: "references", heading: "References", text: input.references },
-      ...(input.other_sections ?? []).map(({ heading, text }) => {
-        const title = oneLine(heading.replace(/^#+\s*/, ""));
-        return { field: title, heading: title, text };
-      }),
-    ]),
+    assets: [...new Set(affected_assets.map(oneLine).filter(Boolean))],
   };
+}
+
+export function draftSection({ section, text }: SectionInput): { title: string; text: string } {
+  // As the editor reads a heading: without its markup.
+  const title = oneLine(
+    section
+      .replace(/^[#\s]+|[#\s]+$/g, "")
+      .replace(/_/g, " ")
+      .replace(/[*`]+/g, ""),
+  );
+  if (!title) throw new Error("section needs the heading's text.");
+  // The heading is often sent along with the text it stands over.
+  const [first] = headingLines(text);
+  const repeated = first?.line === 0 && first.title.toLowerCase() === title.toLowerCase();
+  const own = sectionText(
+    "text",
+    repeated ? text.slice(text.indexOf("\n") + 1 || text.length) : text,
+  );
+  if (!own) throw new Error("text has only the section's heading. Send what goes under it.");
+  return { title, text: own };
 }
