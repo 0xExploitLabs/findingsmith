@@ -41,6 +41,46 @@ To use one you already have, set `CHROMIUM_PATH`, for example `CHROMIUM_PATH=/us
 - User-facing text is plain and short, and empty fields show an example instead of an instruction.
 - Nothing may send report data anywhere: no analytics, no remote fonts, no network calls with project content.
 
+## Releasing
+
+A maintainer cuts a release by merging the release pull request.
+[release-please](https://github.com/googleapis/release-please) opens that pull request after a push to `main` and rebuilds it on every later push.
+The pull request is titled `chore(main): release X.Y.Z`, sets the version in `package.json` and writes `CHANGELOG.md` from the commit messages.
+
+To release:
+
+1. Open the release pull request and press **Approve workflows to run**.
+   GitHub Actions opened the pull request, so its checks wait for a maintainer to start them.
+   If the button is missing, close the pull request and reopen it, which starts the checks.
+2. When both checks pass, approve the pull request and merge it.
+   Its author is the bot, so you can approve it yourself.
+3. The merge starts the release workflow, which tags the merged commit `vX.Y.Z` and publishes the GitHub release.
+
+The commits since the last release decide the next version:
+
+| Commit                                                             | Next version before 1.0.0 |
+| ------------------------------------------------------------------ | ------------------------- |
+| `fix` or `perf`                                                    | Patch, 0.2.0 to 0.2.1     |
+| `feat`                                                             | Minor, 0.2.0 to 0.3.0     |
+| Breaking change, marked `feat!` or with a `BREAKING CHANGE` footer | Minor, 0.2.0 to 0.3.0     |
+
+The changelog lists `feat`, `fix` and `perf` commits.
+Commits of other types, such as `test`, `chore` and `docs`, are left out and do not start a release on their own.
+
+Version 1.0.0 is released only on request.
+To request it, end the message of a commit that lands on `main` with this footer:
+
+```
+Release-As: 1.0.0
+```
+
+From 1.0.0 on, a breaking change raises the major version.
+
+`CHANGELOG.md` is generated.
+Never edit it by hand.
+
+The release workflow needs the repository setting **Allow GitHub Actions to create and approve pull requests**, found under **Settings**, **Actions**, **General**, **Workflow permissions**.
+
 ## Security
 
 Do not report a vulnerability in a public issue.
