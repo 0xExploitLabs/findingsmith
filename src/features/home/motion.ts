@@ -28,18 +28,37 @@ export const reveal = (kind: RevealKind) => ({ "data-reveal": kind }) as const;
 
 const SETTLED = "transform,opacity";
 
-const REVEALS: Record<RevealKind, (el: HTMLElement, scrollTrigger: ScrollTrigger.Vars) => void> = {
-  head: (el, scrollTrigger) => {
+type Reveal = (el: HTMLElement, scrollTrigger: ScrollTrigger.Vars) => void;
+
+/** An element's children rise into place and fade in, one after the other. */
+const rise =
+  (vars: gsap.TweenVars): Reveal =>
+  (el, scrollTrigger) => {
     gsap.from(el.children, {
-      y: 28,
       opacity: 0,
       duration: 0.9,
       ease: "expo.out",
       stagger: 0.09,
       clearProps: SETTLED,
+      ...vars,
       scrollTrigger,
     });
-  },
+  };
+
+/** A display headline's lines, and how each rises out from under its own baseline. */
+const LINES = "[data-line] > span";
+const LINE_RISE = {
+  yPercent: 112,
+  duration: 1.1,
+  ease: "expo.out",
+  stagger: 0.09,
+  clearProps: "transform",
+} satisfies gsap.TweenVars;
+
+const REVEALS: Record<RevealKind, Reveal> = {
+  head: rise({ y: 28 }),
+  deal: rise({ y: 44 }),
+  cascade: rise({ y: 14, duration: 0.6, ease: "power3.out", stagger: 0.045 }),
   picture: (el, scrollTrigger) => {
     const radius = getComputedStyle(el).borderRadius;
     gsap
@@ -52,37 +71,8 @@ const REVEALS: Record<RevealKind, (el: HTMLElement, scrollTrigger: ScrollTrigger
       )
       .from(el.children, { y: 40, clearProps: "transform" }, 0);
   },
-  deal: (el, scrollTrigger) => {
-    gsap.from(el.children, {
-      y: 44,
-      opacity: 0,
-      duration: 0.9,
-      ease: "expo.out",
-      stagger: 0.09,
-      clearProps: SETTLED,
-      scrollTrigger,
-    });
-  },
-  cascade: (el, scrollTrigger) => {
-    gsap.from(el.children, {
-      y: 14,
-      opacity: 0,
-      duration: 0.6,
-      ease: "power3.out",
-      stagger: 0.045,
-      clearProps: SETTLED,
-      scrollTrigger,
-    });
-  },
   lines: (el, scrollTrigger) => {
-    gsap.from(el.querySelectorAll("[data-line] > span"), {
-      yPercent: 112,
-      duration: 1.1,
-      ease: "expo.out",
-      stagger: 0.09,
-      clearProps: "transform",
-      scrollTrigger,
-    });
+    gsap.from(el.querySelectorAll(LINES), { ...LINE_RISE, scrollTrigger });
   },
 };
 
@@ -126,7 +116,7 @@ export function useHeroEntrance(root: RefObject<HTMLElement | null>) {
       const pick = gsap.utils.selector(el);
       gsap
         .timeline({ defaults: { ease: "expo.out" } })
-        .from(pick("[data-line] > span"), { yPercent: 112, duration: 1.1, stagger: 0.09 }, 0)
+        .from(pick(LINES), LINE_RISE, 0)
         .from(
           pick('[data-hero="rise"]'),
           { y: 22, opacity: 0, duration: 0.9, stagger: 0.08, clearProps: SETTLED },
