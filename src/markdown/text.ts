@@ -26,4 +26,4 @@ export function isWritten(markdown: string): boolean {
 
 /** True when Markdown has visible content once rendered. */
 export const hasContent = (markdown: string): boolean =>
-  isWritten(markdown.replace(/<!--[\s\S]*?-->/g, ""));
+  markdown.split(/<!--[\s\S]*?-->/).some(isWritten);
