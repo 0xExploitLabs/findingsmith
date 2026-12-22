@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import * as db from "../data/db";
 import { createFinding } from "../domain/factories";
 import { nextNumber, renumber } from "../domain/numbering";
@@ -63,7 +64,7 @@ export function useWorkspace(projectId: string) {
   /** Writes under way, and how many there have been: what was read around one may be older than it. */
   const writing = useRef(0);
   const writes = useRef(0);
-  /** Done once the last write is: it never rejects. */
+  /** Done once the last write asked for is: it never rejects. */
   const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
 
   /** Another tab has written to the project since it was last read here. */
@@ -103,8 +104,11 @@ export function useWorkspace(projectId: string) {
       return;
     }
     base.current = { project: p, findings: fs };
-    setProject(p);
-    setFindings(fs);
+    // On screen at once: a key pressed before it is would be an edit of the old text, taken for one of the new.
+    flushSync(() => {
+      setProject(p);
+      setFindings(fs);
+    });
   }, [leaveDeleted]);
 
   /** Notes that records were stored as they are given. */
@@ -117,22 +121,25 @@ export function useWorkspace(projectId: string) {
     };
   }, []);
 
-  const flush = useCallback(async () => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-      timer.current = null;
-    }
+  /** Keeps the edits that are not stored yet, in case the page closes first. Null when there are none. */
+  const stash = useCallback(() => {
     const p = dirtyProject.current;
     const fs = [...dirtyFindings.current.values()];
-    dirtyProject.current = null;
-    dirtyFindings.current.clear();
     const owner = p?.id ?? fs[0]?.projectId;
-    if (!owner) return;
+    if (!owner) return null;
     const from = {
       project: base.current.project,
       findings: base.current.findings.filter((b) => fs.some((f) => f.id === b.id)),
     };
-    const mark = db.stashPending(p ? [p] : [], fs, from);
+    return { owner, p, fs, from, mark: db.stashPending(p ? [p] : [], fs, from) };
+  }, []);
+
+  const save = useCallback(async () => {
+    const edits = stash();
+    if (!edits) return;
+    const { owner, p, fs, from, mark } = edits;
+    dirtyProject.current = null;
+    dirtyFindings.current.clear();
     writing.current++;
     writes.current++;
     const saving = db
@@ -144,7 +151,6 @@ export function useWorkspace(projectId: string) {
       .finally(() => {
         writing.current--;
       });
-    lastWrite.current = saving.catch(() => {});
     try {
       const kept = await saving;
       db.clearPending(mark);
@@ -162,13 +168,23 @@ export function useWorkspace(projectId: string) {
       setSaveState("error");
       sayFailed("Could not save", err);
     }
-  }, [leaveDeleted, catchUp, noteSaved]);
+  }, [stash, leaveDeleted, catchUp, noteSaved]);
+
+  const flush = useCallback(() => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    stash();
+    // After the write before it, which is what this one starts from: seen from an
+    // older start, text that was taken out since would look like somebody else's.
+    lastWrite.current = lastWrite.current.then(save);
+  }, [stash, save]);
 
   const schedule = useCallback(() => {
     setSaveState("saving");
     if (timer.current) clearTimeout(timer.current);
-    // After the write before it, which is what this one starts from.
-    timer.current = setTimeout(() => void lastWrite.current.then(flush), SAVE_DELAY);
+    timer.current = setTimeout(flush, SAVE_DELAY);
   }, [flush]);
 
   useEffect(() => {
@@ -198,10 +214,10 @@ export function useWorkspace(projectId: string) {
       stale.current = true;
       void catchUp();
     });
-    const stopWaiting = db.onReturn(() => void flush());
+    const stopWaiting = db.onReturn(flush);
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {
-        void flush();
+        flush();
         return;
       }
       // The tab left for this one may have been closed before its last edit was written.
@@ -222,7 +238,7 @@ export function useWorkspace(projectId: string) {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("blur", flush);
       window.removeEventListener("pagehide", flush);
-      void flush();
+      flush();
     };
   }, [projectId, flush, catchUp]);
 
@@ -287,7 +303,8 @@ export function useWorkspace(projectId: string) {
       }
       noteSaved(null, added);
       setFindings((prev) => [...prev, ...added]);
-      touchProject();
+      // Noted, so that no other finding gets one of these IDs while its file cannot be read.
+      touchProject({ lastNumber: nextNumber(added, latest.current.project?.lastNumber) - 1 });
       return added;
     },
     [findings, projectId, touchProject, leaveDeleted, noteSaved],
@@ -415,7 +432,7 @@ export function useWorkspace(projectId: string) {
   /** Writes again what could not be saved. */
   const retrySave = useCallback(() => {
     setSaveState("saving");
-    void flush();
+    flush();
   }, [flush]);
 
   return {
