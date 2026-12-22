@@ -132,7 +132,7 @@ test("every link within the site leads to a page, and to a part that is on it", 
     }
   }
   for (const [, href = ""] of (await source(request, "/llms.txt")).matchAll(/\]\((.*?)\)/g)) {
-    if (href.startsWith(SITE)) targets.add(href.slice(SITE.length));
+    if (href.startsWith(`${SITE}/`)) targets.add(href.slice(SITE.length));
   }
   expect(targets.size).toBeGreaterThan(PAGES.length);
   for (const target of targets) {
