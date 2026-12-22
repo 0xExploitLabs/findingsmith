@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type {
@@ -23,6 +22,7 @@ import {
   namesIn,
   readFolder,
   readRecord,
+  remove,
   syncFolder,
   Unreadable,
   writeNew,
@@ -107,7 +107,7 @@ export async function openStore(home: string, mayWrite: () => Promise<void> = as
   for (const folder of [home, projects, library, tmp]) await makeFolder(folder);
   // What a crash cut off. Only names given here: the folder may have been its owner's before.
   for (const name of (await namesIn(tmp)).filter(records.isId)) {
-    await rm(join(tmp, name), { recursive: true, force: true });
+    await remove(join(tmp, name));
   }
 
   const folderOf = (projectId: string) => join(projects, checked(projectId));
@@ -146,7 +146,7 @@ export async function openStore(home: string, mayWrite: () => Promise<void> = as
       throw error;
     }
     await syncFolder(dirname(path));
-    await rm(gone, { recursive: true, force: true });
+    await remove(gone);
   }
 
   async function readProject(id: string): Promise<Project | undefined> {
@@ -189,7 +189,7 @@ export async function openStore(home: string, mayWrite: () => Promise<void> = as
       await syncFolder(folder);
       await moveInto(folder, folderOf(project.id));
     } catch (error) {
-      await rm(folder, { recursive: true, force: true }).catch(() => {});
+      await remove(folder).catch(() => {});
       throw error;
     }
   }
