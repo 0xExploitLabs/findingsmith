@@ -1,4 +1,5 @@
 import { APP_NAME, ORG_EMAIL, ORG_LINKS, ORG_NAME, ORG_URL, REPO_URL } from "../../brand";
+import { isLocal } from "../../data/localMode";
 import { SITE_PAGES } from "../../pages/links";
 import { href } from "../../state/router";
 import { Cicada } from "../../ui/Wordmark";
@@ -46,8 +47,9 @@ export function SiteFooter({
               </span>
             </a>
             <p className="mt-5 max-w-[40ch] text-[14.5px] leading-relaxed text-ink-muted">
-              Pentest reports, written like notes. Everything is stored in this browser’s IndexedDB
-              and never leaves this device.
+              Pentest reports, written like notes. Everything is stored{" "}
+              {isLocal ? "on this computer" : "in this browser’s IndexedDB"} and never leaves this
+              device.
             </p>
             <ul
               aria-label={`${ORG_NAME} elsewhere`}
