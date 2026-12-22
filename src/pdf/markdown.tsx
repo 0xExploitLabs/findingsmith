@@ -183,6 +183,14 @@ function block(
           {htmlAsText(node.value)}
         </Text>
       ) : null;
+    case "definition":
+      // What a reference leads to, for a reader on paper.
+      return (
+        <Text key={key} style={{ ...BODY, marginTop: top }}>
+          [{node.label ?? node.identifier}] {node.url}
+          {node.title ? ` ${node.title}` : ""}
+        </Text>
+      );
     case "footnoteDefinition":
       return (
         <View key={key} style={{ flexDirection: "row", marginTop: top }}>
@@ -318,6 +326,10 @@ function inline(node: PhrasingContent, ctx: MdContext, key: string, size: number
         </Text>
       );
     case "link":
+      // A PDF's links open outside any browser: one to a script, a file or a network share stays text.
+      if (!/^(?:https?|mailto):/i.test(node.url)) {
+        return [...inlines(node.children, ctx, key, size), ` (${node.url})`];
+      }
       return (
         <Link
           key={key}
@@ -331,6 +343,10 @@ function inline(node: PhrasingContent, ctx: MdContext, key: string, size: number
           {inlines(node.children, ctx, key, size)}
         </Link>
       );
+    case "linkReference":
+      return inlines(node.children, ctx, key, size);
+    case "imageReference":
+      return `[${node.alt || "image"}]`;
     case "break":
       return "\n";
     case "html":

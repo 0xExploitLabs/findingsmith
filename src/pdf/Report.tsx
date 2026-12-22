@@ -4,6 +4,7 @@ import { findingRef } from "../domain/numbering";
 import { compareFindings, rate } from "../domain/severity";
 import { isRetest } from "../domain/status";
 import type { Finding, Project } from "../domain/types";
+import { withReferences } from "../markdown/references";
 import { findSection, splitSections } from "../markdown/sections";
 import type { MdContext, PdfImage } from "./markdown";
 import { Appendix } from "./pages/Appendix";
@@ -65,7 +66,7 @@ export function ReportDocument({
   // the document properties, its "summary" section leads (with the risk
   // overview), a conclusion or strategic recommendations close after the
   // findings, and the rest keep their order between.
-  const docSections = splitSections(project.body);
+  const docSections = splitSections(withReferences(project.body));
   const intro = docSections.find((d) => d.title === "");
   const front = docSections.filter((d) => FRONT.test(d.title));
   const closingDocs = docSections.filter((d) => !front.includes(d) && CLOSING.test(d.title));

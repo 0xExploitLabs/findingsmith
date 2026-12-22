@@ -2,6 +2,7 @@ import { Link, Text, View } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
 import { formatScore } from "../../domain/cvss";
 import { SEVERITY_HEX } from "../../domain/severity";
+import { withReferences } from "../../markdown/references";
 import { splitSections } from "../../markdown/sections";
 import { Flow, keepWithStart, MarkdownPdf, type MdContext } from "../markdown";
 import { DISPLAY, INK, MONO, MUTED, RULE, TYPE, tint, WASH } from "../theme";
@@ -26,7 +27,7 @@ export function FindingDetail({
   const { finding: f, rating, ref } = item;
   const sevColor = SEVERITY_HEX[rating.severity];
   const assets = f.assets.map((a) => a.trim()).filter(Boolean);
-  const sections = splitSections(f.body);
+  const sections = splitSections(withReferences(f.body));
   const mono = { fontFamily: MONO, fontSize: 8, color: INK };
   return (
     <View break={breakBefore} id={`f-${f.id}`}>
