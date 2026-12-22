@@ -191,3 +191,64 @@ test("two tabs and an agent in one finding keep the text of all three", async ({
     await expect(writeUp(other)).toContainText(text);
   }
 });
+
+test("a key pressed just as an agent's text arrives removes nothing of it", async ({
+  page,
+  computer,
+}) => {
+  await page.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = async (...asked) => {
+      const answer = await real(...asked);
+      if ("pressKey" in window && String(asked[0]).endsWith("/listFindings")) {
+        const read = answer.json.bind(answer);
+        answer.json = async () => {
+          const findings = await read();
+          setTimeout(() => document.execCommand("insertText", false, "x"));
+          return findings;
+        };
+      }
+      return answer;
+    };
+  });
+  const { write } = await shared(page, computer);
+  await into(page, "Description");
+  await page.keyboard.type("start");
+  await saved(page);
+  await page.evaluate(() => Object.assign(window, { pressKey: true }));
+  const sections = ["Impact", "Remediation", "References"];
+  for (const [i, section] of sections.entries()) {
+    await write(section, `The agent's ${section}.`);
+    await expect.poll(() => bodyOf(computer)).toContain(`start${"x".repeat(i + 1)}`);
+  }
+  const body = await bodyOf(computer);
+  for (const section of sections) expect(body).toContain(`The agent's ${section}.`);
+});
+
+test("text taken out while its save is under way stays out", async ({ page, computer }) => {
+  await shared(page, computer);
+  await into(page, "Description");
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(
+    "**/api/saveEdits",
+    async (route) => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  await page.keyboard.type("password hunter2");
+  await expect.poll(() => bodyOf(computer)).toContain("hunter2");
+  await page.keyboard.press("Shift+Home");
+  await page.keyboard.press("Delete");
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  answer();
+  await expect.poll(() => bodyOf(computer)).not.toContain("hunter2");
+  await saved(page);
+  await expect(writeUp(page)).not.toContainText("hunter2");
+  expect(await bodyOf(computer)).not.toContain("hunter2");
+});

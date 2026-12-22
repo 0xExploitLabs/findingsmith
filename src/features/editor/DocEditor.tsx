@@ -20,7 +20,7 @@ import { EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder as placeholderExt } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { tags as t } from "@lezer/highlight";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { storeImage } from "../../data/assets";
 import { headingLines } from "../../markdown/sections";
 import type { WritingSource } from "../../state/agents";
@@ -702,7 +702,8 @@ export function DocEditor({
     if (view.current && writing) return playWriting(view.current, writing);
   }, [writing, projectId]);
 
-  useEffect(() => {
+  // Before the next key: one pressed between the new value and its text would put the old text back.
+  useLayoutEffect(() => {
     const v = view.current;
     const was = v?.state.doc.toString();
     if (v && was !== undefined && was !== value) {
