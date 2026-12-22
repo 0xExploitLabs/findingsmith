@@ -8,10 +8,16 @@
  * https pages and on this computer's own addresses.
  */
 
-async function sign(key: string, text: string): Promise<string> {
-  const bytes = new TextEncoder();
-  const algorithm = { name: "HMAC", hash: "SHA-256" };
-  const use = await crypto.subtle.importKey("raw", bytes.encode(key), algorithm, false, ["sign"]);
+const bytes = new TextEncoder();
+
+/** A key or a secret that can still sign, and that nothing can read any more. */
+export const lock = (known: string): Promise<CryptoKey> =>
+  crypto.subtle.importKey("raw", bytes.encode(known), { name: "HMAC", hash: "SHA-256" }, false, [
+    "sign",
+  ]);
+
+async function sign(known: string | CryptoKey, text: string): Promise<string> {
+  const use = typeof known === "string" ? await lock(known) : known;
   const signed = new Uint8Array(await crypto.subtle.sign("HMAC", use, bytes.encode(text)));
   return btoa(String.fromCharCode(...signed))
     .replace(/\+/g, "-")
@@ -29,8 +35,14 @@ export const secretOf = (key: string, run: string): Promise<string> =>
  * challenge on to the server gets an answer it cannot use.
  */
 export const proofOf = (
-  known: string,
+  known: string | CryptoKey,
   { port, run, challenge }: { port: number; run: string; challenge: string },
 ): Promise<string> => sign(known, `findingsmith proof ${port} ${run} ${challenge}`);
+
+/** What a tab that knows the secret of a run shows for the key. It is sent only to a server that has proved itself. */
+export const tabProofOf = (
+  secret: string | CryptoKey,
+  { port, run }: { port: number; run: string },
+): Promise<string> => sign(secret, `findingsmith tab ${port} ${run}`);
 
 export const newChallenge = (): string => crypto.randomUUID();

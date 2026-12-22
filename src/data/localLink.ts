@@ -6,7 +6,8 @@ import {
   type LocalEvent,
   TAB_HEADER,
 } from "./localApi";
-import { newChallenge, proofOf, secretOf } from "./localProof";
+import { keep, kept, onKept } from "./localKeep";
+import { newChallenge, proofOf, secretOf, tabProofOf } from "./localProof";
 import { OutOfReach } from "./storage";
 
 /*
@@ -18,17 +19,15 @@ import { OutOfReach } from "./storage";
  * anything: when the page opens, and again after every sign that it went away.
  * Until it has, `ask` rejects and nothing leaves the tab.
  *
- * What a tab knows the server by: the secret of its present run, which this
- * browser keeps for the next page, and once it was let in the data folder's
- * key, which stays in this page's memory. With the key a tab knows the next
- * run of the server and works out its secret. A program that serves a page of
- * its own on the port could read what the browser keeps: by then that secret
- * opens nothing.
+ * What a tab knows the server by: the secret of its present run, and once it
+ * was let in the data folder's key. Both stay in this page's memory. With the
+ * key a tab knows the next run of the server and works out its secret. For the
+ * next page the browser keeps the secret in a form that can be used and not
+ * read: see localKeep.ts.
  */
 
 /** Where the server is. */
 const SERVER = "http://127.0.0.1";
-const SECRET = "findingsmith:secret";
 /** Names this tab to the server, so that it is not told of its own writes. */
 export const TAB = crypto.randomUUID();
 /** The most characters a request may carry that outlives its page: browsers allow 64 KB, and one can take 3 bytes. */
@@ -44,28 +43,10 @@ const at = (path: string) => `${SERVER}:${port()}${path}`;
 
 let key = "";
 let secret = "";
-/** Read each time: another tab may have been let in since. */
-function currentSecret(): string {
-  try {
-    secret = localStorage.getItem(SECRET) ?? secret;
-  } catch {
-    // Storage blocked: this tab has the secret until it is reloaded.
-  }
-  return secret;
-}
 
-function keepSecret(next: string): void {
-  secret = next;
-  try {
-    localStorage.setItem(SECRET, next);
-  } catch {
-    // Storage blocked, as above.
-  }
-}
-
-const post = (body: string, headers: Record<string, string> = {}): RequestInit => ({
+const post = (body: string): RequestInit => ({
   method: "POST",
-  headers: { "content-type": "application/json", ...headers },
+  headers: { "content-type": "application/json" },
   body,
 });
 
@@ -82,14 +63,19 @@ async function check(): Promise<LinkStatus> {
     const asked = { port: port(), run, challenge };
     if (key) {
       if (byKey !== (await proofOf(key, asked))) return "locked";
-      keepSecret(await secretOf(key, run));
+      const next = await secretOf(key, run);
+      if (next !== secret) await keep(next);
+      secret = next;
       return "ok";
     }
-    const known = currentSecret();
+    // Read each time: another tab may have been let in since.
+    const known = (await kept()) ?? secret;
     if (!known || bySecret !== (await proofOf(known, asked))) return "locked";
-    const answer = await fetch(at("/api/key"), post("{}", { authorization: `Bearer ${known}` }));
+    const proof = await tabProofOf(known, asked);
+    const answer = await fetch(at("/api/key"), post(JSON.stringify({ proof })));
     if (!answer.ok) return "gone";
     ({ key } = await answer.json());
+    secret = await secretOf(key, run);
     return "ok";
   } catch {
     return "gone";
@@ -113,15 +99,16 @@ export async function enter(): Promise<void> {
     try {
       const response = await fetch(at("/api/session"), post(JSON.stringify({ code })));
       // Used or expired: this browser may have been let in before.
-      if (response.ok) keepSecret((await response.json()).secret);
+      if (response.ok) {
+        ({ secret } = await response.json());
+        await keep(secret);
+      }
     } catch {
       // Not there: the check below finds out.
     }
   }
   // Another tab of this browser was let in, and this one with it.
-  window.addEventListener("storage", (e) => {
-    if (e.key === SECRET) checkNow();
-  });
+  onKept(checkNow);
   isThere = (await check()) === "ok";
   if (!isThere) void lost();
 }
@@ -179,7 +166,7 @@ async function send(path: string, init: RequestInit): Promise<Response> {
   }
   const headers = {
     ...init.headers,
-    authorization: `Bearer ${currentSecret()}`,
+    authorization: `Bearer ${secret}`,
     [TAB_HEADER]: TAB,
   };
   let response: Response;

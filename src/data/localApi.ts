@@ -5,13 +5,15 @@ import type { EditBase } from "./storage";
 /*
  * What the local server (server/) answers, to the app in a tab and to
  * `findingsmith mcp`. Each call is `POST /api/<name>` with its argument as
- * JSON, and needs the secret in an `Authorization: Bearer` header. Three
+ * JSON, and needs the secret in an `Authorization: Bearer` header. Four
  * addresses stand apart:
  *
  * - `GET /api/events` keeps an open stream of `LocalEvent`s, a line of JSON
  *   each, and tells the server that a tab (`?as=tab`) or an agent
  *   (`?as=agent&id=`) is there.
  * - `POST /api/session` gives the secret for a one-time code.
+ * - `POST /api/key` gives the data folder's key to a tab that proves it knows
+ *   the secret. With it the tab knows the next run of the server.
  * - `GET /api/hello?challenge=` proves that this is the server, without either
  *   side sending what it knows. See localProof.ts.
  */
@@ -151,11 +153,6 @@ export interface LocalApi {
   listAgents(ask: object): { agents: PresentAgent[] };
   /** A one-time code for opening a tab; none when `unlessOpen` and a tab is open, or on its way. */
   newTab(ask: { unlessOpen: boolean }): { code: string | null };
-  /**
-   * The data folder's key, for a tab that has proved it knows the secret. A tab
-   * keeps it in memory only: with it, it knows the next run of the server.
-   */
-  key(ask: object): { key: string };
   /** Finishes the writes under way, then exits. */
   stop(ask: object): object;
 }
