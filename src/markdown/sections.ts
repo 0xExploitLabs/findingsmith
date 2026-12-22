@@ -42,36 +42,59 @@ export interface HeadingLine {
   line: number;
 }
 
+/** A line that opens or closes fenced code. One with backticks after its own is code within a line. */
+function fenceOf(text: string): { marks: string; info: string } | undefined {
+  const [, marks, info = ""] = /^ {0,3}(`{3,}(?!.*`)|~{3,})(.*)$/.exec(text) ?? [];
+  return marks ? { marks, info: info.trim() } : undefined;
+}
+
+interface Fences {
+  /** The lines where a code block starts. */
+  starts: number[];
+  /** One of the blocks was not closed: the document ends in code, or another block starts within one. */
+  unclosed: boolean;
+}
+
 /**
  * Calls `visit` with each line of a document that is not inside fenced code,
- * and its number from 0. Returns the line of a fence that is never closed, so
- * that all after it was code; the fences on the lines in `ignored` count as text.
+ * and its number from 0. The fences on the lines in `ignored` count as text.
  */
 function eachProseLine(
   markdown: string,
   visit: (text: string, line: number) => void,
   ignored?: ReadonlySet<number>,
-): number | null {
-  let open: { fence: string; line: number } | null = null;
+): Fences {
+  const starts: number[] = [];
+  let open: string | null = null;
+  let unclosed = false;
   for (const [line, text] of markdown.split("\n").entries()) {
-    const [, fence, info = ""] = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text) ?? [];
-    if (!fence || ignored?.has(line)) {
-      if (!open) visit(text, line);
-    } else if (!open) open = { fence, line };
-    else if (fence.startsWith(open.fence) && !info.trim()) open = null;
+    const fence = ignored?.has(line) ? undefined : fenceOf(text);
+    if (open === null) {
+      if (fence) {
+        open = fence.marks;
+        starts.push(line);
+      } else visit(text, line);
+    } else if (fence?.marks.startsWith(open)) {
+      if (fence.info) unclosed = true;
+      else open = null;
+    }
   }
-  return open?.line ?? null;
+  return { starts, unclosed: unclosed || open !== null };
 }
+
+/** A heading's text without its markup. An underscore inside a word is none. */
+export const headingText = (markup: string): string =>
+  markup.replace(/[*`]+|(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, "").trim();
 
 /** The text of a `##` heading line, without its markup; undefined for any other line. */
 function headingTitle(text: string): string | undefined {
   const heading = /^ {0,3}## +(.*?)(?: +#+)? *$/.exec(text);
-  return heading?.[1]?.replace(/[*_`]+/g, "").trim() || undefined;
+  return (heading?.[1] && headingText(heading[1])) || undefined;
 }
 
 function scanHeadings(markdown: string, ignored?: ReadonlySet<number>) {
   const headings: HeadingLine[] = [];
-  const open = eachProseLine(
+  const fences = eachProseLine(
     markdown,
     (text, line) => {
       const title = headingTitle(text);
@@ -79,7 +102,7 @@ function scanHeadings(markdown: string, ignored?: ReadonlySet<number>) {
     },
     ignored,
   );
-  return { headings, open };
+  return { headings, ...fences };
 }
 
 /**
@@ -93,14 +116,21 @@ export function headingLines(markdown: string): HeadingLine[] {
 
 /**
  * The same for whoever writes into a document that is being typed: a code
- * block that is not closed yet does not swallow the headings under it.
+ * block that is not closed yet does not swallow the headings under it. Its
+ * fence pairs with the next block's, so which one is open is not to be seen
+ * from the fences: it is the one that hides the most headings, or else the last.
  */
 function headingLinesWhileTyped(markdown: string): HeadingLine[] {
   const ignored = new Set<number>();
   for (;;) {
-    const { headings, open } = scanHeadings(markdown, ignored);
-    if (open === null) return headings;
-    ignored.add(open);
+    const { headings, starts, unclosed } = scanHeadings(markdown, ignored);
+    if (!unclosed) return headings;
+    const without = starts.map((line) => ({
+      line,
+      count: scanHeadings(markdown, new Set([...ignored, line])).headings.length,
+    }));
+    const open = without.reduce((a, b) => (b.count >= a.count ? b : a));
+    ignored.add(open.line);
   }
 }
 

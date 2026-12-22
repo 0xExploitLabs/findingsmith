@@ -48,6 +48,14 @@ describe("headingLines", () => {
       "```md\n## not a heading\n```\n## Steps\n~~~~\n## nor this\n```\n## still code\n~~~~\n";
     expect(headingLines(doc)).toEqual([{ title: "Steps", line: 3 }]);
   });
+  it("does not take code within a line for a fence", () => {
+    expect(headingLines("```id```\n\n## Impact\n").map((h) => h.title)).toEqual(["Impact"]);
+  });
+  it("keeps the underscores inside a word, as the report does", () => {
+    const doc = "## user_id leak\n\nx\n\n## _Very_ __bad__\n\nx\n";
+    expect(headingLines(doc).map((h) => h.title)).toEqual(["user_id leak", "Very bad"]);
+    expect(splitSections(doc).map((s) => s.title)).toEqual(["user_id leak", "Very bad"]);
+  });
   it("needs a space after the hashes and some text", () => {
     expect(headingLines("##Tight\n## \n# Title\n")).toEqual([]);
   });
@@ -70,6 +78,29 @@ describe("where a section's text is", () => {
     expect(textOf("Description")).toBeNull();
     expect(textOf("Missing")).toBeNull();
     expect(sectionSpan("## End", "End")).toBeNull();
+  });
+});
+
+describe("writing one section while a code block is being typed", () => {
+  const steps = "## Steps\n\n```http\nGET /\n```\n";
+  const plain = "## Steps\n\n```\nid\n```\n";
+  const typing = "## Description\n\n```\ncurl\n\n## Impact\n\n\n\n";
+
+  it.each([
+    ["a later block has a language", typing + steps],
+    ["a later block has none", typing + plain],
+    ["a block before it has a comment", `## First\n\n\`\`\`\n## run\n\`\`\`\n\n${typing}${steps}`],
+  ])("finds it where %s", (_, doc) => {
+    expect(withSection(doc, "Impact", "Bad.")).toBe(
+      doc.replace("## Impact\n\n\n\n", "## Impact\n\nBad.\n\n"),
+    );
+  });
+
+  it("leaves a closed block alone that a later open one follows", () => {
+    const doc = "## Description\n\n```\n## run\nid\n```\n\n## Impact\n\n\n\n## Steps\n\n```\ncurl";
+    expect(withSection(doc, "Impact", "Bad.")).toBe(
+      doc.replace("## Impact\n\n\n\n", "## Impact\n\nBad.\n\n"),
+    );
   });
 });
 
