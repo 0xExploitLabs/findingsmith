@@ -53,7 +53,17 @@ export function startSmoothScroll(scroller: HTMLElement, content: HTMLElement): 
   gsap.ticker.lagSmoothing(0);
   return {
     scrollTo(target, onArrive) {
-      lenis.scrollTo(target, { duration: 1.1, onComplete: onArrive });
+      // Lenis measures the page a moment after it grows, and never travels past
+      // the height it knows: a part that has only just arrived is beyond it.
+      lenis.resize();
+      lenis.scrollTo(target, {
+        duration: 1.1,
+        onComplete: () => {
+          // The page may have grown on the way. Where it has not, this moves nothing.
+          target.scrollIntoView();
+          onArrive?.();
+        },
+      });
     },
     hold(on) {
       if (on) lenis.stop();
