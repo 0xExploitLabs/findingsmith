@@ -1,5 +1,5 @@
 import { type RefObject, useId, useState } from "react";
-import { formatScore, scoreVector } from "../../domain/cvss";
+import { formatScore, layoutVector, scoreVector } from "../../domain/cvss";
 import { Button, cx, Dialog, Popover, SEVERITY_CLASS, SeverityBadge } from "../../ui/primitives";
 import { useRail } from "../../ui/Rail";
 
@@ -111,6 +111,8 @@ interface CalculatorProps {
 /** The calculator's three parts: the score its answers give, the questions, and its two buttons. */
 function useCalculator({ vector, onClose, onUse }: CalculatorProps) {
   const [picks, setPicks] = useState<Picks>(() => read(vector.trim()));
+  // A 4.0 vector is not read into these questions, and the one built here would take its place.
+  const replaces4 = layoutVector(vector)?.version === "4.0";
   const built = `CVSS:3.1/${METRICS.map((m) => `${m.key}:${picks[m.key]}`).join("/")}`;
   const score = scoreVector(built);
   const name = useId();
@@ -131,6 +133,12 @@ function useCalculator({ vector, onClose, onUse }: CalculatorProps) {
 
   const metrics = (
     <div className="space-y-3">
+      {replaces4 ? (
+        <p role="note" className="rounded-control bg-warn-soft px-2.5 py-2 text-small text-ink">
+          This finding has a CVSS 4.0 vector. The calculator builds 3.1 only, so it starts empty,
+          and its vector would replace yours.
+        </p>
+      ) : null}
       {METRICS.map((m) => (
         <fieldset key={m.key} className="min-w-0">
           <legend className="mb-1 flex w-full flex-wrap items-baseline justify-between gap-x-3">

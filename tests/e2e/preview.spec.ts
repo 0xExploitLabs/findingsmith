@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { blankFinding, newProject, openPreview } from "./helpers";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { blankFinding, newProject, openPreview, setClient } from "./helpers";
 
 /** Adds findings from the library by name, enough for a report of several pages. */
 async function libraryFindings(page: Page, names: string[]) {
@@ -138,4 +138,44 @@ test("a finding's Preview opens the page it starts on", async ({ page }) => {
   const shown = Number(/Page (\d+)/.exec((await count.textContent()) ?? "")?.[1]);
   const finding = page.getByRole("img", { name: new RegExp(`^Page ${shown} of`) });
   await expect(finding).toBeInViewport();
+});
+
+test("a long file name gives way to the breadcrumb instead of covering it", async ({ page }) => {
+  await newProject(page);
+  await page
+    .getByLabel("Title", { exact: true })
+    .fill("Quarterly external penetration test of the customer portal and the partner API");
+  await setClient(page, "Northwind Traders International Holdings and Subsidiaries Limited");
+  await openPreview(page);
+
+  const bar = page.locator("header");
+  const here = bar.locator('[aria-current="page"]');
+  const file = bar.getByText(/\.pdf$/);
+  await expect(here).toHaveText("Preview and export");
+  const box = async (part: Locator) => {
+    const found = await part.boundingBox();
+    if (!found) throw new Error("a part of the top bar has no box");
+    return found;
+  };
+  const [name, label, button] = [
+    await box(here),
+    await box(file),
+    await box(bar.getByRole("button", { name: "Download PDF" })),
+  ];
+  // Where you are is whole, the file name starts after it and ends before the button.
+  expect(await here.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(label.x).toBeGreaterThanOrEqual(name.x + name.width);
+  expect(label.x + label.width).toBeLessThanOrEqual(button.x);
+  // It is cut short with an ellipsis, and still says which file it is.
+  await expect(file).toHaveAttribute("title", /^Northwind-Traders.*\.pdf$/);
+
+  // On the narrowest phones there is only the breadcrumb, and it ends before the button too.
+  await page.setViewportSize({ width: 360, height: 740 });
+  const end = (part: { x: number; width: number }) => part.x + part.width;
+  await expect
+    .poll(async () => {
+      const download = await box(bar.getByRole("button", { name: "Download PDF" }));
+      return download.x - end(await box(here));
+    })
+    .toBeGreaterThanOrEqual(0);
 });

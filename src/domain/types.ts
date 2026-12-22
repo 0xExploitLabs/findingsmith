@@ -56,6 +56,11 @@ export interface Project {
   reviewedBy: string;
   /** Prefix for finding IDs in the report, for example "F" gives F-001. */
   idPrefix: string;
+  /**
+   * The highest finding number among those deleted, so an ID a client may
+   * have seen is never given to another finding. "Renumber findings" resets it.
+   */
+  lastNumber: number;
   /** Hex colour used for the report's headings and rules. */
   accent: string;
   /** Asset id of an optional logo shown on the cover. */

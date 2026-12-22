@@ -109,7 +109,7 @@ export function QuickSwitcher({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} width={560} bare palette>
+    <Dialog open={open} onClose={onClose} width={560} bare palette label="Search">
       <div className="flex items-center gap-2.5 border-b border-line px-3.5">
         <Search className="size-4 shrink-0 text-ink-faint" />
         <input

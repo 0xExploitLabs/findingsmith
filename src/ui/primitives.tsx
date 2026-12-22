@@ -765,6 +765,7 @@ export function Dialog({
   footer,
   width = 560,
   bare,
+  label,
   palette,
 }: {
   open: boolean;
@@ -775,6 +776,8 @@ export function Dialog({
   footer?: ReactNode;
   width?: number;
   bare?: boolean;
+  /** What a bare dialog is, said aloud: it draws its own head, so it has no title to be named by. */
+  label?: string;
   /**
    * A search palette: pinned near the top, since it grows downwards as results
    * change, and shown without motion, since it is summoned from the keyboard
@@ -783,6 +786,8 @@ export function Dialog({
   palette?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
@@ -843,6 +848,9 @@ export function Dialog({
         ref={panel}
         role="dialog"
         aria-modal="true"
+        aria-label={bare ? label : undefined}
+        aria-labelledby={bare ? undefined : titleId}
+        aria-describedby={!bare && description ? descriptionId : undefined}
         tabIndex={-1}
         style={{ maxWidth: width }}
         className={cx(
@@ -856,9 +864,13 @@ export function Dialog({
           <>
             <div className="flex items-start gap-4 px-5 pb-3 pt-4">
               <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] font-semibold leading-6">{title}</h2>
+                <h2 id={titleId} className="text-[15px] font-semibold leading-6">
+                  {title}
+                </h2>
                 {description ? (
-                  <p className="mt-0.5 text-ui text-ink-muted">{description}</p>
+                  <p id={descriptionId} className="mt-0.5 text-ui text-ink-muted">
+                    {description}
+                  </p>
                 ) : null}
               </div>
               <IconButton label="Close" onClick={onClose} className="-mr-1.5">

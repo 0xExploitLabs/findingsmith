@@ -23,6 +23,12 @@ describe("a new finding's number", () => {
     expect(nextNumber([])).toBe(1);
     expect(nextNumber([{ number: 1 }, { number: 3 }])).toBe(4);
   });
+
+  it("is past every number the project has given, though the finding was deleted", () => {
+    expect(nextNumber([{ number: 1 }, { number: 3 }], 5)).toBe(6);
+    expect(nextNumber([{ number: 7 }], 5)).toBe(8);
+    expect(nextNumber([], 2)).toBe(3);
+  });
 });
 
 describe("numbering a project's findings", () => {

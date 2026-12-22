@@ -152,6 +152,37 @@ export async function putProject(project: Project): Promise<void> {
   await (await db()).put("projects", project);
 }
 
+/** What an edit says when its project was deleted meanwhile, in another tab. */
+export const PROJECT_GONE = "This project was deleted in another tab.";
+
+/**
+ * Writes edits to a project, and to its findings, in one go. Only while the
+ * project exists: false, with nothing written, once another tab has deleted it.
+ */
+export async function saveEdits(
+  projectId: string,
+  { project, findings = [] }: { project?: Project | null; findings?: Finding[] },
+): Promise<boolean> {
+  const tx = (await db()).transaction(["projects", "findings"], "readwrite");
+  const projects = tx.objectStore("projects");
+  const exists = (await projects.getKey(projectId)) !== undefined;
+  await Promise.all([
+    ...(exists && project ? [projects.put(project)] : []),
+    ...(exists ? findings.map((f) => tx.objectStore("findings").put(f)) : []),
+    tx.done,
+  ]);
+  return exists;
+}
+
+/** Changes only the name, so a list read before another tab's edits does not undo them. */
+export async function renameProject(id: string, name: string): Promise<boolean> {
+  const tx = (await db()).transaction("projects", "readwrite");
+  const stored = await tx.store.get(id);
+  const updatedAt = new Date().toISOString();
+  await Promise.all([stored ? tx.store.put({ ...stored, name, updatedAt }) : null, tx.done]);
+  return stored !== undefined;
+}
+
 export async function deleteProject(id: string): Promise<void> {
   const tx = (await db()).transaction(["projects", "findings", "assets"], "readwrite");
   await tx.objectStore("projects").delete(id);
@@ -201,8 +232,12 @@ export async function listAssets(projectId: string): Promise<Asset[]> {
   return (await db()).getAllFromIndex("assets", "projectId", projectId);
 }
 
+/** Keeps an image for a project that exists, so none is left behind by one that was deleted. */
 export async function putAsset(asset: Asset): Promise<void> {
-  await (await db()).put("assets", asset);
+  const tx = (await db()).transaction(["projects", "assets"], "readwrite");
+  const exists = (await tx.objectStore("projects").getKey(asset.projectId)) !== undefined;
+  await Promise.all([exists ? tx.objectStore("assets").put(asset) : null, tx.done]);
+  if (!exists) throw new Error(PROJECT_GONE);
 }
 
 /** Writes a whole project in one transaction, used by import. */

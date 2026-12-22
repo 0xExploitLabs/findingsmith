@@ -97,6 +97,7 @@ export function createProject(name: string): Project {
     approach: "",
     reviewedBy: "",
     idPrefix: "F",
+    lastNumber: 0,
     accent: "#036877",
     logoAssetId: null,
     body: PROJECT_TEMPLATE,
@@ -135,6 +136,11 @@ export function createFinding(
   };
 }
 
+/** A stored finding number, or 0 when it is not one. */
+function positiveInteger(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
+}
+
 /** Fills in any field a stored or imported record lacks with its default. */
 export function normalizeProject(raw: Partial<Project> & { id: string; name: string }): Project {
   const project = { ...createProject(raw.name), ...raw };
@@ -144,6 +150,7 @@ export function normalizeProject(raw: Partial<Project> & { id: string; name: str
     history: Array.isArray(project.history) ? project.history.map(versionEntry) : [],
     approach: APPROACHES.includes(project.approach as never) ? project.approach : "",
     reviewedBy: typeof project.reviewedBy === "string" ? project.reviewedBy : "",
+    lastNumber: positiveInteger(project.lastNumber),
   };
 }
 
@@ -179,7 +186,7 @@ export function normalizeFinding(raw: StoredFinding): Finding {
   const finding: Finding = {
     ...base,
     ...(rest as Partial<Finding>),
-    number: Number.isInteger(raw.number) && Number(raw.number) > 0 ? Number(raw.number) : 0,
+    number: positiveInteger(raw.number),
     assets: [
       ...new Set(
         [...stored.filter((a): a is string => typeof a === "string"), ...legacy]

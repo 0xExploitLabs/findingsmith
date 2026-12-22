@@ -368,3 +368,63 @@ test("while an Undo is on offer, a new finding does not take the ID it would bri
   await sortManually(page);
   expect(await inSidebar(page)).toEqual(["F-001", "F-002", "F-003", "F-004", "F-005", "F-006"]);
 });
+
+test("a deleted finding's ID is not given again, after a reload or in a copy, until the findings are renumbered", async ({
+  page,
+}) => {
+  await fiveFindings(page);
+  await page.getByRole("main").getByRole("link", { name: "Five", exact: true }).click();
+  await page.getByRole("button", { name: "Finding actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete finding" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete finding" }).click();
+  await expect(page.getByText("Finding deleted")).toBeVisible();
+  await saved(page);
+  // The reload takes the Undo away: F-005 is gone for good, and its ID with it.
+  await page.reload();
+  await expect.poll(() => inSidebar(page)).toEqual(["F-001", "F-002", "F-003", "F-004"]);
+
+  // A copy is made through a project file, so the file carries it too.
+  const projectActions = async (action: string) => {
+    await overview(page);
+    await page.getByRole("button", { name: "Project actions" }).click();
+    await page.getByRole("menuitem", { name: action }).click();
+  };
+  const original = page.url();
+  await projectActions("Duplicate");
+  await expect(page).not.toHaveURL(original);
+  await blankFinding(page, "Six, in the copy");
+  await expect.poll(() => inSidebar(page)).toEqual(["F-001", "F-002", "F-003", "F-004", "F-006"]);
+
+  // Renumbering is the way to start the count afresh.
+  await projectActions("Renumber findings");
+  await page.getByRole("dialog").getByRole("button", { name: "Renumber" }).click();
+  await expect.poll(() => inSidebar(page)).toEqual(["F-001", "F-002", "F-003", "F-004", "F-005"]);
+  await blankFinding(page, "Next");
+  await expect.poll(async () => (await inSidebar(page)).at(-1)).toBe("F-006");
+});
+
+test("a project deleted in another tab stays deleted, and this tab says so", async ({
+  page,
+  context,
+}) => {
+  await newProject(page);
+  await blankFinding(page, "Open in two tabs");
+  await saved(page);
+
+  const other = await context.newPage();
+  await other.goto("/#/projects");
+  await other.getByRole("button", { name: /^Actions for/ }).click();
+  await other.getByRole("menuitem", { name: "Delete" }).click();
+  await other.getByRole("dialog").getByRole("button", { name: "Delete project" }).click();
+  await expect(other.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+
+  // The next edit here is not written, and the screen does not go on as if it were.
+  await page.getByLabel("Title").fill("Typed after it was deleted");
+  await expect(page.getByText("This project does not exist in this browser.")).toBeVisible();
+  await expect(page.getByText("deleted in another tab")).toBeVisible();
+  expect(await storedTitles(page)).toEqual([]);
+  await page.getByRole("link", { name: "Back to projects" }).click();
+  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  await other.reload();
+  await expect(other.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+});

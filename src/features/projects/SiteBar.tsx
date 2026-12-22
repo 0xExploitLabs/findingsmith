@@ -107,7 +107,7 @@ export function SiteBar({
                 onClick={onNewProject}
                 className={cx(
                   BAR_LABEL,
-                  "bar-action flex h-[38px] select-none items-center rounded-md bg-field px-4 text-on-field transition-[scale,background-color,opacity,visibility] duration-(--dur-press) ease-(--ease-enter) active:scale-[0.97] max-md:h-11 max-md:px-3.5",
+                  "field-action flex h-[38px] select-none items-center rounded-md bg-field px-4 text-on-field transition-[scale,background-color,opacity,visibility] duration-(--dur-press) ease-(--ease-enter) active:scale-[0.97] max-md:h-11 max-md:px-3.5",
                   menuOpen && "invisible opacity-0",
                 )}
               >

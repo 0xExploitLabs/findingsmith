@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { createFinding, createProject } from "../domain/factories";
 import { findingRef } from "../domain/numbering";
-import { listFindings, putProjectBundle } from "./db";
+import { deleteProject, getProject, listFindings, putProjectBundle, renameProject } from "./db";
 import { exportProject, importProject } from "./transfer";
 
 /** A project file exported by the version before affected assets and stable IDs. */
@@ -51,7 +51,7 @@ describe("importing a project file", () => {
     };
     await putProjectBundle(source, [kept], []);
 
-    const copy = await importProject(await (await exportProject(source)).text());
+    const copy = await importProject(await (await exportProject(source.id)).text());
     const [finding] = await listFindings(copy.id);
     expect(copy).toMatchObject({
       version: "1.1",
@@ -66,6 +66,35 @@ describe("importing a project file", () => {
       properties: kept.properties,
       cve: kept.cve,
     });
+  });
+});
+
+describe("a project changed in another tab since this one listed it", () => {
+  it("is exported as it is stored, with the deleted IDs it must not give again", async () => {
+    const listed = createProject("Listed");
+    await putProjectBundle({ ...listed, body: "Newer", lastNumber: 5 }, [], []);
+    const copy = await importProject(await (await exportProject(listed.id)).text());
+    expect(copy).toMatchObject({ body: "Newer", lastNumber: 5 });
+  });
+
+  it("is renamed without losing what was written there", async () => {
+    const listed = createProject("Before");
+    await putProjectBundle({ ...listed, body: "Newer", lastNumber: 5 }, [], []);
+    expect(await renameProject(listed.id, "After")).toBe(true);
+    expect(await getProject(listed.id)).toMatchObject({
+      name: "After",
+      body: "Newer",
+      lastNumber: 5,
+    });
+  });
+
+  it("is neither exported as an empty file nor renamed back into being once deleted", async () => {
+    const listed = createProject("Gone");
+    await putProjectBundle(listed, [createFinding(listed.id, { number: 1 })], []);
+    await deleteProject(listed.id);
+    await expect(exportProject(listed.id)).rejects.toThrow("deleted in another tab");
+    expect(await renameProject(listed.id, "Back")).toBe(false);
+    expect(await getProject(listed.id)).toBeUndefined();
   });
 });
 

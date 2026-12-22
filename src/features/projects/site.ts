@@ -1,9 +1,10 @@
 import { cx } from "../../ui/primitives";
 
 /**
- * The buttons of the two site pages: "solid" is the one main action, in the
- * accent so it cannot be missed in either theme; "soft" sits beside it;
- * "field" stands on the sky blue field. "sm" is the size the header uses.
+ * The buttons of the two site pages: "solid" is the one main action, a block
+ * of the field's blue in its ink, the same in both themes and the same as the
+ * bar's; "soft" sits beside it; "field" stands on the sky blue field. "sm" is
+ * the size the header uses.
  */
 export function siteButton(
   kind: "solid" | "soft" | "field",
@@ -15,7 +16,7 @@ export function siteButton(
     size === "md"
       ? "h-11 gap-2 rounded-[10px] px-5 text-[14.5px] [&_svg]:size-4"
       : "h-9 gap-1.5 rounded-lg px-3.5 text-[13.5px] [&_svg]:size-3.5",
-    kind === "solid" && "bg-accent text-ink-inverse hover:bg-accent-deep",
+    kind === "solid" && "field-action bg-field text-on-field",
     kind === "soft" &&
       "border border-line-strong bg-surface-2 text-ink hover:border-line-hover hover:bg-surface-3",
     kind === "field" && "bg-on-field text-sheet",

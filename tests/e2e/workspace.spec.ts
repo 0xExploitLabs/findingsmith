@@ -484,3 +484,33 @@ test("the new project dialog says what is optional beside the label, and its fie
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Optional client");
 });
+
+test("every dialog tells a screen reader what it is", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project" }).first().click();
+  // A titled dialog is named by its title and described by the line under it.
+  const create = page.getByRole("dialog", { name: "New project" });
+  await expect(create).toBeVisible();
+  await expect(create).toHaveAccessibleDescription(
+    "Everything else can be filled in as you write.",
+  );
+  await page.getByLabel("Project name").fill("External web application test");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue(
+    "External web application test",
+  );
+
+  // The two that draw their own heads: the library and the search.
+  await page.keyboard.press("Control+Alt+l");
+  await expect(page.getByRole("dialog", { name: "Library" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "Search", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // And one that asks before it deletes.
+  await blankFinding(page, "Short lived");
+  await page.getByRole("button", { name: "Finding actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete finding" }).click();
+  await expect(page.getByRole("dialog", { name: /^Delete / })).toBeVisible();
+});

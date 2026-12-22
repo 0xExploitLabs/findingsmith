@@ -104,3 +104,30 @@ test("selected text is drawn in the theme's own colour, code included", async ({
   expect(colours.drawn).not.toBe("rgb(215, 212, 240)");
   expect(colours.codeAlpha).toBeLessThan(1);
 });
+
+test("the site's filled buttons are one blue with one ink: the bar's, in both themes", async ({
+  page,
+}) => {
+  const paint = (name: string) =>
+    page.getByRole("button", { name }).evaluateAll((buttons) =>
+      buttons
+        .map((button) => getComputedStyle(button))
+        // The filled ones: the footer's is plain text.
+        .filter((style) => style.backgroundColor !== "rgba(0, 0, 0, 0)")
+        .map((style) => `${style.backgroundColor} ${style.color}`),
+    );
+  const sky = "rgb(41, 163, 255) rgb(6, 22, 40)";
+
+  for (const scheme of ["light", "dark"]) {
+    await page.goto("/");
+    await page.evaluate((s) => localStorage.setItem("debrief-scheme", s), scheme);
+    await page.reload();
+    // The bar's, the hero's and the one that closes the page.
+    await page.getByRole("heading", { name: "Questions" }).scrollIntoViewIfNeeded();
+    await expect.poll(() => paint("New project")).toEqual([sky, sky, sky]);
+    // The projects page: its empty state's.
+    await page.goto("/#/projects");
+    await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+    await expect.poll(() => paint("New project")).toEqual([sky]);
+  }
+});

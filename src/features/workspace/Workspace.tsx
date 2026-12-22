@@ -17,7 +17,7 @@ import { useEvent } from "../../ui/useEvent";
 import { FindingEditor } from "../finding/FindingEditor";
 import { findingFrom, type LibraryItem } from "../library/items";
 import { LibraryDialog, type LibraryStart } from "../library/LibraryDialog";
-import { duplicateProject, plural } from "../projects/shared";
+import { downloadProject, duplicateProject, plural } from "../projects/shared";
 import { ReportView } from "../report/ReportView";
 import { ProjectHome } from "./ProjectHome";
 import { ProjectPage } from "./ProjectPage";
@@ -146,7 +146,10 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
     [route.projectId],
   );
 
-  const addBlank = useEvent(async () => open(await ws.addFinding()));
+  const addBlank = useEvent(async () => {
+    const added = await ws.addFinding();
+    if (added) open(added);
+  });
   const openLibrary = useCallback(() => setLibrary({}), []);
   const openSwitcher = useCallback(() => setSwitcherOpen(true), []);
   const openNav = useCallback(() => setNavOpen(true), []);
@@ -220,7 +223,7 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
         <p className="text-[15px] font-medium">This project does not exist in this browser.</p>
-        <a href="#/" className="text-ui text-accent hover:underline">
+        <a href={href({ name: "projects" })} className="text-ui text-accent hover:underline">
           Back to projects
         </a>
       </div>
@@ -275,6 +278,11 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
         toast("Findings renumbered");
       },
     });
+
+  const exportToFile = async () => {
+    await ws.flush();
+    await downloadProject(project);
+  };
 
   const copyProject = async () => {
     await ws.flush();
@@ -347,6 +355,7 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
                   ...rest,
                   title: `${finding.title} (copy)`.trim(),
                 });
+                if (!copy) return;
                 open(copy);
                 toast("Finding duplicated");
               }}
@@ -369,6 +378,7 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
               onNewFinding={addBlank}
               onOpenLibrary={(start) => setLibrary(start ?? {})}
               onDuplicate={() => void copyProject()}
+              onExport={() => void exportToFile()}
               onDelete={deleteProject}
               onDeleteFindings={deleteFindings}
             />

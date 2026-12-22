@@ -1,6 +1,6 @@
 import { Play, Plus, RotateCcw } from "lucide-react";
 import {
-  type PointerEvent as ReactPointerEvent,
+  type MouseEvent as ReactMouseEvent,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -24,8 +24,6 @@ const LIVE = "(min-width: 1024px)";
  * enough that someone who scrolled on finds it playing when they come back.
  */
 const IDLE = 60_000;
-/** How far a finger may move and still be a tap, not a scroll. */
-const TAP = 10;
 
 const ALT =
   "The finding editor: the findings in a sidebar, the SQL injection write-up under its title, and its severity, CVSS score and affected assets in the details rail.";
@@ -95,7 +93,8 @@ function Stage({ live, onNewProject }: { live: boolean; onNewProject: () => void
   const lastActivity = useRef(0);
   /** After a replay that took the focus's place away, the focus goes to "Take over". */
   const refocus = useRef(false);
-  const down = useRef<{ x: number; y: number } | null>(null);
+  /** Whether the last press on the playing demo was the mouse's, which is handed on as it happens. */
+  const byMouse = useRef(false);
 
   // The window is laid out at its own width and scaled to the room it has.
   useLayoutEffect(() => {
@@ -202,7 +201,7 @@ function Stage({ live, onNewProject }: { live: boolean; onNewProject: () => void
   }, [state]);
 
   /** A point of the page, in the frame's own coordinates. */
-  const inFrame = (e: ReactPointerEvent): [number, number] => {
+  const inFrame = (e: ReactMouseEvent): [number, number] => {
     const rect = e.currentTarget.getBoundingClientRect();
     return [(e.clientX - rect.left) / scale, (e.clientY - rect.top) / scale];
   };
@@ -246,33 +245,29 @@ function Stage({ live, onNewProject }: { live: boolean; onNewProject: () => void
           // While the script plays, the app is out of reach of the keyboard and of
           // assistive technology. A press on it stops the script and is handed on,
           // so the first click already lands on what it was aimed at.
+          // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: for a pointer only; "Take over" is the keyboard's way in
           <div
             className="absolute inset-0"
             onPointerDown={(e) => {
-              if (e.pointerType !== "mouse") {
-                down.current = { x: e.clientX, y: e.clientY };
-                return;
-              }
-              if (e.button !== 0) return;
+              byMouse.current = e.pointerType === "mouse";
+              if (!byMouse.current || e.button !== 0) return;
               e.preventDefault();
               e.currentTarget.setPointerCapture(e.pointerId);
               setPressing(true);
               frame.current?.press(...inFrame(e));
             }}
             onPointerUp={(e) => {
-              const began = down.current;
-              down.current = null;
-              if (e.pointerType !== "mouse") {
-                // A tap takes over; a swipe scrolls the page as it would anywhere.
-                if (!began || Math.hypot(e.clientX - began.x, e.clientY - began.y) > TAP) return;
-                frame.current?.press(...inFrame(e));
-              }
+              if (!byMouse.current) return;
               frame.current?.lift(...inFrame(e));
               setPressing(false);
             }}
-            onPointerCancel={() => {
-              down.current = null;
-              setPressing(false);
+            onPointerCancel={() => setPressing(false)}
+            onClick={(e) => {
+              // A tap takes over with its click, the last event a finger sends: any sooner, the
+              // rest would reach the live frame as a second tap. A swipe scrolls and has no click.
+              if (byMouse.current) return;
+              frame.current?.press(...inFrame(e));
+              frame.current?.lift(...inFrame(e));
             }}
           />
         ) : null}
