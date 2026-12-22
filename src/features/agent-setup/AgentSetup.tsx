@@ -22,7 +22,7 @@ export function AgentSetup({ className }: { className?: string }) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const { anchor, tooltip } = useTooltip<HTMLButtonElement>(
-    "Works with Claude Code, Codex, OpenCode, Strix and other agents that start MCP servers",
+    "Works with Claude Code, Codex, Cursor, OpenCode, Strix and other agents that start MCP servers",
   );
 
   const copy = async () => {
@@ -43,11 +43,11 @@ export function AgentSetup({ className }: { className?: string }) {
         onClick={() => void copy()}
         // Taller to a finger than it looks: 44px, without a gap that a press falls through.
         className={cx(
-          "relative inline-flex h-9 select-none items-center justify-center gap-2.5 whitespace-nowrap rounded-full border border-line-strong bg-surface-1 px-3.5 text-[13px] font-medium text-ink transition-[scale,background-color,border-color] duration-(--dur-press) ease-(--ease-enter) after:absolute after:inset-x-0 after:-inset-y-[5px] hover:border-line-hover hover:bg-surface-2 active:scale-[0.97]",
+          "relative inline-flex h-9 select-none items-center justify-center gap-2.5 max-sm:gap-2 whitespace-nowrap rounded-full border border-line-strong bg-surface-1 px-3.5 text-[13px] font-medium text-ink transition-[scale,background-color,border-color] duration-(--dur-press) ease-(--ease-enter) after:absolute after:inset-x-0 after:-inset-y-[5px] hover:border-line-hover hover:bg-surface-2 active:scale-[0.97]",
           className,
         )}
       >
-        <AgentLogos className="text-ink-muted" />
+        <AgentLogos />
         {/* Both texts hold their place, so the pill keeps its width when they change. */}
         <span className="grid text-center *:[grid-area:1/1]">
           <span className={cx(copied && "invisible")}>{LABEL}</span>
