@@ -30,6 +30,36 @@
 .doc-editor .cm-cursor {
   border-left: 2px solid var(--color-accent);
 }
+/* An agent's caret, at the end of what is on show of its text, with its name
+   hanging from it: below the line there is nothing yet, above it there is text. */
+.doc-editor .cm-agent-caret {
+  position: relative;
+  display: inline-block;
+  width: 2px;
+  height: 1.25em;
+  margin-right: -2px;
+  vertical-align: -0.25em;
+  background: var(--color-accent);
+  pointer-events: none;
+}
+.doc-editor .cm-agent-name {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1;
+  padding: 0 6px;
+  border-radius: 0 4px 4px;
+  background: var(--color-accent);
+  color: var(--color-ink-inverse);
+  font: 500 11px / 16px var(--font-sans);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.doc-editor .cm-agent-caret[data-left] .cm-agent-name {
+  right: 0;
+  left: auto;
+  border-radius: 4px 0 4px 4px;
+}
 .doc-editor .cm-placeholder {
   color: var(--color-ink-faint);
 }

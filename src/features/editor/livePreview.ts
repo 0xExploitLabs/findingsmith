@@ -11,6 +11,7 @@ import {
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { assetUrl } from "../../data/assets";
+import { agentTyping, onShow } from "./agentTyping";
 import { LanguageWidget } from "./codeLang";
 import { gridSpan } from "./edges";
 import { TableWidget } from "./table";
@@ -428,13 +429,15 @@ const decorations = StateField.define<DecorationSet>({
     }
     return value;
   },
-  provide: (f) => EditorView.decorations.from(f),
+  provide: (f) =>
+    EditorView.decorations.compute([f, agentTyping], (state) => onShow(state, state.field(f))),
 });
 
 export function livePreview(hints: SectionHints = {}): Extension {
   return [
     sectionHints.of(hints),
     focusField,
+    agentTyping,
     decorations,
     EditorView.focusChangeEffect.of((_state, focusing) => setFocus.of(focusing)),
   ];

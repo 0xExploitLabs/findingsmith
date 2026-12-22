@@ -8,12 +8,13 @@ import {
   TableOfContents,
   Trash2,
 } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { type FindingCheck, findingChecks } from "../../domain/completeness";
 import { formatScore, readCvss } from "../../domain/cvss";
 import { rate } from "../../domain/severity";
 import type { Finding } from "../../domain/types";
 import { headingLines } from "../../markdown/sections";
+import { writingIn } from "../../state/agents";
 import { fieldId, requestFocus } from "../../state/focus";
 import {
   cx,
@@ -103,6 +104,7 @@ export function FindingEditor({
   const change = useEvent(onChange);
   const gaps = useGaps(finding);
   useDocFocus(finding.id, editor);
+  const writing = useMemo(() => writingIn(finding.id), [finding.id]);
 
   const bar = (
     <TopBar
@@ -209,14 +211,16 @@ export function FindingEditor({
 
   return (
     <DocLayout bar={bar} rail={rail} docKey={finding.id}>
-      <Title
-        value={finding.title}
-        onChange={(title) => onChange({ title })}
-        onEnter={() => editor.current?.focusSection()}
-        focusWhenEmpty={finding.id}
-        placeholder="Untitled finding"
-        id={fieldId("title")}
-      />
+      <div className="agent-mark">
+        <Title
+          value={finding.title}
+          onChange={(title) => onChange({ title })}
+          onEnter={() => editor.current?.focusSection()}
+          focusWhenEmpty={finding.id}
+          placeholder="Untitled finding"
+          id={fieldId("title")}
+        />
+      </div>
       <Summary finding={finding} />
       <div className="mt-5">
         <DocEditor
@@ -228,6 +232,7 @@ export function FindingEditor({
           onChange={(body) => onChange({ body })}
           placeholder="Describe the finding. Each ## heading becomes a section of the report."
           hints={FINDING_HINTS}
+          writing={writing}
         />
         <AddSections
           body={finding.body}
@@ -369,7 +374,7 @@ function Summary({ finding }: { finding: Finding }) {
       aria-label="Show finding details"
       className="-mx-2 mt-2 flex h-8 w-[calc(100%+1rem)] min-w-0 items-center gap-2.5 rounded-control px-2 text-ui transition-colors duration-(--dur-press) hover:bg-hover"
     >
-      <SeverityBadge severity={rating.severity} className="shrink-0" />
+      <SeverityBadge severity={rating.severity} className="agent-mark-edge shrink-0" />
       {read?.ok ? (
         <span
           className={cx(
@@ -383,7 +388,7 @@ function Summary({ finding }: { finding: Finding }) {
       <StatusLabel status={finding.status} className="shrink-0" />
       {assets[0] ? (
         <span className="flex min-w-0 items-center gap-1.5 text-ink-muted">
-          <span className="truncate font-mono text-small">{assets[0]}</span>
+          <span className="agent-mark truncate font-mono text-small">{assets[0]}</span>
           {assets.length > 1 ? (
             <span className="shrink-0 text-small text-ink-faint">+{assets.length - 1}</span>
           ) : null}

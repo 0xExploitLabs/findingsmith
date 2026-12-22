@@ -3,6 +3,7 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 import { App, loadHome } from "./App";
 import { isLocal } from "./data/localMode";
 import { enter, listen } from "./data/localServer";
+import { watchAgents } from "./state/agents";
 import { answerPresses, dropLanding, landingStays } from "./state/landing";
 import { currentRoute } from "./state/router";
 import "./app.css";
@@ -23,6 +24,7 @@ const onLanding = () =>
 const start = async () => {
   if (isLocal) {
     await enter();
+    watchAgents();
     listen();
   }
   if (onLanding()) {

@@ -3,6 +3,7 @@ import { type ReactNode, useSyncExternalStore } from "react";
 import { APP_NAME, LOCAL_COMMAND } from "../../brand";
 import { linkState, onLinkState } from "../../data/localServer";
 import { Button } from "../../ui/primitives";
+import { AgentBar } from "./AgentBar";
 
 /**
  * Around the whole app where the local server keeps the projects. It says what
@@ -52,6 +53,7 @@ export function LocalFrame({ children }: { children: ReactNode }) {
       <div inert={locked} className="min-h-0 flex-1">
         {children}
       </div>
+      {link === "ok" ? <AgentBar /> : null}
       {locked ? <Locked /> : null}
     </div>
   );

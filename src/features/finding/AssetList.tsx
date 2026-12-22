@@ -46,7 +46,7 @@ export function AssetList({
       <ul className="min-w-0">
         {lines.map((line, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: lines are free text and may repeat; focus is moved by index
-          <li key={i}>
+          <li key={i} className={line ? "agent-mark" : undefined}>
             <textarea
               id={i === 0 ? fieldId("assets") : undefined}
               rows={1}

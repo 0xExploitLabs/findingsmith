@@ -25,7 +25,37 @@ a.btn-raised:hover {
   box-shadow: 0 6px 14px -8px rgb(var(--brand-shadow) / 0.45);
 }
 
+/* What an agent has just filled in: a wash that is there with the value and then
+   fades. Its edge is a shadow, so nothing moves and a focus ring stays its own. A
+   severity keeps its colours, and has the edge alone. */
+.agent-mark,
+.agent-mark-edge {
+  transition:
+    background-color 600ms var(--ease-out),
+    box-shadow 600ms var(--ease-out);
+}
+.agent-mark {
+  border-radius: 2px;
+}
+[data-agent-set] :is(.agent-mark, .agent-mark-edge) {
+  transition-duration: 0s;
+}
+[data-agent-set] .agent-mark {
+  background-color: rgb(var(--brand-accent) / 0.14);
+  box-shadow: 0 0 0 4px rgb(var(--brand-accent) / 0.14);
+}
+[data-agent-set] .agent-mark-edge {
+  box-shadow: 0 0 0 3px rgb(var(--brand-accent) / 0.3);
+}
+
 /* A toast rises above a bar that floats at the foot of the screen, such as the preview's zoom. */
 body:has([data-floating-bar]) .toaster {
   bottom: 76px;
+}
+/* And above the line that says what an agent does. */
+body:has([data-agent-bar]) .toaster {
+  bottom: 52px;
+}
+body:has([data-agent-bar]):has([data-floating-bar]) .toaster {
+  bottom: 112px;
 }
