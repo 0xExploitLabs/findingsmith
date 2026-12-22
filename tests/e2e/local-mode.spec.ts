@@ -22,6 +22,14 @@ const saved = (page: Page) =>
 const writeUp = (page: Page) => page.getByRole("main").locator(".cm-content").first();
 const gone = (page: Page) => page.getByText("Findingsmith has stopped.");
 
+/** Opens the finding. The report's own page has a title too, and is there until the finding is. */
+async function openFinding(page: Page) {
+  await nav(page)
+    .getByRole("link", { name: /SQL injection/ })
+    .click();
+  await expect(page.getByLabel("Title")).toHaveValue(SQLI.title);
+}
+
 /** Marks the page, to tell later that it was never loaded again. */
 const mark = (page: Page) => page.evaluate(() => Object.assign(window, { sameTab: true }));
 const isMarked = (page: Page) => page.evaluate(() => "sameTab" in window);
@@ -112,9 +120,7 @@ test("a server that is killed loses nothing it confirmed, and the tab saves once
   await agent.call("add_finding", { project_id, ...SQLI });
   await page.goto(await computer.newTab());
   await page.getByRole("link", { name: "Shop test", exact: true }).click();
-  await nav(page)
-    .getByRole("link", { name: /SQL injection/ })
-    .click();
+  await openFinding(page);
 
   await computer.kill();
   expect((await computer.stored()).map((f) => f.title)).toEqual([SQLI.title]);
@@ -172,9 +178,7 @@ test("another program on the port gets neither the secret nor what is typed, and
   await agent.client.close();
   await page.goto(await computer.newTab());
   await page.getByRole("link", { name: "Shop test", exact: true }).click();
-  await nav(page)
-    .getByRole("link", { name: /SQL injection/ })
-    .click();
+  await openFinding(page);
   const before = await computer.server();
   await computer.kill();
 
@@ -224,8 +228,7 @@ test("an edit made while the server is gone is saved though the tester leaves th
   await agent.call("add_finding", { project_id: projectId(created.data), ...SQLI });
   await page.goto(await computer.newTab());
   await page.getByRole("link", { name: "Shop test", exact: true }).click();
-  const finding = nav(page).getByRole("link", { name: /SQL injection/ });
-  await finding.click();
+  await openFinding(page);
   await computer.kill();
   await page.getByLabel("Title").fill("SQL injection, typed while it was gone");
   await expect(nav(page).getByRole("status")).toHaveText("Not saved");
@@ -236,7 +239,9 @@ test("an edit made while the server is gone is saved though the tester leaves th
 
   await computer.newTab();
   await page.getByRole("link", { name: "Shop test", exact: true }).click();
-  await finding.click();
+  await nav(page)
+    .getByRole("link", { name: /SQL injection/ })
+    .click();
   await expect(page.getByLabel("Title")).toHaveValue("SQL injection, typed while it was gone");
   expect((await computer.stored()).map((f) => f.title)).toEqual([
     "SQL injection, typed while it was gone",
@@ -253,9 +258,7 @@ test("an edit cut off by closing the tab while the server is gone is saved by th
   await agent.call("add_finding", { project_id: projectId(created.data), ...SQLI });
   await page.goto(await computer.newTab());
   await page.getByRole("link", { name: "Shop test", exact: true }).click();
-  await nav(page)
-    .getByRole("link", { name: /SQL injection/ })
-    .click();
+  await openFinding(page);
   await computer.kill();
   await page.getByLabel("Title").fill("Typed, then closed");
   await expect(nav(page).getByRole("status")).toHaveText("Not saved");
@@ -279,9 +282,7 @@ test("two tabs with unsaved edits in one finding both have them saved, though on
   await agent.call("add_finding", { project_id: projectId(created.data), ...SQLI });
   await page.goto(await computer.newTab());
   await page.getByRole("link", { name: "Shop test", exact: true }).click();
-  await nav(page)
-    .getByRole("link", { name: /SQL injection/ })
-    .click();
+  await openFinding(page);
   const other = await context.newPage();
   await other.goto(page.url());
   await expect(other.getByLabel("Title")).toHaveValue(SQLI.title);
@@ -318,9 +319,7 @@ test("an unsaved edit waits for its own data folder while another is served on t
   await agent.client.close();
   await page.goto(await computer.newTab());
   await page.getByRole("link", { name: "Shop test", exact: true }).click();
-  await nav(page)
-    .getByRole("link", { name: /SQL injection/ })
-    .click();
+  await openFinding(page);
   await computer.kill();
   await page.getByLabel("Title").fill("Typed, then closed");
   await expect(nav(page).getByRole("status")).toHaveText("Not saved");
@@ -391,9 +390,7 @@ test("the page keeps no report in the browser's database, has no landing page, a
   await agent.call("write_section", { project_id, finding_id: "F-001", ...IMPACT, text });
   await page.goto(`${(await computer.newTab()).split("&to=")[0]}&to=/`);
   await page.getByRole("link", { name: "Shop test", exact: true }).click();
-  await nav(page)
-    .getByRole("link", { name: /SQL injection/ })
-    .click();
+  await openFinding(page);
   await expect(writeUp(page)).toContainText("Every customer record");
   // An agent cannot write HTML, and the tester can.
   await page.getByText(IMPACT.text).click();
@@ -451,6 +448,8 @@ test("a project file with an image comes in, and goes out again whole", async ({
   await writeFile(file, JSON.stringify(legacy));
 
   await page.goto(await computer.newTab());
+  // The HTML that was there before the app has the same button.
+  await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles(file);
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Brought along");
   await expect.poll(async () => (await computer.stored()).length).toBe(legacy.findings.length);
