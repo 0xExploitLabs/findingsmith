@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { type Ref, useMemo, useRef, useState } from "react";
 import type { LibraryEntry } from "../../data/libraryEntry";
-import { download, exportProject, safeFilename } from "../../data/transfer";
 import { listInWords } from "../../domain/completeness";
 import { formatScore, scoreVector } from "../../domain/cvss";
 import { compareFindings, rate } from "../../domain/severity";
@@ -30,7 +29,6 @@ import {
   StatusLabel,
 } from "../../ui/primitives";
 import { countSeverities, type SeverityCounts } from "../../ui/SeverityMix";
-import { toast } from "../../ui/toast";
 import { Title } from "../doc/DocParts";
 import type { LibraryStart } from "../library/LibraryDialog";
 import { useLibrary } from "../library/useLibrary";
@@ -65,6 +63,7 @@ export function ProjectHome({
   onDelete,
   onDeleteFindings,
   onDuplicate,
+  onExport,
   onRenumber,
   onNewFinding,
   onOpenLibrary,
@@ -78,6 +77,7 @@ export function ProjectHome({
   /** Deletes the findings with these ids, after asking. */
   onDeleteFindings: (ids: string[]) => void;
   onDuplicate: () => void;
+  onExport: () => void;
   onRenumber: () => void;
   onNewFinding: () => void;
   onOpenLibrary: (start?: LibraryStart) => void;
@@ -125,7 +125,7 @@ export function ProjectHome({
         { value: "renumber", label: "Renumber findings", icon: <ListOrdered /> },
         { value: "delete", label: "Delete project", icon: <Trash2 />, danger: true },
       ]}
-      onSelect={async (v) => {
+      onSelect={(v) => {
         if (v === "rename") {
           const title = head.current?.querySelector("textarea");
           title?.focus();
@@ -133,10 +133,7 @@ export function ProjectHome({
         } else if (v === "duplicate") onDuplicate();
         else if (v === "renumber") onRenumber();
         else if (v === "delete") onDelete();
-        else {
-          download(await exportProject(project), `${safeFilename(project.name)}.findingsmith.json`);
-          toast("Project exported");
-        }
+        else onExport();
       }}
     />
   );

@@ -221,7 +221,7 @@ export function LibraryDialog({
   const queryOrFilters = !!filters.query.trim() || hasFilters(filters);
 
   return (
-    <Dialog open onClose={onClose} width={1080} bare>
+    <Dialog open onClose={onClose} width={1080} bare label="Library">
       <div className="flex h-[calc(100dvh-2rem)] min-h-0 flex-col sm:h-[calc(100dvh-4rem)]">
         <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
           <h2 className="text-[15px] font-semibold leading-6">Library</h2>

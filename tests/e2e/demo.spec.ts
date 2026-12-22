@@ -194,6 +194,37 @@ test("a click takes the demo over where it is, and the app just works", async ({
   await expect(app.locator('#project-nav a[href$="/f/f4"]')).not.toContainText("Fixed");
 });
 
+test.describe("on a tablet, with a finger", () => {
+  test.use({ hasTouch: true, viewport: { width: 1180, height: 820 } });
+
+  /** Taps something in the demo, the way a finger does over the playing app. */
+  async function tap(page: Page, target: Locator) {
+    await inView(page);
+    const box = await target.boundingBox();
+    if (!box) throw new Error("Nothing to tap");
+    await page.touchscreen.tap(box.x + Math.min(80, box.width / 2), box.y + box.height / 2);
+  }
+
+  test("a tap takes the demo over and does what it was aimed at, once", async ({ page }) => {
+    const app = await playing(page);
+    await tap(page, app.locator('#project-nav a[href$="/f/f4"]'));
+    await expect(title(app)).toHaveValue("Invoices of other customers can be read");
+    await expect(page.getByText("Yours to try. Nothing here is saved.")).toBeVisible();
+
+    // A tap on something that toggles must land once: twice would shut the menu again.
+    await page.getByRole("button", { name: "Replay" }).tap();
+    await expect(page.getByRole("button", { name: "Take over" })).toBeVisible();
+    await tap(page, app.getByRole("button", { name: "Finding actions" }));
+    await expect(app.getByRole("menuitem", { name: "Duplicate" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Take over" })).toHaveCount(0);
+    // And the menu stays for the next tap.
+    const findings = app.locator('#project-nav a[href*="/f/"]');
+    const before = await findings.count();
+    await tap(page, app.getByRole("menuitem", { name: "Duplicate" }));
+    await expect(findings).toHaveCount(before + 1);
+  });
+});
+
 test("a press into the playing write-up puts the cursor where it landed", async ({ page }) => {
   const app = await playing(page);
   await press(page, app.getByLabel("Finding write-up").getByText("Open the login page."));

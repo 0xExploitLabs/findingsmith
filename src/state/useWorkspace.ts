@@ -35,6 +35,17 @@ export function useWorkspace(projectId: string) {
   /** Whether this project is still the open one. */
   const open = useRef(false);
 
+  /** The project on screen, for a write that ends after another was opened. */
+  const showing = useRef(projectId);
+  showing.current = projectId;
+
+  /** Another tab deleted the project: its screen goes, and nothing more is written. */
+  const leaveDeleted = useCallback((id: string) => {
+    if (id !== showing.current || !open.current) return;
+    setStatus("missing");
+    toast(db.PROJECT_GONE, "error");
+  }, []);
+
   const flush = useCallback(async () => {
     if (timer.current) {
       clearTimeout(timer.current);
@@ -44,12 +55,14 @@ export function useWorkspace(projectId: string) {
     const fs = [...dirtyFindings.current.values()];
     dirtyProject.current = null;
     dirtyFindings.current.clear();
-    if (!p && fs.length === 0) return;
+    const owner = p?.id ?? fs[0]?.projectId;
+    if (!owner) return;
     const mark = db.stashPending(p ? [p] : [], fs);
     try {
-      await Promise.all([p ? db.putProject(p) : null, fs.length ? db.putFindings(fs) : null]);
+      const kept = await db.saveEdits(owner, { project: p, findings: fs });
       db.clearPending(mark);
       setSaveState("saved");
+      if (!kept) leaveDeleted(owner);
     } catch (err) {
       // What failed stays to be written, by a retry or the next change, unless newer edits replaced it.
       if (p && !dirtyProject.current) dirtyProject.current = p;
@@ -61,7 +74,7 @@ export function useWorkspace(projectId: string) {
       setSaveState("error");
       toast(`Could not save: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
-  }, []);
+  }, [leaveDeleted]);
 
   const schedule = useCallback(() => {
     setSaveState("saving");
@@ -127,13 +140,20 @@ export function useWorkspace(projectId: string) {
     [touchProject],
   );
 
-  /** Adds findings in the order given, each with the next free number whatever `init` carries. */
+  /** The project and its findings as they are now, for what runs later than the render it was made in. */
+  const latest = useRef({ project, findings });
+  latest.current = { project, findings };
+
+  /**
+   * Adds findings in the order given, each with the next free number whatever
+   * `init` carries. None are added to a project another tab has deleted.
+   */
   const addFindings = useCallback(
     async (inits: Partial<Finding>[]): Promise<Finding[]> => {
       // A finding whose Undo is on offer keeps its ID and its place: a new one takes neither.
       const kept = [...findings, ...held.current.values()];
       const order = kept.reduce((max, f) => Math.max(max, f.order), -1) + 1;
-      const number = nextNumber(kept);
+      const number = nextNumber(kept, latest.current.project?.lastNumber);
       const added = inits.map(
         (init, i): Finding => ({
           ...createFinding(projectId),
@@ -142,26 +162,22 @@ export function useWorkspace(projectId: string) {
           number: number + i,
         }),
       );
-      await db.putFindings(added);
+      if (!(await db.saveEdits(projectId, { findings: added }))) {
+        leaveDeleted(projectId);
+        return [];
+      }
       setFindings((prev) => [...prev, ...added]);
       touchProject();
       return added;
     },
-    [findings, projectId, touchProject],
+    [findings, projectId, touchProject, leaveDeleted],
   );
 
   const addFinding = useCallback(
-    async (init: Partial<Finding> = {}): Promise<Finding> => {
-      const [finding] = await addFindings([init]);
-      if (!finding) throw new Error("No finding was added");
-      return finding;
-    },
+    async (init: Partial<Finding> = {}): Promise<Finding | undefined> =>
+      (await addFindings([init]))[0],
     [addFindings],
   );
-
-  /** The findings as they are now, for what runs later than the render it was made in. */
-  const latest = useRef(findings);
-  latest.current = findings;
 
   /**
    * Puts deleted findings back as they were. It is an edit like any other:
@@ -190,14 +206,16 @@ export function useWorkspace(projectId: string) {
   const removeFindings = useCallback(
     async (ids: string[]): Promise<void> => {
       const gone = new Set(ids);
-      const taken = latest.current.filter((f) => gone.has(f.id));
+      const { project, findings } = latest.current;
+      const taken = findings.filter((f) => gone.has(f.id));
       for (const f of taken) {
         dirtyFindings.current.delete(f.id);
         removed.current.add(f.id);
       }
       await db.deleteFindings(ids);
       setFindings((prev) => prev.filter((f) => !gone.has(f.id)));
-      touchProject();
+      // The deleted IDs may already be with the client: no new finding gets one.
+      touchProject({ lastNumber: nextNumber(taken, project?.lastNumber) - 1 });
       if (!open.current) return;
 
       for (const f of taken) held.current.set(f.id, f);
@@ -253,7 +271,7 @@ export function useWorkspace(projectId: string) {
         return next;
       });
     });
-    touchProject();
+    touchProject({ lastNumber: 0 });
   }, [touchProject]);
 
   /** Writes again what could not be saved. */

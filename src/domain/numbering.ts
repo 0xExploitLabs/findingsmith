@@ -9,9 +9,12 @@ export function findingRef(prefix: string, number: number): string {
   return `${prefix.trim() || "F"}-${String(number).padStart(3, "0")}`;
 }
 
-/** The number a new finding gets: one more than the highest in the project. Gaps stay. */
-export function nextNumber(findings: Pick<Finding, "number">[]): number {
-  return findings.reduce((max, f) => Math.max(max, f.number), 0) + 1;
+/**
+ * The number a new finding gets: one more than the highest in the project, or
+ * than `last`, the highest it had before deletions. Gaps stay.
+ */
+export function nextNumber(findings: Pick<Finding, "number">[], last = 0): number {
+  return findings.reduce((max, f) => Math.max(max, f.number), last) + 1;
 }
 
 /**

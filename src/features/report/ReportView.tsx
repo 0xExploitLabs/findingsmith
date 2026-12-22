@@ -70,22 +70,18 @@ export function ReportView({
         <TopBar
           page="Preview and export"
           rail
+          note={filename}
           actions={
-            <>
-              <span className="truncate font-mono text-small text-ink-faint max-xl:hidden">
-                {filename}
-              </span>
-              <Button
-                size="sm"
-                variant="primary"
-                icon={downloading ? <LoaderCircle className="animate-spin" /> : <Download />}
-                disabled={downloading}
-                aria-busy={downloading}
-                onClick={onDownload}
-              >
-                Download PDF
-              </Button>
-            </>
+            <Button
+              size="sm"
+              variant="primary"
+              icon={downloading ? <LoaderCircle className="animate-spin" /> : <Download />}
+              disabled={downloading}
+              aria-busy={downloading}
+              onClick={onDownload}
+            >
+              Download PDF
+            </Button>
           }
         />
         <div className="relative min-h-0 flex-1 bg-surface-2">

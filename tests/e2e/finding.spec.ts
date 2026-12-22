@@ -346,6 +346,29 @@ test("the CVSS calculator builds the vector, and the severity follows", async ({
   await expect(page.getByRole("button", { name: "Severity: Critical" })).toBeVisible();
 });
 
+test("the calculator says why it starts empty on a 4.0 vector, and Cancel keeps that vector", async ({
+  page,
+}) => {
+  const v4 = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N";
+  await newProject(page);
+  await blankFinding(page, "Unauthenticated admin API");
+  const field = page.getByLabel("CVSS vector or score");
+  await field.fill(v4);
+  await page.getByRole("button", { name: "Calculator" }).click();
+  const calculator = page.getByRole("dialog", { name: "CVSS 3.1 calculator" });
+  // It builds 3.1 only: it says so, and that using its vector replaces the 4.0 one.
+  await expect(calculator.getByRole("note")).toContainText("CVSS 4.0 vector");
+  await expect(calculator.getByRole("note")).toContainText("replace");
+  await calculator.getByRole("button", { name: "Cancel" }).click();
+  await expect(field).toHaveValue(v4);
+
+  // A 3.1 vector is read into the calculator, so there is nothing to explain.
+  await field.fill("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H");
+  await page.getByRole("button", { name: "Calculator" }).click();
+  await expect(calculator).toContainText("9.8");
+  await expect(calculator.getByRole("note")).toHaveCount(0);
+});
+
 test("private notes are a tab of the rail and never reach the PDF", async ({ page }) => {
   await newProject(page);
   await blankFinding(page, "Default credentials on Jenkins");

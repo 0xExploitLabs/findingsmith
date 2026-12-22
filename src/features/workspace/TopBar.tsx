@@ -33,6 +33,7 @@ export const ShellContext = createContext<Shell | null>(null);
 export function TopBar({
   page,
   after,
+  note,
   actions,
   rail,
 }: {
@@ -40,6 +41,8 @@ export function TopBar({
   page: ReactNode;
   /** What follows the breadcrumb, such as a finding's previous and next arrows. */
   after?: ReactNode;
+  /** A quiet word before the actions, such as a file's name: cut short before the breadcrumb is. */
+  note?: string;
   /** The screen's own actions, at the end of the bar. */
   actions?: ReactNode;
   /** Whether the screen has a details rail, which adds its toggle. */
@@ -71,13 +74,25 @@ export function TopBar({
           <li aria-hidden="true" className="text-ink-faint max-sm:hidden">
             /
           </li>
-          <li aria-current="page" className="min-w-0 shrink-0 truncate px-1 font-medium text-ink">
+          {/* The name of the project gives way first. On a phone, where it is not shown, this does. */}
+          <li
+            aria-current="page"
+            className="min-w-0 truncate px-1 font-medium text-ink sm:shrink-0"
+          >
             {page}
           </li>
         </ol>
       </nav>
       {after}
       <div className="flex-1" />
+      {note ? (
+        <span
+          title={note}
+          className="mr-0.5 min-w-0 shrink-[999] truncate font-mono text-small text-ink-faint max-xl:hidden"
+        >
+          {note}
+        </span>
+      ) : null}
       {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
       <span className="md:hidden">{shell.saveState}</span>
       {rail ? <RailToggle /> : null}

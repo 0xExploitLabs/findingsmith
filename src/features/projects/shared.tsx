@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as db from "../../data/db";
-import { exportProject, importProject } from "../../data/transfer";
+import { download, exportProject, importProject, safeFilename } from "../../data/transfer";
 import { createProject } from "../../domain/factories";
 import type { Finding, Project } from "../../domain/types";
 import { navigate } from "../../state/router";
@@ -31,10 +31,20 @@ export function useProjects() {
 
 /** A copy of a project with ids of its own, made the way a project file is imported. */
 export async function duplicateProject(project: Project): Promise<Project> {
-  const copy = await importProject(await (await exportProject(project)).text());
-  const named = { ...copy, name: `${project.name || "Untitled project"} (copy)` };
+  const copy = await importProject(await (await exportProject(project.id)).text());
+  const named = { ...copy, name: `${copy.name || "Untitled project"} (copy)` };
   await db.putProject(named);
   return named;
+}
+
+/** Hands the project over as a file, and says so, or says why not. */
+export async function downloadProject(project: Project): Promise<void> {
+  try {
+    download(await exportProject(project.id), `${safeFilename(project.name)}.findingsmith.json`);
+    toast("Project exported");
+  } catch (err) {
+    toast(err instanceof Error ? err.message : "Could not export the project", "error");
+  }
 }
 
 /** "1 finding", "3 findings". */

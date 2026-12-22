@@ -15,7 +15,6 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { APP_NAME } from "../../brand";
 import * as db from "../../data/db";
-import { download, exportProject, safeFilename } from "../../data/transfer";
 import { type Project, SEVERITIES } from "../../domain/types";
 import { href, navigate } from "../../state/router";
 import { useConfirm } from "../../ui/Confirm";
@@ -34,6 +33,7 @@ import { countSeverities } from "../../ui/SeverityMix";
 import { toast } from "../../ui/toast";
 import { SiteShell } from "./SiteShell";
 import {
+  downloadProject,
   duplicateProject,
   type ProjectRow,
   plural,
@@ -245,13 +245,7 @@ export function Projects() {
                     onRename={() => setRenaming(row.project)}
                     onDuplicate={() => void duplicate(row.project)}
                     onDelete={() => remove(row)}
-                    onExport={async () => {
-                      download(
-                        await exportProject(row.project),
-                        `${safeFilename(row.project.name)}.findingsmith.json`,
-                      );
-                      toast("Project exported");
-                    }}
+                    onExport={() => void downloadProject(row.project)}
                   />
                 ))}
               </tbody>
@@ -400,11 +394,8 @@ function RenameDialog({
   }, [project]);
   const save = async () => {
     if (!project) return;
-    await db.putProject({
-      ...project,
-      name: name.trim() || "Untitled project",
-      updatedAt: new Date().toISOString(),
-    });
+    const renamed = await db.renameProject(project.id, name.trim() || "Untitled project");
+    if (!renamed) toast(db.PROJECT_GONE, "error");
     onClose();
     onDone();
   };

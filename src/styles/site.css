@@ -215,9 +215,10 @@
   outline-offset: -2px;
 }
 
-/* The bar's one action is a block of the field's blue, a shade deeper under the pointer. */
+/* A main action of the site pages, in the bar or on the page, is a block of the
+   field's blue: a shade deeper under the pointer. */
 @media (hover: hover) {
-  .bar-action:hover {
+  .field-action:hover {
     background-color: color-mix(in oklab, rgb(var(--brand-field)) 86%, rgb(var(--brand-on-field)));
   }
 }
