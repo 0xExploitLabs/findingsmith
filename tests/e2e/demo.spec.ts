@@ -273,6 +273,20 @@ test("nothing done in the demo is saved, downloaded or leaves the page", async (
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
 });
 
+test("an edit made just before the report is left is there when it opens again", async ({
+  page,
+}) => {
+  const app = await playing(page);
+  await press(page, app.locator('#project-nav a[href$="/f/f2"]'));
+  await expect(title(app)).toHaveValue("Stored cross-site scripting in order notes");
+  // The demo leads straight back into the report: it is left and opened before the edit is stored.
+  const projects = await app.getByRole("link", { name: "Projects" }).elementHandle();
+  await title(app).fill("Changed in the demo");
+  await projects?.evaluate((link: HTMLElement) => link.click());
+  await expect(app.locator(".toaster")).toContainText("The demo is this one report.");
+  await expect(title(app)).toHaveValue("Changed in the demo");
+});
+
 test("the playing demo keeps out of the keyboard's way, and can be taken over and skipped with it", async ({
   page,
 }) => {

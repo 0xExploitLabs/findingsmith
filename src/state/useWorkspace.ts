@@ -11,6 +11,13 @@ export type SaveState = "saved" | "saving" | "error";
 
 const SAVE_DELAY = 300;
 
+/**
+ * Done once the last write asked for on this page is: it never rejects. Shared
+ * by every project opened here, so that one left and opened again is not read
+ * before the edits made as it was left are stored.
+ */
+let lastWrite: Promise<unknown> = Promise.resolve();
+
 const wordsOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Says that something was not done. Nothing is added while the app already says that it cannot save at all. */
@@ -68,8 +75,6 @@ export function useWorkspace(projectId: string) {
   /** Writes under way, and how many there have been: what was read around one may be older than it. */
   const writing = useRef(0);
   const writes = useRef(0);
-  /** Done once the last write asked for is: it never rejects. */
-  const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
 
   /** Another tab has written to the project since it was last read here. */
   const stale = useRef(false);
@@ -176,7 +181,8 @@ export function useWorkspace(projectId: string) {
     }
   }, [stash, leaveDeleted, catchUp, noteSaved]);
 
-  const flush = useCallback(() => {
+  /** Writes what is not stored yet. Done once it is, or could not be. */
+  const flush = useCallback((): Promise<unknown> => {
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
@@ -184,7 +190,8 @@ export function useWorkspace(projectId: string) {
     stash();
     // After the write before it, which is what this one starts from: seen from an
     // older start, text that was taken out since would look like somebody else's.
-    lastWrite.current = lastWrite.current.then(save);
+    lastWrite = lastWrite.then(save);
+    return lastWrite;
   }, [stash, save]);
 
   const schedule = useCallback(() => {
@@ -198,7 +205,8 @@ export function useWorkspace(projectId: string) {
     open.current = true;
     stale.current = false;
     setStatus("loading");
-    Promise.all([db.getProject(projectId), db.listFindings(projectId)]).then(
+    const read = () => Promise.all([db.getProject(projectId), db.listFindings(projectId)]);
+    lastWrite.then(read).then(
       ([p, fs]) => {
         if (cancelled) return;
         if (!p) {

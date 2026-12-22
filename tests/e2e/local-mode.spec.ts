@@ -527,3 +527,20 @@ test("a newer version takes over from a running older one, and the open tab foll
   await computer.newTab(program);
   expect((await computer.server()).pid).toBe(after.pid);
 });
+
+test("an export waits for the edit made just before it", async ({ page, computer }) => {
+  const agent = await computer.agent();
+  await agent.call("create_project", { name: "Shop test" });
+  await page.goto(await computer.newTab());
+  await page.getByRole("link", { name: "Shop test", exact: true }).click();
+  await page.route("**/api/saveEdits", async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await page.getByLabel("Title", { exact: true }).fill("Shop test, retested");
+  await page.getByRole("button", { name: "Project actions" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Export project file" }).click();
+  const exported = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  expect(exported.project.name).toBe("Shop test, retested");
+});
