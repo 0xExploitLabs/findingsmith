@@ -41,7 +41,8 @@
   }
 }
 
-/* Pixels that step into a card's corner while it is hovered or focused. */
+/* Pixels that step into a card's top right corner while it is hovered or
+   focused: `--n` is each one's turn, `--tone` its strength. */
 .pixel-corner {
   position: absolute;
   z-index: 1;
@@ -65,45 +66,54 @@
 .pixel-corner > i:nth-child(1) {
   top: 0;
   right: 0;
+  --n: 0;
 }
 .pixel-corner > i:nth-child(2) {
   top: 0;
   right: 11px;
+  --n: 1;
   --tone: 0.58;
 }
 .pixel-corner > i:nth-child(3) {
   top: 11px;
   right: 0;
+  --n: 2;
   --tone: 0.58;
 }
 .pixel-corner > i:nth-child(4) {
   top: 0;
   right: 22px;
+  --n: 3;
   --tone: 0.27;
 }
 .pixel-corner > i:nth-child(5) {
   top: 11px;
   right: 11px;
+  --n: 4;
   --tone: 0.27;
 }
 .pixel-corner > i:nth-child(6) {
   top: 22px;
   right: 0;
+  --n: 5;
   --tone: 0.27;
 }
-/* The same pixels stepping in from the bottom right instead. */
-.pixel-corner[data-corner="br"] {
-  top: auto;
-  bottom: 0;
-  transform: scaleY(-1);
-}
-.group:hover > .pixel-corner > i,
 .group:focus-within > .pixel-corner > i {
   opacity: 1;
   transform: scale(1);
   transition:
     transform var(--dur-short) var(--ease-out) calc(var(--n) * 38ms),
     opacity var(--dur-short) var(--ease-out) calc(var(--n) * 38ms);
+}
+/* A touch leaves a hover behind it, so only a pointer that can hover brings them in. */
+@media (hover: hover) {
+  .group:hover > .pixel-corner > i {
+    opacity: 1;
+    transform: scale(1);
+    transition:
+      transform var(--dur-short) var(--ease-out) calc(var(--n) * 38ms),
+      opacity var(--dur-short) var(--ease-out) calc(var(--n) * 38ms);
+  }
 }
 
 /* The report's pages in a run: each an A4 page wide enough to read, and
