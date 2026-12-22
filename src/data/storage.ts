@@ -35,6 +35,12 @@ export interface Edits {
   base?: EditBase;
 }
 
+export interface WholeProject {
+  project: Project;
+  findings: Finding[];
+  assets: Asset[];
+}
+
 export interface EditBase {
   project: Project | null;
   /** Those that were stored already. */
@@ -66,8 +72,13 @@ export interface Storage {
   listFindings(projectId: string): Promise<Finding[]>;
   deleteFindings(projectId: string, ids: string[]): Promise<void>;
 
+  /**
+   * The whole project, for a copy of it. Undefined when it is not there. Throws
+   * when a part of it cannot be read: a copy that lacks one could pass for a backup.
+   */
+  getWholeProject(id: string): Promise<WholeProject | undefined>;
+
   getAsset(id: string): Promise<Asset | undefined>;
-  listAssets(projectId: string): Promise<Asset[]>;
   /** Throws when the project was deleted, so no image is left behind by it. */
   putAsset(asset: Asset): Promise<void>;
 

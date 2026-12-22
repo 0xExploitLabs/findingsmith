@@ -4,7 +4,7 @@ import { numberFindings } from "../domain/numbering";
 import type { Asset, Finding, Project } from "../domain/types";
 import { type CustomEntry, normalizeCustomEntry } from "./myLibrary";
 import { clearPending, type Pending, readPending, stashPending as stash } from "./pending";
-import { type Edits, type Place, PROJECT_GONE } from "./storage";
+import { type Edits, type Place, PROJECT_GONE, type WholeProject } from "./storage";
 
 export { clearPending } from "./pending";
 
@@ -231,8 +231,13 @@ export async function getAsset(id: string): Promise<Asset | undefined> {
   return (await db()).get("assets", id);
 }
 
-export async function listAssets(projectId: string): Promise<Asset[]> {
-  return (await db()).getAllFromIndex("assets", "projectId", projectId);
+export async function getWholeProject(id: string): Promise<WholeProject | undefined> {
+  const [project, findings, assets] = await Promise.all([
+    getProject(id),
+    listFindings(id),
+    (await db()).getAllFromIndex("assets", "projectId", id),
+  ]);
+  return project && { project, findings, assets };
 }
 
 /** Keeps an image for a project that exists, so none is left behind by one that was deleted. */

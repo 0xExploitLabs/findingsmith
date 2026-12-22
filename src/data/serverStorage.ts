@@ -5,7 +5,7 @@ import { ask, onceThere, onReturn } from "./localLink";
 import { onAnyWritten, onWritten, reportUnreadable } from "./localServer";
 import type { CustomEntry } from "./myLibrary";
 import { clearPending, readPending } from "./pending";
-import { type Edits, type Place, PROJECT_GONE } from "./storage";
+import { type Edits, type Place, PROJECT_GONE, type WholeProject } from "./storage";
 
 export { clearPending, stashPending } from "./pending";
 export { onAnyWritten as onListChanged, onReturn, onWritten as onWrittenElsewhere };
@@ -138,8 +138,18 @@ export async function getAsset(id: string): Promise<Asset | undefined> {
   return asset ? loaded(asset) : undefined;
 }
 
-export async function listAssets(projectId: string): Promise<Asset[]> {
-  return Promise.all((await get("listAssets", { projectId })).assets.map(loaded));
+export async function getWholeProject(projectId: string): Promise<WholeProject | undefined> {
+  const [{ project }, { findings, unreadable }, { assets }] = await Promise.all([
+    get("getProject", { projectId }),
+    get("listFindings", { projectId }),
+    get("listAssets", { projectId }),
+  ]);
+  if (unreadable.length > 0) {
+    throw new Error(
+      `This project was not copied: ${unreadable.length === 1 ? "a finding" : `${unreadable.length} findings`} could not be read. Repair or remove ${unreadable.join(", ")}.`,
+    );
+  }
+  return project ? { project, findings, assets: await Promise.all(assets.map(loaded)) } : undefined;
 }
 
 export async function putAsset(asset: Asset): Promise<void> {

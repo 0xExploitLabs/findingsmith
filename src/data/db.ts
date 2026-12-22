@@ -21,7 +21,7 @@ export const {
   listFindings,
   deleteFindings,
   getAsset,
-  listAssets,
+  getWholeProject,
   putAsset,
   listLibraryEntries,
   putLibraryEntries,
