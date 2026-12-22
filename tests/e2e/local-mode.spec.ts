@@ -163,7 +163,9 @@ test("every open tab goes on after a restart, and so does a page loaded after it
   await second.reload();
   await expect(project(second, "After it")).toBeVisible();
   // The one that listens for both leaves.
+  const listens = second.waitForResponse(/\/api\/events/);
   await page.close();
+  await listens;
   await agent.call("create_project", { name: "Heard by the other" });
   await expect(project(second, "Heard by the other")).toBeVisible();
 });
