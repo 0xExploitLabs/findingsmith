@@ -260,7 +260,7 @@ export function createMcpServer(link: LocalLink, home: string, version: string):
     {
       title: "Write a section of a finding",
       description:
-        "Writes one section of a finding, which the user sees being typed in their tab. Call it once for each section, as soon as you have written that section. It never replaces text by surprise: when the section has text already, it changes nothing and returns that text, unless you send the finding's current revision. Returns the finding's new revision, the sections that are still empty, and what the user or another agent has changed in the finding since your last call.",
+        "Writes one section of a finding, which the user sees being typed in their tab. Call it once for each section, as soon as you have written that section. Payloads and code go in fenced code blocks or between backticks, never bare in the text. It never replaces text by surprise: when the section has text already, it changes nothing and returns that text, unless you send the finding's current revision. Returns the finding's new revision, the sections that are still empty, and what the user or another agent has changed in the finding since your last call.",
       inputSchema: sectionInput,
       outputSchema: z.object({
         id: z.string(),
