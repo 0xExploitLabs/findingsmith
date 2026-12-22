@@ -1,5 +1,6 @@
 import { newId } from "../domain/factories";
 import type { Asset } from "../domain/types";
+import { IMAGE_TYPES } from "./dataUrl";
 import { getAsset, putAsset } from "./db";
 
 const MAX_EDGE = 2400;
@@ -15,7 +16,7 @@ export async function storeImage(projectId: string, file: Blob, name: string): P
   const width = Math.round(bitmap.width * scale);
   const height = Math.round(bitmap.height * scale);
   let blob: Blob = file;
-  if (scale < 1 || !["image/png", "image/jpeg"].includes(file.type)) {
+  if (scale < 1 || !IMAGE_TYPES.includes(file.type)) {
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -74,12 +75,16 @@ async function decode(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
 
 const urlCache = new Map<string, string>();
 
-/** An object URL for showing an asset in the app; cached for the session. */
+/**
+ * An object URL for showing an asset in the app; cached for the session. It has
+ * the app's own origin, so it is only given for an image that cannot hold a
+ * script: opened by itself, an SVG could read every project.
+ */
 export async function assetUrl(id: string): Promise<string | null> {
   const cached = urlCache.get(id);
   if (cached) return cached;
   const asset = await getAsset(id);
-  if (!asset) return null;
+  if (!asset || !IMAGE_TYPES.includes(asset.blob.type)) return null;
   const url = URL.createObjectURL(asset.blob);
   urlCache.set(id, url);
   return url;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { imageTypeOf } from "../src/data/dataUrl";
 import type { StoredAsset } from "../src/data/localApi";
 import { type CustomEntry, normalizeCustomEntry } from "../src/data/myLibrary";
 import { normalizeFinding, normalizeProject, type StoredFinding } from "../src/domain/factories";
@@ -25,16 +26,18 @@ export const finding = z
   .looseObject({ id, projectId: id })
   .transform((raw): Finding => normalizeFinding(raw as unknown as StoredFinding));
 
-export const asset: z.ZodType<StoredAsset> = z.object({
-  id,
-  projectId: id,
-  name: z.string(),
-  type: z.string(),
-  width: z.number(),
-  height: z.number(),
-  createdAt: z.string(),
-  data: z.string().startsWith("data:"),
-});
+export const asset: z.ZodType<StoredAsset> = z
+  .object({
+    id,
+    projectId: id,
+    name: z.string(),
+    type: z.string(),
+    width: z.number(),
+    height: z.number(),
+    createdAt: z.string(),
+    data: z.string(),
+  })
+  .refine(({ data, type }) => imageTypeOf(data) === type, "not a PNG or JPEG image");
 
 export const libraryEntry = z.looseObject({ id }).transform((raw, ctx): CustomEntry => {
   const entry = normalizeCustomEntry(raw);

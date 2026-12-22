@@ -44,8 +44,11 @@ export interface HeadingLine {
 
 /** A line that opens or closes fenced code. One with backticks after its own is code within a line. */
 function fenceOf(text: string): { marks: string; info: string } | undefined {
-  const [, marks, info = ""] = /^ {0,3}(`{3,}(?!.*`)|~{3,})(.*)$/.exec(text) ?? [];
-  return marks ? { marks, info: info.trim() } : undefined;
+  const [start, marks] = /^ {0,3}(`{3,}|~{3,})/.exec(text) ?? [];
+  if (!start || !marks) return undefined;
+  const info = text.slice(start.length);
+  if (info.includes("\r") || (marks.startsWith("`") && info.includes("`"))) return undefined;
+  return { marks, info: info.trim() };
 }
 
 interface Fences {
@@ -92,10 +95,22 @@ export const fenceInCode = (markdown: string): string | undefined =>
 export const headingText = (markup: string): string =>
   markup.replace(/[*`]+|(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, "").trim();
 
+/** `text` without the run of `char` it ends in. */
+function withoutLast(text: string, char: string): string {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === char) end--;
+  return text.slice(0, end);
+}
+
 /** The text of a `##` heading line, without its markup; undefined for any other line. */
 function headingTitle(text: string): string | undefined {
-  const heading = /^ {0,3}## +(.*?)(?: +#+)? *$/.exec(text);
-  return (heading?.[1] && headingText(heading[1])) || undefined;
+  const start = /^ {0,3}## +/.exec(text)?.[0];
+  if (!start || text.includes("\r")) return undefined;
+  const written = withoutLast(text.slice(start.length), " ");
+  // Closing hashes are none of it, where a space sets them off.
+  const before = withoutLast(written, "#");
+  const title = before.endsWith(" ") ? withoutLast(before, " ") : written;
+  return headingText(title) || undefined;
 }
 
 function scanHeadings(markdown: string, ignored?: ReadonlySet<number>) {

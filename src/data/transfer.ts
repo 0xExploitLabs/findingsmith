@@ -2,7 +2,7 @@ import { APP_NAME } from "../brand";
 import { createProject, newId, normalizeFinding, normalizeProject } from "../domain/factories";
 import { numberFindings } from "../domain/numbering";
 import type { Asset, Finding, Project } from "../domain/types";
-import { blobToDataUrl, dataUrlToBlob } from "./dataUrl";
+import { blobToDataUrl, dataUrlToBlob, imageTypeOf } from "./dataUrl";
 import { getWholeProject, PROJECT_GONE, putProjectBundle } from "./db";
 import type { StoredAsset } from "./localApi";
 
@@ -19,6 +19,18 @@ interface ProjectFile {
   findings: Finding[];
   assets: StoredAsset[];
 }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const areRecords = (value: unknown): boolean => Array.isArray(value) && value.every(isRecord);
+
+/** Whether a file has the parts of a project file. What is in each is for normalizing to read. */
+const isProjectFile = (file: unknown): file is Omit<ProjectFile, "assets"> & Partial<ProjectFile> =>
+  isRecord(file) &&
+  file.format === FORMAT &&
+  isRecord(file.project) &&
+  areRecords(file.findings) &&
+  areRecords(file.assets ?? []);
 
 /** The project as it is stored. Throws when it is not: an empty file could pass for a backup. */
 export async function exportProject(id: string): Promise<Blob> {
@@ -50,16 +62,18 @@ export async function importProject(text: string): Promise<Project> {
   } catch {
     throw new Error("The file is not valid JSON.");
   }
-  const file = parsed as Partial<ProjectFile>;
-  if (file.format !== FORMAT || !file.project || !Array.isArray(file.findings)) {
-    throw new Error(`This is not a ${APP_NAME} project file.`);
-  }
+  if (!isProjectFile(parsed)) throw new Error(`This is not a ${APP_NAME} project file.`);
+  const file = parsed;
   if ((file.formatVersion ?? 0) > FORMAT_VERSION) {
     throw new Error(`This file was made by a newer version of ${APP_NAME}.`);
   }
 
+  const images = file.assets ?? [];
+  if (images.some((a) => !imageTypeOf(a.data))) {
+    throw new Error("The file holds an image that is not a PNG or a JPEG. Nothing was imported.");
+  }
   const assetIds = new Map<string, string>();
-  for (const a of file.assets ?? []) assetIds.set(a.id, newId());
+  for (const a of images) assetIds.set(a.id, newId());
   const remap = (md: string) =>
     md.replace(/asset:([0-9a-f-]{36})/g, (whole, id: string) => {
       const next = assetIds.get(id);
@@ -85,12 +99,19 @@ export async function importProject(text: string): Promise<Project> {
     }),
   );
   const assets: Asset[] = await Promise.all(
-    (file.assets ?? []).map(async ({ data, ...meta }) => ({
-      ...meta,
-      id: assetIds.get(meta.id) as string,
-      projectId: project.id,
-      blob: await dataUrlToBlob(data),
-    })),
+    images.map(async ({ data, name, width, height, id }) => {
+      const blob = await dataUrlToBlob(data);
+      return {
+        id: assetIds.get(id) ?? newId(),
+        projectId: project.id,
+        name: typeof name === "string" ? name : "image",
+        type: blob.type,
+        width: Number.isFinite(width) ? width : 0,
+        height: Number.isFinite(height) ? height : 0,
+        createdAt: now,
+        blob,
+      };
+    }),
   );
   await putProjectBundle(project, findings, assets);
   return project;

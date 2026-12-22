@@ -1,9 +1,43 @@
-/** Inline HTML in Markdown is shown as its text content, never as tags. */
+/**
+ * What lies outside each stretch from `open` to the next `close`. Searched for
+ * rather than matched: a pattern would look for the end again from every start,
+ * which takes minutes on a long text that has none.
+ */
+function outside(text: string, open: string, close: string): string[] {
+  const parts: string[] = [];
+  for (let from = 0; ; ) {
+    const start = text.indexOf(open, from);
+    const end = start < 0 ? -1 : text.indexOf(close, start + open.length);
+    if (end < 0) return [...parts, text.slice(from)];
+    parts.push(text.slice(from, start));
+    from = end + close.length;
+  }
+}
+
+/** Tags that only lay text out: nothing is lost with them. */
+const LAYOUT =
+  /^\/?(?:b|i|u|s|p|em|strong|small|sub|sup|mark|kbd|code|pre|div|span|center|details|summary|ul|ol|li|table|thead|tbody|tr|td|th|h[1-6]|hr|wbr)\s*\/?$/i;
+
+/**
+ * HTML in Markdown, as the text a report prints for it. A line break is one, a
+ * tag that only lays text out is left out, and any other is printed as it was
+ * written: in a pentest report it is most likely the payload.
+ */
 export function htmlAsText(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, "\n")
-    .split(/<!--[\s\S]*?-->|<[^>]+>/)
-    .join("")
+  const shown = outside(html, "<!--", "-->").join("");
+  let out = "";
+  let from = 0;
+  for (;;) {
+    const start = shown.indexOf("<", from);
+    const end = start < 0 ? -1 : shown.indexOf(">", start);
+    if (end < 0) break;
+    const tag = shown.slice(start + 1, end).trim();
+    out += shown.slice(from, start);
+    if (/^br\s*\/?$/i.test(tag)) out += "\n";
+    else if (!LAYOUT.test(tag)) out += shown.slice(start, end + 1);
+    from = end + 1;
+  }
+  return (out + shown.slice(from))
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
@@ -26,4 +60,4 @@ export function isWritten(markdown: string): boolean {
 
 /** True when Markdown has visible content once rendered. */
 export const hasContent = (markdown: string): boolean =>
-  markdown.split(/<!--[\s\S]*?-->/).some(isWritten);
+  outside(markdown, "<!--", "-->").some(isWritten);

@@ -252,6 +252,34 @@ describe("a one-time code", () => {
 });
 
 describe("what a request may hold", () => {
+  it("an address that is none is refused, and is not taken for a fault of the server", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const address of ["//", "//:x", "/\\\\"]) {
+      expect((await send(address)).status).toBeLessThan(500);
+    }
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it("an image is a PNG or a JPEG, and says so rightly", async () => {
+    const project = createProject("Client");
+    await store.putProject(project);
+    const asset = {
+      id: newId(),
+      projectId: project.id,
+      name: "x",
+      width: 1,
+      height: 1,
+      createdAt: "",
+    };
+    const put = async (type: string, data: string) =>
+      (await call("putAsset", { asset: { ...asset, type, data } })).status;
+    expect(await put("image/png", "data:image/png;base64,AAAA")).toBe(200);
+    expect(await put("image/svg+xml", "data:image/svg+xml;base64,AAAA")).toBe(400);
+    expect(await put("image/svg+xml", "data:image/png;base64,AAAA")).toBe(400);
+    expect(await put("image/png", "https://attacker.example/x.png")).toBe(400);
+  });
+
   it("an ID that is not a UUID is refused", async () => {
     for (const projectId of ["../../etc/passwd", "..%2f..", "", 5, null]) {
       expect((await call("getProject", { projectId })).status).toBe(400);

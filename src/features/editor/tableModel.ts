@@ -13,7 +13,7 @@ export interface TableData {
   rows: string[][];
 }
 
-const DELIMITER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const DELIMITER = /^(?:\|\s*)?:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
 
 function splitRow(line: string): string[] {
   let text = line.trim();
@@ -46,7 +46,7 @@ export function parseTable(source: string): TableData {
   const lines = source.split("\n").filter((line) => line.trim());
   const header = splitRow(lines[0] ?? "");
   const second = lines[1] ?? "";
-  const hasDelimiter = DELIMITER.test(second);
+  const hasDelimiter = DELIMITER.test(second.trim());
   const marks = hasDelimiter ? splitRow(second) : [];
   const width = Math.max(1, header.length);
   const fit = (cells: string[]) => Array.from({ length: width }, (_, i) => cells[i] ?? "");

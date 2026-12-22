@@ -1,8 +1,10 @@
 import "fake-indexeddb/auto";
 import { readFile } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
-import { createFinding, createProject } from "../domain/factories";
+import { describe, expect, it, vi } from "vitest";
+import { createFinding, createProject, newId } from "../domain/factories";
 import { findingRef } from "../domain/numbering";
+import { rate } from "../domain/severity";
+import { SEVERITIES, STATUSES } from "../domain/types";
 import {
   deleteProject,
   getProject,
@@ -121,5 +123,80 @@ describe("loading a project saved before stable IDs", () => {
     ]);
     // Read again, nothing changes: the numbers were stored.
     expect((await listFindings(project.id)).map((f) => f.number)).toEqual([2, 1]);
+  });
+});
+
+describe("a project file made to do harm", () => {
+  const PNG =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const file = (change: object) =>
+    JSON.stringify({
+      format: "debrief-project",
+      formatVersion: 2,
+      project: createProject("Shared"),
+      findings: [],
+      ...change,
+    });
+  const image = (data: unknown) => ({
+    assets: [{ id: newId(), name: "shot", type: "image/png", width: 1, height: 1, data }],
+  });
+
+  it("with anything but a PNG or a JPEG as an image is refused, and no address in it is read", async () => {
+    const read = vi.spyOn(globalThis, "fetch");
+    for (const data of [
+      "data:image/svg+xml;base64,PHN2Zy8+",
+      "data:text/html;base64,PHN2Zy8+",
+      "data:image/png,<svg/>",
+      "https://attacker.example/beacon.png",
+      "blob:https://attacker.example/x",
+      5,
+      null,
+    ]) {
+      await expect(importProject(file(image(data)))).rejects.toThrow("not a PNG or a JPEG");
+    }
+    expect(read).not.toHaveBeenCalled();
+    await expect(importProject(file(image(PNG)))).resolves.toMatchObject({ name: "Shared" });
+    read.mockRestore();
+  });
+
+  it("that is no project file is refused in words", async () => {
+    for (const text of [
+      "null",
+      "5",
+      "[]",
+      file({ project: "x" }),
+      file({ project: [] }),
+      file({ findings: [null] }),
+      file({ findings: ["x"] }),
+      file({ assets: 5 }),
+      file({ assets: [null] }),
+    ]) {
+      await expect(importProject(text)).rejects.toThrow("not a Findingsmith project file");
+    }
+  });
+
+  it("with fields of the wrong type gets them right, whichever they are", async () => {
+    const wrong = [{ a: 1 }, 5, null, [1], true, "\u0000"];
+    const types = (record: object) =>
+      Object.fromEntries(
+        Object.entries(record).map(([k, v]) => [k, Array.isArray(v) ? "array" : typeof v]),
+      );
+    const project = createProject("P");
+    const finding = createFinding(project.id);
+    for (const value of wrong) {
+      const all = (record: object) =>
+        Object.fromEntries(Object.keys(record).map((key) => [key, value]));
+      const read = await importProject(
+        file({ project: all(project), findings: [{ ...all(finding), override: value }] }),
+      );
+      const [stored] = await listFindings(read.id);
+      const expected = { ...types(project), logoAssetId: typeof read.logoAssetId };
+      expect(types(read)).toEqual(expected);
+      expect(types(stored ?? {})).toEqual(types({ ...finding, override: null }));
+      expect(read.accent).toMatch(/^#[0-9a-f]{6}$/);
+      expect(SEVERITIES).toContain(stored?.manualSeverity);
+      expect(STATUSES).toContain(stored?.status);
+      expect(rate(stored ?? finding).severity).toBeTruthy();
+    }
   });
 });
