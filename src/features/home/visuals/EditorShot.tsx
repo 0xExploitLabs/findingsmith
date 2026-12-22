@@ -1,46 +1,33 @@
 import {
-  ArrowDownWideNarrow,
-  BookOpen,
-  Calculator,
-  Check,
   ChevronDown,
-  ChevronLeft,
   ChevronUp,
   Code,
-  FileDown,
-  FileText,
   Heading,
-  LayoutDashboard,
   ListOrdered,
-  Menu,
   MoreHorizontal,
-  PanelLeftClose,
-  PanelRight,
-  Plus,
-  Search,
   Table,
+  TableOfContents,
 } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
-import {
-  cx,
-  Kbd,
-  ReadyIcon,
-  SEVERITY_CLASS,
-  SeverityBadge,
-  SeverityLabel,
-  StatusLabel,
-} from "../../../ui/primitives";
-import { RailSection } from "../../../ui/Rail";
-import { Tabs } from "../../../ui/Tabs";
-import { SAMPLE_FINDINGS, SAMPLE_PARTIES, SAMPLE_VECTOR } from "../sample";
+import { Fragment, type ReactNode, useMemo } from "react";
+import { findingGaps } from "../../../domain/completeness";
+import { formatScore } from "../../../domain/cvss";
+import { findingRef } from "../../../domain/numbering";
+import { cvssOf, rate } from "../../../domain/severity";
+import { cx, IconButton, SEVERITY_CLASS, SeverityBadge, StatusLabel } from "../../../ui/primitives";
+import { TabPanel, Tabs } from "../../../ui/Tabs";
+import { FindingDetails } from "../../finding/FindingDetails";
+import { SaveState } from "../../workspace/SaveState";
+import { Sidebar } from "../../workspace/Sidebar";
+import { ShellContext, TopBar } from "../../workspace/TopBar";
+import { DEMO_FIRST, DEMO_PROJECT_ID, sampleProject } from "../demo/sampleProject";
 
 /*
- * The finding editor, drawn with the class names the real editor puts on its
- * lines, so the live preview's stylesheet sets these pictures the same way.
- * The real editor is not loaded here: it is too heavy for the first screen.
+ * Pictures of the finding editor. The window around the write-up is the app's
+ * own sidebar, top bar and details, given the sample project. The write-up is
+ * drawn with the class names the real editor puts on its lines, so the live
+ * preview's stylesheet sets it the same way: the real editor is too heavy for
+ * the first screen, where the hero's demo loads it later.
  */
-
-const noop = () => {};
 
 function H2({ children }: { children: ReactNode }) {
   return (
@@ -175,7 +162,10 @@ function Doc({ children }: { children: ReactNode }) {
     <div className="doc-editor">
       <div className="cm-editor relative">
         <div className="cm-scroller">
-          <div className="cm-content whitespace-pre-wrap pb-0!">{children}</div>
+          {/* Wrapped as the editor wraps: a space at a line's end needs room too. */}
+          <div className="cm-content whitespace-break-spaces pb-0! [overflow-wrap:anywhere] [word-break:break-word]">
+            {children}
+          </div>
         </div>
       </div>
     </div>
@@ -186,7 +176,7 @@ function Title({ children }: { children: ReactNode }) {
   return <p className="text-title text-pretty text-ink">{children}</p>;
 }
 
-/** The sample finding's write-up, from its first section to its evidence. */
+/** The sample finding's write-up, as far as the window shows it: the top of SAMPLE_BODY. */
 function Writeup() {
   return (
     <>
@@ -202,10 +192,14 @@ function Writeup() {
         Enter <Inline>admin'--</Inline> as the username, and any password.
       </Num>
       <Num n={3}>Submit the form. The response is the admin dashboard.</Num>
-      <Blank />
+      <Gap />
+      <H2>Evidence</H2>
       <Request />
       <Blank />
-      <Screenshot />
+      <P>
+        The server answers <Inline>302 Found</Inline> and sets a session cookie for the{" "}
+        <Inline>admin</Inline> account.
+      </P>
       <Gap />
       <H2>Impact</H2>
       <P>
@@ -218,237 +212,164 @@ function Writeup() {
 
 /* ── The whole window ─────────────────────────────────────────────── */
 
-const ITEM = "relative flex h-row items-center gap-2 px-4 text-ui [&>svg]:size-4 [&>svg]:shrink-0";
-const CURRENT =
-  "bg-surface-1 text-ink before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent";
+const noop = () => {};
 
-function Sidebar() {
-  const counts = SAMPLE_FINDINGS.reduce<Record<string, number>>((all, f) => {
-    all[f.severity] = (all[f.severity] ?? 0) + 1;
-    return all;
-  }, {});
-  return (
-    <div className="flex w-sidebar shrink-0 flex-col border-r border-line bg-bg">
-      <div className="flex h-topbar shrink-0 items-center gap-1 px-2">
-        <span className="flex h-control-sm items-center gap-0.5 pl-1 pr-2 text-ui text-ink-muted">
-          <ChevronLeft className="size-4" />
-          Projects
-        </span>
-        <span className="flex-1" />
-        <span className="flex size-control-sm items-center justify-center text-ink-muted">
-          <PanelLeftClose className="size-4" />
-        </span>
-      </div>
-      <div className="px-4 pb-3">
-        <p className="text-ui font-semibold text-ink">{SAMPLE_PARTIES.name}</p>
-        <p className="text-small text-ink-muted">{SAMPLE_PARTIES.client}</p>
-      </div>
-      <div className="px-3">
-        <span className="flex h-control-sm items-center gap-2 rounded-control border border-line bg-surface-1 pl-2 pr-1 text-ui text-ink-faint">
-          <Search className="size-3.5" />
-          <span className="flex-1">Search</span>
-          <Kbd>Ctrl K</Kbd>
-        </span>
-      </div>
-      <div className="mt-3">
-        <p className={cx(ITEM, "text-ink-muted")}>
-          <LayoutDashboard />
-          Overview
-        </p>
-        <p className="mt-3 flex h-row items-center pl-4 text-small font-medium text-ink-faint">
-          Report
-        </p>
-        <p className={cx(ITEM, "text-ink-muted")}>
-          <FileText />
-          Report details
-        </p>
-        {["Executive summary", "Scope", "Methodology"].map((section) => (
-          <p key={section} className="flex h-row items-center pl-10 text-ui text-ink-muted">
-            {section}
-          </p>
-        ))}
-      </div>
-      <div className="mt-3 flex h-row items-center gap-1 pl-4 pr-2">
-        <span className="text-small font-medium text-ink-faint">Findings</span>
-        <span className="text-small tabular-nums text-ink-faint">{SAMPLE_FINDINGS.length}</span>
-        <span className="flex-1" />
-        <ArrowDownWideNarrow className="mx-1 size-4 text-ink-muted" />
-        <Plus className="mx-1 size-4 text-ink-muted" />
-      </div>
-      <div className="mx-3 mb-1 mt-1 flex h-6 overflow-hidden rounded-control border border-line">
-        {(["Critical", "High", "Medium", "Low", "Info"] as const).map((s) => (
-          <span
-            key={s}
-            className="flex flex-1 items-center justify-center gap-1 border-l border-line text-small tabular-nums text-ink-muted first:border-l-0"
-          >
-            <span className={cx("size-1.5 rounded-full", SEVERITY_CLASS[s].dot)} />
-            {counts[s] ?? 0}
-          </span>
-        ))}
-      </div>
-      <ul className="flex-1">
-        {SAMPLE_FINDINGS.map((f, i) => (
-          <li key={f.ref} className={cx(ITEM, i === 0 ? CURRENT : "text-ink")}>
-            <SeverityLabel severity={f.severity} bare />
-            <span className="shrink-0 font-mono text-small text-ink-faint">{f.ref}</span>
-            <span className="min-w-0 flex-1 truncate">{f.title}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="border-t border-line py-1.5">
-        <p className={cx(ITEM, "text-ink-muted")}>
-          <BookOpen />
-          Library
-        </p>
-        <p className={cx(ITEM, "text-ink-muted")}>
-          <FileDown />
-          <span className="flex-1">Preview and export</span>
-        </p>
-      </div>
-      <div className="flex h-11 items-center gap-2 border-t border-line pl-4 text-small text-ink-muted">
-        <Check className="size-3.5" />
-        Saved
-      </div>
-    </div>
-  );
-}
-
-function TopBar({ compact }: { compact: boolean }) {
-  return (
-    <div className="flex h-topbar shrink-0 items-center gap-1 border-b border-line bg-surface-1 px-3">
-      {compact ? (
-        <span className="flex size-control-sm items-center justify-center text-ink-muted">
-          <Menu className="size-4" />
-        </span>
-      ) : (
-        <>
-          <span className="px-1 text-ui text-ink-muted">{SAMPLE_PARTIES.name}</span>
-          <span className="text-ui text-ink-faint">/</span>
-        </>
-      )}
-      <span className="px-1 text-ui font-medium text-ink">F-001</span>
-      <ReadyIcon aria-hidden="true" className="mx-1 size-3.5 text-ok" />
-      <span className="ml-1 flex text-ink-muted">
-        <span className="flex size-control-sm items-center justify-center opacity-40">
-          <ChevronUp className="size-4" />
-        </span>
-        <span className="flex size-control-sm items-center justify-center">
-          <ChevronDown className="size-4" />
-        </span>
-      </span>
-      <span className="flex-1" />
-      <span className="flex size-control-sm items-center justify-center text-ink-muted">
-        <MoreHorizontal className="size-4" />
-      </span>
-      <span className="flex size-control-sm items-center justify-center text-ink-muted">
-        <PanelRight className="size-4" />
-      </span>
-    </div>
-  );
-}
-
-function DetailsRail() {
-  const [first] = SAMPLE_FINDINGS;
-  return (
-    <div className="flex w-rail shrink-0 flex-col border-l border-line bg-bg">
-      <div className="flex h-topbar shrink-0 items-center border-b border-line px-4">
-        <Tabs
-          id="sample-details"
-          label="Finding"
-          value="details"
-          onChange={noop}
-          tabs={[
-            { value: "details", label: "Details" },
-            { value: "notes", label: "Notes" },
-          ]}
-        />
-      </div>
-      <RailSection title="Severity">
-        <div className="flex items-center gap-2">
-          <SeverityBadge severity="Critical" />
-          <span className="text-ui text-ink-faint">from CVSS</span>
-        </div>
-        <div className="mt-2 flex items-start gap-2">
-          <span className="flex h-row w-10 shrink-0 items-center text-ui text-ink-muted">CVSS</span>
-          <span className="min-w-0 flex-1 break-all py-1 font-mono text-small leading-5">
-            {SAMPLE_VECTOR}
-          </span>
-          <span
-            className={cx("py-1 font-mono text-small font-semibold", SEVERITY_CLASS.Critical.text)}
-          >
-            9.8
-          </span>
-        </div>
-        <span className="ml-12 mt-1 inline-flex h-control-sm items-center gap-1.5 rounded-control border border-line-strong bg-surface-1 px-2.5 text-ui font-medium">
-          <Calculator className="size-4" />
-          Calculator
-        </span>
-      </RailSection>
-      <RailSection title="Status">
-        <span className="inline-flex h-control-sm items-center gap-1 px-1 text-ui">
-          <StatusLabel status="Open" className="text-ink" />
-          <ChevronDown className="size-3.5 text-ink-faint" />
-        </span>
-      </RailSection>
-      <RailSection title="Affected assets">
-        <p className="break-all font-mono text-small leading-6 text-ink">{first?.asset}</p>
-      </RailSection>
-      <RailSection title="Classification">
-        <p className="flex h-row items-center gap-4 text-ui">
-          <span className="w-8 text-ink-muted">CWE</span>
-          <span className="font-mono text-small text-accent">CWE-89</span>
-        </p>
-      </RailSection>
-      <RailSection title="Readiness">
-        <p className="flex items-center gap-2 text-ui text-ok">
-          <ReadyIcon className="size-4 shrink-0" />
-          Ready for the report
-        </p>
-      </RailSection>
-    </div>
-  );
+/** The sample project as the app's parts take it, opened on its first finding. */
+function useSample() {
+  return useMemo(() => {
+    const { project, findings } = sampleProject();
+    const finding = findings.find((f) => f.id === DEMO_FIRST);
+    if (!finding) throw new Error("The sample project has no first finding");
+    const gaps = new Map(findings.map((f) => [f.id, findingGaps(f)]));
+    return {
+      project,
+      findings,
+      finding,
+      gaps,
+      refs: new Map(findings.map((f) => [f.id, findingRef(project.idPrefix, f.number)])),
+      // What the preview asks to review: here, what the findings still lack.
+      issues: [...gaps.values()].reduce((sum, list) => sum + list.length, 0),
+    };
+  }, []);
 }
 
 /**
  * The app as it opens on a finding: the sidebar, the write-up and the details
- * rail. `compact` is the same finding on a phone, where the sidebar and the
- * rail fold away and a summary line under the title stands in for the rail.
+ * rail, at the size the hero's demo runs at, which takes this picture's place
+ * once it has loaded. `compact` is the same finding on a phone, where the
+ * sidebar and the rail fold away and a summary line under the title stands in
+ * for the rail.
  */
 export function AppShot({ compact = false }: { compact?: boolean }) {
-  const [first] = SAMPLE_FINDINGS;
+  const { project, findings, finding, gaps, refs, issues } = useSample();
+  const route = { name: "finding", projectId: DEMO_PROJECT_ID, findingId: finding.id } as const;
+  const score = cvssOf(finding);
+  const shell = useMemo(
+    () => ({
+      projectId: project.id,
+      projectName: project.name,
+      navOpen: false,
+      openNav: noop,
+      saveState: <SaveState state="saved" onRetry={noop} compact />,
+    }),
+    [project],
+  );
   return (
-    <div className={cx("flex bg-bg text-left", compact ? "h-[620px]" : "h-[760px]")}>
-      {compact ? null : <Sidebar />}
-      <div className="flex min-w-0 flex-1 flex-col bg-surface-1">
-        <TopBar compact={compact} />
-        <div className="min-h-0 flex-1 overflow-hidden">
+    <ShellContext.Provider value={shell}>
+      <div className="flex h-full bg-surface-1 text-left">
+        {compact ? null : (
+          <Sidebar
+            projectId={project.id}
+            projectName={project.name}
+            client={project.client}
+            findings={findings}
+            refs={refs}
+            gaps={gaps}
+            sections={["Executive summary", "Scope", "Methodology"]}
+            issues={issues}
+            route={route}
+            onNewFinding={noop}
+            onOpenLibrary={noop}
+            onReorder={noop}
+            onOpenSwitcher={noop}
+            onOpenSection={noop}
+            saveState="saved"
+            onRetrySave={noop}
+            open={false}
+            onClose={noop}
+            collapsed={false}
+            onToggle={noop}
+          />
+        )}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <TopBar
+            page={refs.get(finding.id)}
+            rail
+            after={
+              <div className="ml-1 flex items-center">
+                <IconButton label="Previous finding" disabled>
+                  <ChevronUp />
+                </IconButton>
+                <IconButton label="Next finding">
+                  <ChevronDown />
+                </IconButton>
+              </div>
+            }
+            actions={
+              <>
+                <IconButton label="On this page">
+                  <TableOfContents />
+                </IconButton>
+                <IconButton label="Finding actions">
+                  <MoreHorizontal />
+                </IconButton>
+              </>
+            }
+          />
           <div
             className={cx(
-              "mx-auto max-w-[calc(var(--container-column)+3rem)]",
-              compact ? "px-4 pt-6" : "px-6 pt-10",
+              "min-h-0 flex-1",
+              compact
+                ? // On a phone the write-up runs on under the picture's foot.
+                  "overflow-hidden [mask-image:linear-gradient(to_bottom,#000_calc(100%-72px),transparent)]"
+                : // It scrolls in the app, so it keeps the scrollbar's room here.
+                  "overflow-y-auto",
             )}
           >
-            <Title>SQL injection in the login form</Title>
-            {compact && first ? (
-              <p className="mt-2 flex items-center gap-2 text-small text-ink-muted">
-                <SeverityLabel severity="Critical" className="shrink-0" />
-                <span className="font-mono">9.8</span>
-                <span className="text-ink-faint">·</span>
-                <StatusLabel status="Open" className="shrink-0" />
-                <span className="text-ink-faint">·</span>
-                <span className="truncate font-mono">{first.asset}</span>
-              </p>
-            ) : null}
-            <div className="mt-5">
-              <Doc>
-                <Writeup />
-              </Doc>
+            <div className="mx-auto w-full max-w-[calc(var(--container-column)+3rem)] px-6 pb-16 pt-8 sm:pt-10">
+              <Title>{finding.title}</Title>
+              {compact ? (
+                <p className="-mx-2 mt-2 flex h-8 min-w-0 items-center gap-2.5 px-2 text-ui">
+                  <SeverityBadge severity={rate(finding).severity} className="shrink-0" />
+                  {score ? (
+                    <span
+                      className={cx(
+                        "shrink-0 font-mono font-semibold tabular-nums",
+                        SEVERITY_CLASS[score.severity].text,
+                      )}
+                    >
+                      {formatScore(score.score)}
+                    </span>
+                  ) : null}
+                  <StatusLabel status={finding.status} className="shrink-0" />
+                  <span className="truncate font-mono text-small text-ink-muted">
+                    {finding.assets[0]}
+                  </span>
+                </p>
+              ) : null}
+              <div className="mt-5">
+                <Doc>
+                  <Writeup />
+                </Doc>
+              </div>
             </div>
           </div>
         </div>
+        {compact ? null : (
+          // The rail's own frame: `Rail` itself follows the window's width, which a picture must not.
+          <aside className="flex min-h-0 w-rail shrink-0 flex-col border-l border-line bg-bg">
+            <div className="flex h-topbar shrink-0 items-center gap-2 border-b border-line pl-4 pr-2">
+              <Tabs
+                id="shot-rail"
+                label="Finding details"
+                value="details"
+                onChange={noop}
+                className="flex-1"
+                tabs={[
+                  { value: "details", label: "Details" },
+                  { value: "notes", label: "Notes" },
+                ]}
+              />
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <TabPanel id="shot-rail" value="details" current="details">
+                <FindingDetails finding={finding} onChange={noop} />
+              </TabPanel>
+            </div>
+          </aside>
+        )}
       </div>
-      {compact ? null : <DetailsRail />}
-    </div>
+    </ShellContext.Provider>
   );
 }
 
