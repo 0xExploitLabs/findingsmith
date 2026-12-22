@@ -418,8 +418,7 @@ test("a project deleted in another tab stays deleted, and this tab says so", asy
   await other.getByRole("dialog").getByRole("button", { name: "Delete project" }).click();
   await expect(other.getByRole("heading", { name: "No projects yet" })).toBeVisible();
 
-  // The next edit here is not written, and the screen does not go on as if it were.
-  await page.getByLabel("Title").fill("Typed after it was deleted");
+  // This tab hears of it at once: there is no screen left to type into.
   await expect(page.getByText("This project does not exist in this browser.")).toBeVisible();
   await expect(page.getByText("deleted in another tab")).toBeVisible();
   expect(await storedTitles(page)).toEqual([]);
