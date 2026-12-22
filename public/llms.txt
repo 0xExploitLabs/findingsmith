@@ -31,4 +31,5 @@ SysReptor, Ghostwriter, PwnDoc and Dradis are better choices for teams that need
 - [Finding library](https://findingsmith.0xexploitlabs.org/library/): every write-up by kind of test, with severity and CWE
 - [CVSS scoring](https://findingsmith.0xexploitlabs.org/cvss/): CVSS 3.1 and 4.0 in a pentest report
 - [Questions](https://findingsmith.0xexploitlabs.org/faq/): data, offline use, export, team use and licence
+- [Agent setup](https://findingsmith.0xexploitlabs.org/agent-setup/prompt.md): the steps an AI agent follows to add the Findingsmith MCP server, which runs on the user's computer
 - [Source code](https://github.com/0xExploitLabs/findingsmith): the repository and README
