@@ -232,6 +232,37 @@ test("the header marks the part being read, and follows the page there", async (
   await expect(nav.locator("[aria-current]")).toHaveText("Features");
 });
 
+test("a part followed the moment the page has it is reached, not stopped short of", async ({
+  page,
+}) => {
+  // The lower half of the page comes late, once the eased scroll is running.
+  await page.route(/\/assets\/Tour-.*\.js$/, async (route) => {
+    await page.waitForTimeout(1500);
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const follow = () => {
+          const part = document.getElementById("report");
+          if (!part?.checkVisibility()) return requestAnimationFrame(follow);
+          document
+            .querySelector('header a[href="#report"]')
+            ?.dispatchEvent(
+              new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }),
+            );
+          resolve();
+        };
+        follow();
+      }),
+  );
+  await expect(page.locator("#report")).toBeFocused();
+  await expect(
+    page.getByRole("heading", { name: "Structured the way consultancies write them" }),
+  ).toBeInViewport();
+});
+
 test("giving focus back to the header never moves the page", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("heading", { name: "Checks before you send" }).scrollIntoViewIfNeeded();
