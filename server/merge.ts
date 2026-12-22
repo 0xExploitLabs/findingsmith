@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { type Finding, PROPERTIES, type Project } from "../src/domain/types";
 import { joinParts, type Part, splitParts } from "../src/markdown/sections";
-import { hasContent } from "../src/markdown/text";
+import { isWritten } from "../src/markdown/text";
 
 /*
  * An edit of a record that somebody else has written since it was read. Three
@@ -17,7 +17,7 @@ export const textOf = (part: Part) => part.lines.join("\n").trim();
 function same(a: Part | undefined, b: Part | undefined): boolean {
   if (!a || !b) return a === b;
   const [x, y] = [textOf(a), textOf(b)];
-  return x === y || !(hasContent(x) || hasContent(y));
+  return x === y || !(isWritten(x) || isWritten(y));
 }
 
 /**
@@ -62,7 +62,7 @@ function mergePart(base?: Part, mine?: Part, theirs?: Part): Part | undefined {
   }
   if (!mine) return theirs;
   // Both added the heading, and I have written nothing under mine.
-  return !base && !hasContent(textOf(mine)) ? theirs : mine;
+  return !base && !isWritten(textOf(mine)) ? theirs : mine;
 }
 
 /**
