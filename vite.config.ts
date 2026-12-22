@@ -80,6 +80,8 @@ export default defineConfig({
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 2500,
+    // The licenses of the packages in the bundle ask to be passed on with it.
+    license: { fileName: "licenses.md" },
     rollupOptions: {
       // The site, and the page the landing page's demo runs in.
       input: { main: "index.html", demo: "demo.html" },

@@ -16,6 +16,7 @@ export default defineConfig({
     target: "node22",
     outDir: "dist-server",
     emptyOutDir: true,
+    license: { fileName: "licenses.md" },
     rollupOptions: {
       output: {
         entryFileNames: "findingsmith.mjs",
