@@ -77,7 +77,7 @@ export function AgentSetup({ className }: { className?: string }) {
             rows={4}
             value={setupPrompt(location.origin)}
             onFocus={(e) => e.currentTarget.select()}
-            className="resize-none! text-[16px] leading-6 sm:text-[14px]"
+            className="mt-px resize-none! text-[16px] leading-6 sm:text-[14px]"
           />
         </Dialog>
       ) : null}
