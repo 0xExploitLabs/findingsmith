@@ -12,6 +12,7 @@ import type { SectionWriting, WritingSource } from "../../state/agents";
 import { reducedMotion } from "../../ui/motion";
 import { scrollParent } from "../../ui/scroll";
 import type { Span } from "./edges";
+import { dispatchInPlace } from "./holdPlace";
 
 /**
  * An agent's text, shown as if it were being typed. The document holds all of
@@ -145,7 +146,9 @@ export function playWriting(view: EditorView, source: WritingSource): () => void
     // With reduced motion nothing is typed, but the view still goes to what was written.
     const sections = reducedMotion() ? [] : writing;
     if (sections.length > 0 || view.state.field(agentTyping).sections.length > 0) {
-      view.dispatch({ effects: setSections.of(sections) });
+      const spec = { effects: setSections.of(sections) };
+      if (source.following()) view.dispatch(spec);
+      else dispatchInPlace(view, spec);
       placeName(view);
     }
     if (writing.length === 0) return;
