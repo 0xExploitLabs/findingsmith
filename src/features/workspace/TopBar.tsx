@@ -45,8 +45,11 @@ export function TopBar({
   note?: string;
   /** The screen's own actions, at the end of the bar. */
   actions?: ReactNode;
-  /** Whether the screen has a details rail, which adds its toggle. */
-  rail?: boolean;
+  /**
+   * Whether the screen has a details rail, which adds its toggle. A picture of
+   * the app says where its rail stands, instead of following the visitor's own.
+   */
+  rail?: boolean | { open: boolean };
 }) {
   const shell = useContext(ShellContext);
   if (!shell) throw new Error("TopBar is rendered inside a project's ShellContext");
@@ -95,19 +98,23 @@ export function TopBar({
       ) : null}
       {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
       <span className="md:hidden">{shell.saveState}</span>
-      {rail ? <RailToggle /> : null}
+      {rail === true ? <RailToggle /> : rail ? <RailButton open={rail.open} /> : null}
     </header>
   );
 }
 
 function RailToggle() {
   const { open, toggle } = useRail();
+  return <RailButton open={open} onToggle={toggle} />;
+}
+
+function RailButton({ open, onToggle }: { open: boolean; onToggle?: () => void }) {
   return (
     <IconButton
       label={open ? "Hide side panel" : "Show side panel"}
       shortcut={SHORTCUTS.rail.keys}
       aria-pressed={open}
-      onClick={toggle}
+      onClick={onToggle}
       className={open ? "text-ink" : undefined}
     >
       <PanelRight />

@@ -1,6 +1,7 @@
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { useAttached } from "../state/landing";
 import { cx } from "./primitives";
 
 interface Toast {
@@ -59,14 +60,20 @@ export function toast(
   return () => remove(id);
 }
 
+const current = () => toasts;
+
 export function Toaster() {
   const list = useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => toasts,
+    current,
+    current,
   );
+  // The toasts are outside the page's own HTML, so they wait for the app to have attached to it.
+  const attached = useAttached();
+  if (!attached) return null;
   return createPortal(
     <div
       aria-live="polite"

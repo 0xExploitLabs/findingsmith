@@ -81,8 +81,10 @@ export async function importFile(file: File) {
 export function useProjectActions() {
   const [creating, setCreating] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  // The same function on every draw: the landing page's tour is drawn once for it.
+  const create = useCallback(() => setCreating(true), []);
   return {
-    create: () => setCreating(true),
+    create,
     pickFile: () => fileInput.current?.click(),
     parts: (
       <>

@@ -48,5 +48,25 @@ export const BAR_BLOCK = {
   sheet: `${BLOCK} hover:bg-on-field hover:text-field`,
 };
 
+/** The bar's line: three columns once there is room, so the parts sit at the page's centre whatever flanks them; before that, spread evenly. */
+export const BAR_ROW =
+  "relative z-10 mx-auto flex max-w-[1240px] items-center justify-between gap-2 px-6 pt-4 max-md:px-4 lg:grid lg:grid-cols-[1fr_auto_1fr]";
+
+/** One of the bar's pieces: a solid box of its own, with the page running past it on every side. */
+export const BAR_PIECE =
+  "bar-piece pointer-events-auto flex items-center gap-0.5 rounded-lg border border-line bg-surface-1 p-px text-ink";
+
+/** The piece with the mark and the name. */
+export const BAR_MARK = cx(BAR_PIECE, "h-[42px] gap-2 justify-self-start px-3.5 max-md:h-12");
+
+/** What a piece holds sits 2px inside its edge. */
+export const BAR_CELL = cx(BAR_BLOCK.page, BAR_LABEL, "flex h-[38px] items-center");
+
+/** The bar's one action. */
+export const BAR_ACTION = cx(
+  BAR_LABEL,
+  "field-action flex h-[38px] select-none items-center rounded-md bg-field px-4 text-on-field transition-[scale,background-color,opacity,visibility] duration-(--dur-press) ease-(--ease-enter) active:scale-[0.97] max-md:h-11 max-md:px-3.5",
+);
+
 /** The phone's menu, which the bar's menu button opens. */
 export const MENU_ID = "site-menu";

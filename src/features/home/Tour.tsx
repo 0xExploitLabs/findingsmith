@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
+import { showTour } from "../../state/landing";
 import { PixelCorner } from "../../ui/motion";
 import { cx } from "../../ui/primitives";
 import { PAGE_PARTS } from "../projects/site";
@@ -26,15 +27,24 @@ import { Shot } from "./visuals/Shot";
  * since it carries the library and the Markdown renderer.
  */
 export default function Tour({ onNewProject }: { onNewProject: () => void }) {
-  // A link to a part of the page, opened from elsewhere, lands once the part is there.
+  // A link to a part of the page, opened from elsewhere or followed before the
+  // part was there, lands once it is.
   useEffect(() => {
     const id = location.hash.slice(1);
-    if (PAGE_PARTS.some(([part]) => part === id)) document.getElementById(id)?.scrollIntoView();
+    const part = PAGE_PARTS.some(([part]) => part === id) ? document.getElementById(id) : null;
+    if (!part) return;
+    part.scrollIntoView();
+    // The keyboard goes with it, unless it has been put to use elsewhere since.
+    const at = document.activeElement;
+    if (at === document.body || at?.matches(`[data-scroller], a[href="#${id}"]`)) {
+      part.focus({ preventScroll: true });
+    }
   }, []);
   const root = useRef<HTMLDivElement>(null);
   useReveals(root);
   return (
-    <div ref={root} className="contents">
+    <div ref={root} className="tour contents">
+      <Drawn />
       <HowItWorks />
       <Features />
       <ReportRun />
@@ -44,6 +54,15 @@ export default function Tour({ onNewProject }: { onNewProject: () => void }) {
       <Closing onNewProject={onNewProject} />
     </div>
   );
+}
+
+/**
+ * The tour in the site's HTML is kept undrawn until this code is here. First
+ * in the tour, so it is drawn before the pictures after it measure their room.
+ */
+function Drawn() {
+  useLayoutEffect(showTour, []);
+  return null;
 }
 
 function HowItWorks() {
@@ -99,8 +118,7 @@ function Step({
       <div className="step-shot relative h-[232px] overflow-hidden px-6 pt-6">{children}</div>
       <div className="flex-1 border-t border-line bg-surface-1 p-5">
         <h3 className="flex items-baseline gap-2.5 text-[16px] font-semibold tracking-[-0.01em]">
-          <span className="font-mono text-[12px] font-medium text-ink-faint">{n}</span>
-          {title}
+          <span className="font-mono text-[12px] font-medium text-ink-faint">{n}</span> {title}
         </h3>
         <p className="mt-1 pl-[18px] text-[14.5px] leading-relaxed text-ink-muted">{text}</p>
       </div>
@@ -150,7 +168,7 @@ const FEATURES: Feature[] = [
   },
   {
     title: "Severity you can defend",
-    text: "Score with CVSS 3.1 or 4.0 in the calculator, and the band follows the score. Rate a finding differently and the report prints your reason beside it.",
+    text: "Build a CVSS 3.1 vector in the calculator or paste a 3.1 or 4.0 one, and the severity follows the score. Rate a finding differently and the report prints your reason beside it.",
     shot: (
       <Shot width={400} alt="The CVSS calculator scoring the SQL injection 9.8, Critical.">
         <CvssShot />

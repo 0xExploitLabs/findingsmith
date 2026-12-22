@@ -22,7 +22,10 @@ export function ThemeToggle({ className }: { className?: string }) {
       }}
       className={className}
     >
-      {scheme === "dark" ? <Sun /> : <Moon />}
+      {/* Both are drawn and the theme on the page shows one, so the site's
+          HTML, written before the visitor's theme is known, holds the right one. */}
+      <Sun className="in-data-[scheme=light]:hidden" />
+      <Moon className="in-data-[scheme=dark]:hidden" />
     </IconButton>
   );
 }

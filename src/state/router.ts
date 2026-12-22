@@ -52,7 +52,14 @@ const subscribe = (cb: () => void) => {
   return () => window.removeEventListener("hashchange", cb);
 };
 
+/** Where the address points right now. */
+export const currentRoute = (): Route => parseHash(location.hash);
+
+/** Drawn ahead of time, in Node, the site has no address: its one page is the landing page. */
+const hash = () => (typeof location === "undefined" ? "" : location.hash);
+
 export function useRoute(): Route {
-  const hash = useSyncExternalStore(subscribe, () => location.hash);
-  return parseHash(hash);
+  // The same while the app attaches to the site's HTML as after: main.tsx
+  // attaches only where the address leads to the page the HTML holds.
+  return parseHash(useSyncExternalStore(subscribe, hash, hash));
 }

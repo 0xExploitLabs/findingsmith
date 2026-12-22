@@ -1,89 +1,8 @@
 import { type RefObject, useId, useState } from "react";
 import { formatScore, layoutVector, scoreVector } from "../../domain/cvss";
+import { CVSS31_METRICS } from "../../domain/cvssMetrics";
 import { Button, cx, Dialog, Popover, SEVERITY_CLASS, SeverityBadge } from "../../ui/primitives";
 import { useRail } from "../../ui/Rail";
-
-/* The CVSS 3.1 base metrics, in the order the vector lists them. */
-const METRICS = [
-  {
-    key: "AV",
-    name: "Attack vector",
-    hint: "Where the attacker has to be",
-    values: [
-      ["N", "Network"],
-      ["A", "Adjacent"],
-      ["L", "Local"],
-      ["P", "Physical"],
-    ],
-  },
-  {
-    key: "AC",
-    name: "Attack complexity",
-    hint: "Conditions outside the attacker's control",
-    values: [
-      ["L", "Low"],
-      ["H", "High"],
-    ],
-  },
-  {
-    key: "PR",
-    name: "Privileges required",
-    hint: "Access needed before the attack",
-    values: [
-      ["N", "None"],
-      ["L", "Low"],
-      ["H", "High"],
-    ],
-  },
-  {
-    key: "UI",
-    name: "User interaction",
-    hint: "Whether someone else has to act",
-    values: [
-      ["N", "None"],
-      ["R", "Required"],
-    ],
-  },
-  {
-    key: "S",
-    name: "Scope",
-    hint: "Whether it reaches beyond the vulnerable component",
-    values: [
-      ["U", "Unchanged"],
-      ["C", "Changed"],
-    ],
-  },
-  {
-    key: "C",
-    name: "Confidentiality",
-    hint: "Data the attacker can read",
-    values: [
-      ["N", "None"],
-      ["L", "Low"],
-      ["H", "High"],
-    ],
-  },
-  {
-    key: "I",
-    name: "Integrity",
-    hint: "Data the attacker can change",
-    values: [
-      ["N", "None"],
-      ["L", "Low"],
-      ["H", "High"],
-    ],
-  },
-  {
-    key: "A",
-    name: "Availability",
-    hint: "Service the attacker can deny",
-    values: [
-      ["N", "None"],
-      ["L", "Low"],
-      ["H", "High"],
-    ],
-  },
-] as const;
 
 type Picks = Record<string, string>;
 
@@ -95,7 +14,7 @@ function read(vector: string): Picks {
   const picks = { ...START };
   for (const part of vector.split("/").slice(1)) {
     const [key, value] = part.split(":");
-    const metric = METRICS.find((m) => m.key === key);
+    const metric = CVSS31_METRICS.find((m) => m.key === key);
     if (metric && value && metric.values.some(([v]) => v === value)) picks[metric.key] = value;
   }
   return picks;
@@ -113,7 +32,7 @@ function useCalculator({ vector, onClose, onUse }: CalculatorProps) {
   const [picks, setPicks] = useState<Picks>(() => read(vector.trim()));
   // A 4.0 vector is not read into these questions, and the one built here would take its place.
   const replaces4 = layoutVector(vector)?.version === "4.0";
-  const built = `CVSS:3.1/${METRICS.map((m) => `${m.key}:${picks[m.key]}`).join("/")}`;
+  const built = `CVSS:3.1/${CVSS31_METRICS.map((m) => `${m.key}:${picks[m.key]}`).join("/")}`;
   const score = scoreVector(built);
   const name = useId();
 
@@ -139,7 +58,7 @@ function useCalculator({ vector, onClose, onUse }: CalculatorProps) {
           and its vector would replace yours.
         </p>
       ) : null}
-      {METRICS.map((m) => (
+      {CVSS31_METRICS.map((m) => (
         <fieldset key={m.key} className="min-w-0">
           <legend className="mb-1 flex w-full flex-wrap items-baseline justify-between gap-x-3">
             <span className="shrink-0 text-ui font-medium text-ink">{m.name}</span>

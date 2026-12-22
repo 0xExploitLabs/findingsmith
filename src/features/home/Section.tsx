@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { cx } from "../../ui/primitives";
 import { reveal } from "./motion";
 
@@ -50,9 +50,13 @@ export function SectionHead({
  * arriving it can rise out from under its baseline; at rest it is plain text.
  */
 export function Lines({ lines }: { lines: string[] }) {
-  return lines.map((line) => (
-    <span key={line} data-line="" className="headline-line">
-      <span className="block">{line}</span>
-    </span>
+  return lines.map((line, i) => (
+    <Fragment key={line}>
+      {/* Read as text, without the layout, the lines are still words apart. */}
+      {i > 0 ? " " : null}
+      <span data-line="" className="headline-line">
+        <span className="block">{line}</span>
+      </span>
+    </Fragment>
   ));
 }

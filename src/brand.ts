@@ -2,6 +2,8 @@
 export const APP_NAME = "Findingsmith";
 export const ORG_NAME = "0xExploitLabs";
 export const ORG_URL = "https://0xexploitlabs.org";
+/** Where the site is served, without a trailing slash. */
+export const SITE_URL = "https://findingsmith.0xexploitlabs.org";
 /** The source code. */
 export const REPO_URL = "https://github.com/0xExploitLabs/findingsmith";
 /** Where the organisation can be found and written to, in the order the footer lists them. */

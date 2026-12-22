@@ -4,8 +4,9 @@ import { Projects } from "./features/projects/Projects";
 import { useRoute } from "./state/router";
 import { Toaster } from "./ui/toast";
 
-// The landing page carries its motion (GSAP and Lenis): a project opens without it.
-const Home = lazy(() => import("./features/home/Home"));
+/** Fetches the landing page's code. It carries its motion (GSAP and Lenis): a project opens without it. */
+export const loadHome = () => import("./features/home/Home");
+const Home = lazy(loadHome);
 
 // The writing screens carry the Markdown editor: the landing page loads without them.
 const Workspace = lazy(() =>

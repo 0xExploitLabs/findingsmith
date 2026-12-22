@@ -31,7 +31,7 @@ const scoreOf = (vector: string): CvssScore | null => {
   return read.ok ? read.cvss : null;
 };
 
-export function builtInItem(entry: LibraryEntry): LibraryItem {
+export function builtInItem(entry: LibraryEntry): Extract<LibraryItem, { source: "builtin" }> {
   return {
     ...entry,
     body: libraryBody(entry),
@@ -108,7 +108,7 @@ export function placeOf(item: Pick<LibraryItem, "kind" | "category">): string[] 
 }
 
 /** Most severe first, unscored last; equal scores keep their order. */
-export function bySeverity(items: LibraryItem[]): LibraryItem[] {
+export function bySeverity<T extends LibraryItem>(items: T[]): T[] {
   return [...items].sort((a, b) => (b.score?.score ?? -1) - (a.score?.score ?? -1));
 }
 

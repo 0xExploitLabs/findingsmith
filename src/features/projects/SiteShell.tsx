@@ -8,13 +8,12 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { APP_NAME, ORG_EMAIL, ORG_LINKS, ORG_NAME, ORG_URL, REPO_URL } from "../../brand";
-import { href, type Route } from "../../state/router";
+import type { Route } from "../../state/router";
 import { reducedMotion } from "../../ui/motion";
 import { cx } from "../../ui/primitives";
 import type { SmoothScroll } from "../../ui/smoothScroll";
-import { Cicada } from "../../ui/Wordmark";
 import { SiteBar } from "./SiteBar";
+import { SiteFooter } from "./SiteFooter";
 import { SiteMenu } from "./SiteMenu";
 import { importFile } from "./shared";
 import { PAGE_PARTS, type PartId, siteButton } from "./site";
@@ -136,7 +135,8 @@ export function SiteShell({
     if (link && menuOpen) closeMenu("page");
     const id = link?.getAttribute("href")?.match(/^#(?!\/)(.+)/)?.[1];
     const target = id ? document.getElementById(id) : null;
-    if (!target) return;
+    // A part still to be drawn is gone to once it is (Tour.tsx).
+    if (!target?.checkVisibility()) return;
     e.preventDefault();
     history.pushState(null, "", `#${id}`);
     // The keyboard carries on from the part, as it would after following the link natively.
@@ -237,108 +237,5 @@ export function SiteShell({
         </div>
       ) : null}
     </div>
-  );
-}
-
-const FOOT_LINK =
-  "rounded-sm text-ink underline decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-(--dur-press) hover:decoration-current";
-
-function SiteFooter({ inert, onNewProject }: { inert: boolean; onNewProject: () => void }) {
-  return (
-    // data-live: the big cicada at its foot rests its wings slowly.
-    <footer
-      data-live=""
-      inert={inert}
-      className="site-footer shrink-0 overflow-hidden pt-20 sm:pt-28"
-    >
-      <div className="mx-auto max-w-[1240px] px-6">
-        <div className="grid gap-x-16 gap-y-12 md:grid-cols-[minmax(0,1fr)_auto_auto]">
-          <div>
-            <p className="font-display text-[64px] italic leading-[0.9] tracking-[-0.02em] sm:text-[88px]">
-              {APP_NAME}
-            </p>
-            <a
-              href={ORG_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="group/org mt-4 inline-flex items-center gap-2.5 rounded-md text-[15px] text-ink-muted transition-colors duration-(--dur-press) hover:text-ink"
-            >
-              <Cicada flap="greet" className="h-[15px] text-ink" />
-              <span>
-                by{" "}
-                <span className="font-medium text-ink [font-feature-settings:'zero']">
-                  {ORG_NAME}
-                </span>
-              </span>
-            </a>
-            <p className="mt-5 max-w-[40ch] text-[14.5px] leading-relaxed text-ink-muted">
-              Pentest reports, written like notes. Everything is stored in this browser’s IndexedDB
-              and never leaves this device.
-            </p>
-            <ul
-              aria-label={`${ORG_NAME} elsewhere`}
-              className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[14.5px]"
-            >
-              {ORG_LINKS.map(({ label, url }) => (
-                <li key={label}>
-                  <a href={url} target="_blank" rel="noreferrer" className={FOOT_LINK}>
-                    {label}
-                  </a>
-                </li>
-              ))}
-              <li>
-                <a href={`mailto:${ORG_EMAIL}`} className={FOOT_LINK}>
-                  {ORG_EMAIL}
-                </a>
-              </li>
-            </ul>
-          </div>
-          <nav aria-label="Footer" className="contents">
-            <div>
-              <h2 className="text-[13px] text-ink-faint">Product</h2>
-              <ul className="mt-3 space-y-2 text-[14.5px]">
-                <li>
-                  <a href={href({ name: "home" })} className={FOOT_LINK}>
-                    Overview
-                  </a>
-                </li>
-                <li>
-                  <a href={href({ name: "projects" })} className={FOOT_LINK}>
-                    Projects
-                  </a>
-                </li>
-                <li>
-                  <button type="button" onClick={onNewProject} className={FOOT_LINK}>
-                    New project
-                  </button>
-                </li>
-                <li>
-                  <a href={REPO_URL} target="_blank" rel="noreferrer" className={FOOT_LINK}>
-                    Source on GitHub
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h2 className="text-[13px] text-ink-faint">Made by</h2>
-              <ul className="mt-3 space-y-2 text-[14.5px]">
-                <li>
-                  <a href={ORG_URL} target="_blank" rel="noreferrer" className={FOOT_LINK}>
-                    <span className="[font-feature-settings:'zero']">{ORG_NAME}</span>
-                  </a>
-                </li>
-                <li className="text-ink-muted">No account, no server</li>
-                <li className="text-ink-muted">MIT or Apache-2.0</li>
-              </ul>
-            </div>
-          </nav>
-        </div>
-      </div>
-      <Cicada
-        hatch
-        flap="idle"
-        className="footer-cicada mx-auto mt-14 block! w-[min(1100px,92%)] translate-y-[18%] text-field sm:mt-20"
-      />
-    </footer>
   );
 }

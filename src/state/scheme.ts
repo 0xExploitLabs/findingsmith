@@ -11,6 +11,9 @@ function getScheme(): Scheme {
   return document.documentElement.dataset.scheme === "light" ? "light" : "dark";
 }
 
+/** The theme the site's HTML is written in, before index.html has read the visitor's choice. */
+const htmlScheme = (): Scheme => "light";
+
 /** Keeps the choice for the next load. It changes nothing on screen. */
 export function rememberScheme(scheme: Scheme): void {
   try {
@@ -29,8 +32,12 @@ export function setScheme(scheme: Scheme): void {
 }
 
 export function useScheme(): Scheme {
-  return useSyncExternalStore((l) => {
-    listeners.add(l);
-    return () => listeners.delete(l);
-  }, getScheme);
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    getScheme,
+    htmlScheme,
+  );
 }
