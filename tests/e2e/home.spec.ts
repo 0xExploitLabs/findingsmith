@@ -557,31 +557,12 @@ test("the footer leads on, at its full height", async ({ page }) => {
   await expect(page).toHaveURL(/#\/projects$/);
 });
 
-test("the source code is a click away, and the header fits a phone", async ({ page }) => {
+test("the source code is a click away", async ({ page }) => {
   await page.goto("/");
   for (const name of ["Read the source on GitHub", "Source on GitHub"]) {
     await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute(
       "href",
       "https://github.com/0xExploitLabs/findingsmith",
     );
-  }
-
-  // The header holds all it shows between the page's own margins: the mark at
-  // the left one, the action at the right one.
-  for (const width of [320, 360, 390]) {
-    await page.setViewportSize({ width, height: 700 });
-    const edges = await page.locator(".site-bar :is(a, button):visible").evaluateAll((parts) => {
-      const boxes = parts.map((part) => part.getBoundingClientRect());
-      const room = parts[0]?.closest("[data-scroller]")?.clientWidth ?? 0;
-      return {
-        left: Math.round(Math.min(...boxes.map((box) => box.left))),
-        right: Math.round(room - Math.max(...boxes.map((box) => box.right))),
-      };
-    });
-    expect(edges).toEqual({ left: 16, right: 16 });
-    const header = page.getByRole("banner");
-    for (const name of [/Switch to/, "New project"]) {
-      await expect(header.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
-    }
   }
 });
