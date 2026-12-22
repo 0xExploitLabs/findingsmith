@@ -164,8 +164,8 @@ export function Projects() {
               One project per report, stored in this browser.
             </p>
           </div>
-          {/* With no projects yet, the empty state below carries these. */}
-          <div className={cx("flex flex-wrap gap-2.5", rows?.length === 0 && "hidden")}>
+          {/* With no projects yet, the empty state below carries these; until the list has loaded, neither shows. */}
+          <div className={cx("flex flex-wrap gap-2.5", !rows?.length && "hidden")}>
             <button type="button" onClick={actions.create} className={siteButton("solid")}>
               <Plus aria-hidden="true" />
               New project
