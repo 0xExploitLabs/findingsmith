@@ -17,12 +17,13 @@ It also restores an earlier header and shortens the README.
 
 ## Specs
 
-| File                           | Covers                                                 |
-| ------------------------------ | ------------------------------------------------------ |
-| [01-mcp.md](01-mcp.md)         | The local server, the MCP tools and their safety rules |
-| [02-header.md](02-header.md)   | The boxed header                                       |
-| [03-readme.md](03-readme.md)   | The new README and the wording that MCP makes false    |
-| [04-release.md](04-release.md) | The npm package, the release and its checks            |
+| File                                   | Covers                                                   |
+| -------------------------------------- | -------------------------------------------------------- |
+| [01-mcp.md](01-mcp.md)                 | The local server, the MCP tools and their safety rules   |
+| [02-header.md](02-header.md)           | The boxed header                                         |
+| [03-readme.md](03-readme.md)           | The new README and the wording that MCP makes false      |
+| [04-release.md](04-release.md)         | The npm package, the release and its checks              |
+| [05-agent-setup.md](05-agent-setup.md) | The setup page for AI agents and the pill that copies it |
 
 ## Tasks
 
@@ -36,6 +37,7 @@ Two run at a time. A task starts when those it needs are done.
 | M2: the remaining tools                                   | `feat/mcp-tools`    | L1 approved by the maintainer |
 | R1: README and wording                                    | `docs/readme-0.3.0` | H1, M2                        |
 | P1: npm package and release job                           | `build/npm-package` | M2                            |
+| A1: agent setup page and pill                             | `feat/agent-setup`  | P1, before it goes live       |
 | V1: bug hunt over M1 and M2, by someone who wrote neither |                     | M2                            |
 
 The maintainer sees H1 and L1 running before either is pushed.
