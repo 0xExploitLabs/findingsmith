@@ -3,7 +3,14 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { createFinding, createProject } from "../domain/factories";
 import { findingRef } from "../domain/numbering";
-import { deleteProject, getProject, listFindings, putProjectBundle, renameProject } from "./db";
+import {
+  deleteProject,
+  getProject,
+  listFindings,
+  putProjectBundle,
+  renameProject,
+  saveEdits,
+} from "./db";
 import { exportProject, importProject } from "./transfer";
 
 /** A project file exported by the version before affected assets and stable IDs. */
@@ -88,12 +95,13 @@ describe("a project changed in another tab since this one listed it", () => {
     });
   });
 
-  it("is neither exported as an empty file nor renamed back into being once deleted", async () => {
+  it("is not exported as an empty file, nor renamed or edited back into being, once deleted", async () => {
     const listed = createProject("Gone");
     await putProjectBundle(listed, [createFinding(listed.id, { number: 1 })], []);
     await deleteProject(listed.id);
     await expect(exportProject(listed.id)).rejects.toThrow("deleted in another tab");
     expect(await renameProject(listed.id, "Back")).toBe(false);
+    expect(await saveEdits(listed.id, { project: listed })).toBe(false);
     expect(await getProject(listed.id)).toBeUndefined();
   });
 });

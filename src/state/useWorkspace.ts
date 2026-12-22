@@ -15,7 +15,9 @@ const SAVE_DELAY = 300;
  * IndexedDB a moment after each change. Edits are batched per record, and a
  * pending write is flushed when the page is hidden or the project changes.
  * Each write is stashed first (see `stashPending`), so a reload or a closed
- * tab that cuts it off does not lose the last keystrokes.
+ * tab that cuts it off does not lose the last keystrokes. When another tab
+ * writes to the project it is read again, so no tab saves an old copy over a
+ * newer one.
  */
 export function useWorkspace(projectId: string) {
   const [project, setProject] = useState<Project | null>(null);
@@ -46,6 +48,33 @@ export function useWorkspace(projectId: string) {
     toast(db.PROJECT_GONE, "error");
   }, []);
 
+  /** Another tab has written to the project since it was last read here. */
+  const stale = useRef(false);
+
+  /**
+   * Reads the project again after another tab wrote to it. While an edit made
+   * here is not stored yet it waits: the save that is coming asks again.
+   */
+  const catchUp = useCallback(async () => {
+    const unsaved = () =>
+      timer.current !== null || dirtyProject.current !== null || dirtyFindings.current.size > 0;
+    if (unsaved()) return;
+    stale.current = false;
+    const id = showing.current;
+    const [p, fs] = await Promise.all([db.getProject(id), db.listFindings(id)]);
+    if (id !== showing.current || !open.current) return;
+    if (unsaved()) {
+      stale.current = true;
+      return;
+    }
+    if (!p) {
+      leaveDeleted(id);
+      return;
+    }
+    setProject(p);
+    setFindings(fs);
+  }, [leaveDeleted]);
+
   const flush = useCallback(async () => {
     if (timer.current) {
       clearTimeout(timer.current);
@@ -63,6 +92,7 @@ export function useWorkspace(projectId: string) {
       db.clearPending(mark);
       setSaveState("saved");
       if (!kept) leaveDeleted(owner);
+      else if (stale.current) void catchUp();
     } catch (err) {
       // What failed stays to be written, by a retry or the next change, unless newer edits replaced it.
       if (p && !dirtyProject.current) dirtyProject.current = p;
@@ -74,7 +104,7 @@ export function useWorkspace(projectId: string) {
       setSaveState("error");
       toast(`Could not save: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
-  }, [leaveDeleted]);
+  }, [leaveDeleted, catchUp]);
 
   const schedule = useCallback(() => {
     setSaveState("saving");
@@ -85,6 +115,7 @@ export function useWorkspace(projectId: string) {
   useEffect(() => {
     let cancelled = false;
     open.current = true;
+    stale.current = false;
     setStatus("loading");
     Promise.all([db.getProject(projectId), db.listFindings(projectId)]).then(([p, fs]) => {
       if (cancelled) return;
@@ -96,21 +127,35 @@ export function useWorkspace(projectId: string) {
       setFindings(fs);
       setStatus("ready");
     });
-    const onHide = () => {
-      if (document.visibilityState === "hidden") void flush();
+    const stopListening = db.onWrittenElsewhere(projectId, () => {
+      stale.current = true;
+      void catchUp();
+    });
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        void flush();
+        return;
+      }
+      // The tab left for this one may have been closed before its last edit was written.
+      stale.current = true;
+      void db.finishPending().then(catchUp);
     };
-    document.addEventListener("visibilitychange", onHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    // Two windows side by side are both visible: leaving one for the other saves it too.
+    window.addEventListener("blur", flush);
     window.addEventListener("pagehide", flush);
     return () => {
       cancelled = true;
       // An Undo acts on the open project: it goes when the project does.
       open.current = false;
       for (const withdraw of [...offers.current]) withdraw();
-      document.removeEventListener("visibilitychange", onHide);
+      stopListening();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", flush);
       window.removeEventListener("pagehide", flush);
       void flush();
     };
-  }, [projectId, flush]);
+  }, [projectId, flush, catchUp]);
 
   const touchProject = useCallback(
     (patch: Partial<Project> = {}) => {

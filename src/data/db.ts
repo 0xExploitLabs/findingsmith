@@ -59,9 +59,6 @@ interface Pending {
   findings: Finding[];
 }
 
-/** Counts stashes, so a write that began before the last one does not clear it. */
-let stashes = 0;
-
 function readPending(): Pending {
   try {
     const raw = JSON.parse(localStorage.getItem(PENDING) ?? "null");
@@ -72,38 +69,45 @@ function readPending(): Pending {
   return { projects: [], findings: [] };
 }
 
+function writePending(pending: Pending): void {
+  try {
+    if (pending.projects.length + pending.findings.length === 0) localStorage.removeItem(PENDING);
+    else localStorage.setItem(PENDING, JSON.stringify(pending));
+  } catch {
+    // Storage full or blocked: the IndexedDB write still runs.
+  }
+}
+
 /**
  * Keeps edits about to be written, the newest copy of each record winning.
- * Returns the mark to pass to `clearPending` once the write has landed.
+ * Returns what to pass to `clearPending` once the write has landed.
  */
-export function stashPending(projects: Project[], findings: Finding[]): number {
+export function stashPending(projects: Project[], findings: Finding[]): Pending {
   const before = readPending();
   const merge = <T extends { id: string }>(a: T[], b: T[]) => [
     ...new Map([...a, ...b].map((r) => [r.id, r])).values(),
   ];
-  stashes++;
-  try {
-    localStorage.setItem(
-      PENDING,
-      JSON.stringify({
-        projects: merge(before.projects, projects),
-        findings: merge(before.findings, findings),
-      }),
-    );
-  } catch {
-    // Storage full or blocked: the IndexedDB write still runs.
-  }
-  return stashes;
+  writePending({
+    projects: merge(before.projects, projects),
+    findings: merge(before.findings, findings),
+  });
+  return { projects, findings };
 }
 
-/** Drops the stash once the write it was made for has landed, unless another came after. */
-export function clearPending(mark: number): void {
-  if (mark !== stashes) return;
-  try {
-    localStorage.removeItem(PENDING);
-  } catch {
-    // Unavailable: nothing was stashed.
-  }
+/**
+ * Drops from the stash what a write has landed. A newer copy of the same
+ * record stays, and so does what another tab stashed: every tab shares it.
+ */
+export function clearPending(landed: Pending): void {
+  const { projects, findings } = readPending();
+  const without = <T>(kept: T[], gone: T[]) => {
+    const written = new Set(gone.map((r) => JSON.stringify(r)));
+    return kept.filter((r) => !written.has(JSON.stringify(r)));
+  };
+  writePending({
+    projects: without(projects, landed.projects),
+    findings: without(findings, landed.findings),
+  });
 }
 
 /**
@@ -112,7 +116,8 @@ export function clearPending(mark: number): void {
  * is as new as the stored copy, so another tab's later edit is kept.
  */
 async function replayPending(database: IDBPDatabase<AppDB>): Promise<void> {
-  const { projects, findings } = readPending();
+  const pending = readPending();
+  const { projects, findings } = pending;
   if (projects.length + findings.length === 0) return;
   const tx = database.transaction(["projects", "findings"], "readwrite");
   const put = async <S extends "projects" | "findings">(store: S, record: AppDB[S]["value"]) => {
@@ -124,7 +129,15 @@ async function replayPending(database: IDBPDatabase<AppDB>): Promise<void> {
     ...findings.map((f) => put("findings", f)),
     tx.done,
   ]);
-  clearPending(stashes);
+  clearPending(pending);
+  for (const id of new Set([...projects.map((p) => p.id), ...findings.map((f) => f.projectId)])) {
+    otherTabs().postMessage(id);
+  }
+}
+
+/** Writes what a tab that has since closed was cut off from writing. */
+export async function finishPending(): Promise<void> {
+  await replayPending(await db());
 }
 
 /**
@@ -172,6 +185,23 @@ export async function putProject(project: Project): Promise<void> {
   noteProjects(true);
 }
 
+/** Where this browser's tabs tell each other which project they have just written. Opened on first use. */
+let tabs: BroadcastChannel | null = null;
+const otherTabs = () => {
+  tabs ??= new BroadcastChannel("findingsmith");
+  return tabs;
+};
+
+/** Runs `then` each time another tab has written to the project, or deleted it. Returns what stops it. */
+export function onWrittenElsewhere(projectId: string, then: () => void): () => void {
+  const heard = (e: MessageEvent<unknown>) => {
+    if (e.data === projectId) then();
+  };
+  const channel = otherTabs();
+  channel.addEventListener("message", heard);
+  return () => channel.removeEventListener("message", heard);
+}
+
 /** What an edit says when its project was deleted meanwhile, in another tab. */
 export const PROJECT_GONE = "This project was deleted in another tab.";
 
@@ -191,6 +221,7 @@ export async function saveEdits(
     ...findings.map((f) => tx.objectStore("findings").put(f)),
     tx.done,
   ]);
+  otherTabs().postMessage(projectId);
   return true;
 }
 
@@ -201,6 +232,7 @@ export async function renameProject(id: string, name: string): Promise<boolean> 
   if (!stored) return false;
   const updatedAt = new Date().toISOString();
   await Promise.all([tx.store.put({ ...stored, name, updatedAt }), tx.done]);
+  otherTabs().postMessage(id);
   return true;
 }
 
@@ -212,6 +244,7 @@ export async function deleteProject(id: string): Promise<void> {
     for (const key of keys) await tx.objectStore(store).delete(key);
   }
   await tx.done;
+  otherTabs().postMessage(id);
 }
 
 /**

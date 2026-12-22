@@ -16,7 +16,7 @@ import {
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { search, searchKeymap } from "@codemirror/search";
-import { EditorSelection, EditorState } from "@codemirror/state";
+import { Annotation, EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder as placeholderExt } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { tags as t } from "@lezer/highlight";
@@ -30,6 +30,19 @@ import { livePreview, type SectionHints } from "./livePreview";
 import { htmlToMarkdown } from "./pasteHtml";
 import { focusTable } from "./table";
 import { focusCellAt } from "./tableEdges";
+
+/** Marks text that came in through `value`, not from a hand on this editor. */
+const fromValue = Annotation.define<true>();
+
+/** The one stretch where two texts differ, so replacing it leaves the cursor and Undo alone. */
+function changedPart(was: string, now: string) {
+  const shorter = Math.min(was.length, now.length);
+  let start = 0;
+  while (start < shorter && was[start] === now[start]) start++;
+  let end = 0;
+  while (end < shorter - start && was.at(-1 - end) === now.at(-1 - end)) end++;
+  return { from: start, to: was.length - end, insert: now.slice(start, now.length - end) };
+}
 
 /**
  * Colours for code inside fenced blocks, from the brand signal colours.
@@ -588,7 +601,10 @@ export function DocEditor({
             ...searchKeymap,
           ]),
           EditorView.updateListener.of((u) => {
-            if (u.docChanged) onChangeRef.current(u.state.doc.toString());
+            // Told back what it was given, the owner would save it as an edit made here.
+            if (u.docChanged && !u.transactions.some((tr) => tr.annotation(fromValue))) {
+              onChangeRef.current(u.state.doc.toString());
+            }
           }),
           EditorView.domEventHandlers({
             paste(event, ev) {
@@ -694,8 +710,13 @@ export function DocEditor({
 
   useEffect(() => {
     const v = view.current;
-    if (v && v.state.doc.toString() !== value) {
-      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: value } });
+    const was = v?.state.doc.toString();
+    if (v && was !== undefined && was !== value) {
+      v.dispatch({
+        changes: changedPart(was, value),
+        // Undo takes back what was typed here, not what another tab wrote.
+        annotations: [fromValue.of(true), Transaction.addToHistory.of(false)],
+      });
     }
   }, [value]);
 
