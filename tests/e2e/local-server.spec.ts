@@ -150,15 +150,19 @@ test("an agent never writes in another finding than the one it was given", async
   const bodyOf = async (title: string) =>
     (await computer.stored()).find((f) => f.title === title)?.body ?? "";
 
+  const renumber = async () => {
+    await page.getByRole("button", { name: "Project actions" }).click();
+    await page.getByRole("menuitem", { name: /Renumber/ }).click();
+    await page
+      .getByRole("alertdialog")
+      .or(page.getByRole("dialog"))
+      .getByRole("button", { name: /Renumber/ })
+      .click();
+  };
+
   await page.goto(await computer.newTab());
   await page.getByRole("link", { name: "Shop test", exact: true }).click();
-  await page.getByRole("button", { name: "Project actions" }).click();
-  await page.getByRole("menuitem", { name: /Renumber/ }).click();
-  await page
-    .getByRole("alertdialog")
-    .or(page.getByRole("dialog"))
-    .getByRole("button", { name: /Renumber/ })
-    .click();
+  await renumber();
   await expect
     .poll(async () => (await computer.stored()).find((f) => f.title === "SQL injection")?.number)
     .toBe(1);
@@ -176,13 +180,7 @@ test("an agent never writes in another finding than the one it was given", async
 
   // Sent together after they changed again: both were written with the old ones in mind.
   await agent.call("add_finding", { project_id, title: "Open redirect", rating: "Medium" });
-  await page.getByRole("button", { name: "Project actions" }).click();
-  await page.getByRole("menuitem", { name: /Renumber/ }).click();
-  await page
-    .getByRole("alertdialog")
-    .or(page.getByRole("dialog"))
-    .getByRole("button", { name: /Renumber/ })
-    .click();
+  await renumber();
   await expect
     .poll(async () => (await computer.stored()).find((f) => f.title === "Open redirect")?.number)
     .toBe(2);
