@@ -21,11 +21,14 @@ An agent stops its MCP process when its session ends, and the tester must still 
 Several agents can run at once, and they all use the same local server.
 
 - It listens on `127.0.0.1` only, on port 4100, or on a free port when 4100 is taken.
-- It writes its port, process ID, version and secret to `server.json` in the data folder, readable by the owner only.
+- It writes its port, process ID, version, key and secret to `server.json` in the data folder, readable by the owner only. It answers nothing before that.
+- The key stays the same for as long as the data folder does. The secret is made from it and is new at each start.
 - Two processes that start it at the same moment end up with one server.
 - It exits after 30 minutes with no open tab and no connected MCP process.
 - A newer `findingsmith` replaces an older running server. The open tab reconnects by itself.
-- A stale `server.json`, left by a crash, is detected and replaced. A process ID alone is not proof: the server must answer with its secret.
+- A stale `server.json`, left by a crash, is detected and replaced. A process ID alone is not proof: the server must answer a challenge with its key.
+- A server that is there and does not answer is not replaced. The command says so, with its process ID.
+- Before each write the server checks that `server.json` still names it. One that was replaced writes nothing more and stops.
 
 ## Storage
 
@@ -47,21 +50,45 @@ It is the same build as the website. The local server marks the page it serves, 
 - `src/data/db.ts` is split into one interface with two implementations: IndexedDB, unchanged for the website, and the local server.
 - The local server tells every open tab which project was written. This feeds the existing `onWrittenElsewhere`, so `useWorkspace` treats an agent like another tab.
 - The app opens on the project list. The landing page is not shown.
-- When the server cannot be reached, the app says so, keeps the unsaved edit and saves it once the server is back.
-- The tester's unsaved edit wins over an agent's write to the same finding.
+- When the server cannot be reached, the app says so, keeps the unsaved edit and saves it once the server is back, also when the tester has left that screen.
+- A copy of a project, as a file or a duplicate, is refused while a part of the project cannot be read.
+- A save changes only what the tester changed. See "Two writers".
+
+### Two writers
+
+The tester and an agent can write to one finding, or to the report, at the same time. No write that was confirmed is lost by it.
+
+- The tab sends each edit with the record it started from. The local server compares the two with what is stored now and joins them. It does this in the project's turn, and nowhere else.
+- What only one side changed is taken from that side. This goes for each field, and in the text for each `##` section.
+- In the same field or section the tester's stands. The CVSS vector, the severity and the reason for another severity count as one field.
+- A heading the tester renamed keeps its new name. Text an agent wrote under the old name meanwhile comes back under the old name, beside it. A section the tester removed comes back only when an agent wrote new text in it.
+- An edit that was cut off by a reload or a closed tab is kept with the record it started from, and joined in the same way. It is left out when a person has edited the record since.
+- An agent's next call on a finding says what others have changed in it since its last call.
+- Text that arrives in the editor leaves the tester's cursor, selection, place on the screen and Undo alone.
+
+The website keeps its projects in the browser, where no agent writes. Nothing is joined there.
 
 ## Safety
 
-The threat is another website, or another program on the network, reaching client findings through the local port.
+The threat is another website, another program on the network, or another user of the same computer reaching client findings through the local port.
 
-- Every API request needs the secret in an `Authorization` header, but two: exchanging the one-time code for it, and a challenge by which the server proves that it knows it. No cookie is used, because cookies are shared between ports.
+- Every API request needs the secret in an `Authorization` header, but two: exchanging the one-time code for it, and a challenge by which the server proves itself. No cookie is used, because cookies are shared between ports.
 - The browser gets the secret by exchanging a one-time code from the address it was opened with. The code is in the part after `#`, works once and expires after 60 seconds.
-- The tab keeps the secret in `localStorage`, which is separate for each port.
+- Every user can read the arguments of a program. On Linux and macOS the browser is therefore given a file, readable by the owner only, that leads to that address.
+- The tab keeps the secret in `localStorage`, which is separate for each port, and the key in memory only.
+- The tab sends neither the secret nor any text until the server has proved itself, when the page opens and again after each sign that it went away. The proof holds for one port, so a program on the old port cannot use the answer of the server on its new one.
+- With the key an open tab works out the secret of the next start by itself. A page loaded after a restart needs a tab that did, or a new code.
 - A request whose `Host` is not `127.0.0.1` or `localhost` with the right port is refused. This stops DNS rebinding.
 - A request with a foreign `Origin` is refused, and no CORS header is ever sent.
 - The served page has a content security policy that lets it load from and connect to its own origin only. An image address in text written by an agent therefore cannot send anything out.
 - Request bodies have a size limit.
 - The server makes no outgoing request.
+
+What is left:
+
+- A program that has the port can serve a page of its own there. If the tester loads that address, the page can read edits that this browser had not saved yet, and can stay in the browser for that address. The secret it finds opens nothing any more.
+- Between the moment the server ends and the moment the tab notices, a few milliseconds, a program that takes the port at once can receive a request.
+- A program that runs as the tester, or as root, can read the data folder itself.
 
 Text from an agent is untrusted. A page under test can steer the agent that reads it.
 
@@ -86,6 +113,7 @@ Input is validated, and an invalid CVSS vector is refused with the parser's mess
 | `export_project` | M2   | Writes the project file to a path, for the website or another computer. Refuses to replace a file                                          |
 
 - Severity comes from `rate`, IDs from `nextNumber`, sections from the existing section code. The rules are not written a second time.
+- Every call on a finding says what others have changed in it since the agent's last call, from `changesBetween`.
 - `update_finding` with an old revision changes nothing. It returns the current finding and says that the tester or another agent changed it.
 - `get_finding` leaves out the private notes and says when there are some. An agent cannot write them.
 - Results are short. A list never returns whole write-ups.
@@ -101,9 +129,11 @@ An MCP server receives a call only when the agent has finished writing it. Word 
 
 - `add_finding` takes the title and the facts: CVSS vector or severity, assets, CWE, CVE. It no longer takes the write-up. The finding is in the tab as soon as the agent knows what it found.
 - `write_section` writes one section of a finding, such as Description or Impact. One call for each section.
+- `write_section` writes only in the finding that the agent was given under that ID. When the tester has renumbered, or the agent was given nothing in this session, it writes nothing and says which finding is which.
+- Text that would not stay one section, or that the report would not print, is refused: HTML outside of code, a `##` heading, a code block that is not closed. The report's own parser decides.
 - `write_section` replaces nothing that somebody else wrote. A section that already has text needs the finding's revision, as `update_finding` does.
 - The instructions tell the agent to add a finding first and then write its sections one at a time, in order.
-- The input schema of `add_finding` says that it needs a CVSS vector or a severity, so an agent does not learn it from an error.
+- The input schema of `add_finding` says that it needs a CVSS vector or a severity, so an agent does not learn it from an error. It is one required field, `rating`, that takes either: the Claude API does not accept a schema that says "one of these two fields".
 
 ### The tab follows
 
