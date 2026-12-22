@@ -42,18 +42,25 @@ export interface HeadingLine {
   line: number;
 }
 
-/** Calls `visit` with each line of a document that is not inside fenced code, and its number from 0. */
-function eachProseLine(markdown: string, visit: (text: string, line: number) => void): void {
-  let fence: string | null = null;
-  markdown.split("\n").forEach((text, line) => {
-    const open = /^ {0,3}(`{3,}|~{3,})/.exec(text);
-    if (open?.[1]) {
-      if (!fence) fence = open[1];
-      else if (open[1][0] === fence[0] && open[1].length >= fence.length) fence = null;
-      return;
-    }
-    if (!fence) visit(text, line);
-  });
+/**
+ * Calls `visit` with each line of a document that is not inside fenced code,
+ * and its number from 0. Returns the line of a fence that is never closed, so
+ * that all after it was code; the fences on the lines in `ignored` count as text.
+ */
+function eachProseLine(
+  markdown: string,
+  visit: (text: string, line: number) => void,
+  ignored?: ReadonlySet<number>,
+): number | null {
+  let open: { fence: string; line: number } | null = null;
+  for (const [line, text] of markdown.split("\n").entries()) {
+    const [, fence, info = ""] = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text) ?? [];
+    if (!fence || ignored?.has(line)) {
+      if (!open) visit(text, line);
+    } else if (!open) open = { fence, line };
+    else if (fence.startsWith(open.fence) && !info.trim()) open = null;
+  }
+  return open?.line ?? null;
 }
 
 /** The text of a `##` heading line, without its markup; undefined for any other line. */
@@ -62,18 +69,75 @@ function headingTitle(text: string): string | undefined {
   return heading?.[1]?.replace(/[*_`]+/g, "").trim() || undefined;
 }
 
+function scanHeadings(markdown: string, ignored?: ReadonlySet<number>) {
+  const headings: HeadingLine[] = [];
+  const open = eachProseLine(
+    markdown,
+    (text, line) => {
+      const title = headingTitle(text);
+      if (title) headings.push({ title, line });
+    },
+    ignored,
+  );
+  return { headings, open };
+}
+
 /**
  * Every `##` heading of a document and the line it is on, empty sections
  * included: the document's outline as it is being written. A line scan, not a
  * parse, since it runs as the text is typed; fenced code is skipped.
  */
 export function headingLines(markdown: string): HeadingLine[] {
-  const out: HeadingLine[] = [];
-  eachProseLine(markdown, (text, line) => {
-    const title = headingTitle(text);
-    if (title) out.push({ title, line });
-  });
-  return out;
+  return scanHeadings(markdown).headings;
+}
+
+/**
+ * The same for whoever writes into a document that is being typed: a code
+ * block that is not closed yet does not swallow the headings under it.
+ */
+function headingLinesWhileTyped(markdown: string): HeadingLine[] {
+  const ignored = new Set<number>();
+  for (;;) {
+    const { headings, open } = scanHeadings(markdown, ignored);
+    if (open === null) return headings;
+    ignored.add(open);
+  }
+}
+
+/** A `##` heading of a document with the lines under it, or what comes before the first heading. */
+export interface Part {
+  /** The heading's text, without its markup; "" before the first. */
+  title: string;
+  /** The heading's own line; null before the first. */
+  head: string | null;
+  lines: string[];
+  /** It was the end of its document: nothing has set it off from what may come after it now. */
+  isEnd: boolean;
+}
+
+/** A document in parts that `joinParts` puts together again, to the letter. */
+export function splitParts(markdown: string): Part[] {
+  const lines = markdown.split("\n");
+  const heads = headingLinesWhileTyped(markdown);
+  return [
+    { title: "", head: null, lines: lines.slice(0, heads[0]?.line), isEnd: heads.length === 0 },
+    ...heads.map(({ title, line }, i) => ({
+      title,
+      head: lines[line] ?? "",
+      lines: lines.slice(line + 1, heads[i + 1]?.line),
+      isEnd: i === heads.length - 1,
+    })),
+  ];
+}
+
+export function joinParts(parts: Part[]): string {
+  return parts
+    .flatMap(({ head, lines, isEnd }, i) => {
+      const all = head === null ? lines : [head, ...lines];
+      const runsOn = isEnd && i < parts.length - 1 && !!all.at(-1)?.trim();
+      return runsOn ? [...all, ""] : all;
+    })
+    .join("\n");
 }
 
 /**
@@ -81,7 +145,7 @@ export function headingLines(markdown: string): HeadingLine[] {
  * blank lines around it. Null when there is no such heading, or nothing under it.
  */
 export function sectionSpan(markdown: string, title: string): { from: number; to: number } | null {
-  const heads = headingLines(markdown);
+  const heads = headingLinesWhileTyped(markdown);
   const at = heads.findIndex((h) => h.title.toLowerCase() === title.toLowerCase());
   const head = heads[at];
   if (!head) return null;
@@ -100,7 +164,7 @@ export function sectionSpan(markdown: string, title: string): { from: number; to
  * place of what the section held, or in a new section at the end.
  */
 export function withSection(markdown: string, title: string, text: string): string {
-  const heads = headingLines(markdown);
+  const heads = headingLinesWhileTyped(markdown);
   const at = heads.findIndex((h) => h.title.toLowerCase() === title.toLowerCase());
   const head = heads[at];
   if (!head) {

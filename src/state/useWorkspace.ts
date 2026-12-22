@@ -23,8 +23,9 @@ function sayFailed(what: string, err: unknown): void {
  * pending write is flushed when the page is hidden or the project changes.
  * Each write is stashed first (see `stashPending`), so a reload or a closed
  * tab that cuts it off does not lose the last keystrokes. When another tab,
- * or an agent, writes to the project it is read again, so no tab saves an old
- * copy over a newer one.
+ * or an agent, writes to the project it is read again, once nothing is left to
+ * save here. What an agent wrote before that is kept by the storage, which is
+ * told what each edit started from (`EditBase`).
  */
 export function useWorkspace(projectId: string) {
   const [project, setProject] = useState<Project | null>(null);
@@ -36,6 +37,8 @@ export function useWorkspace(projectId: string) {
 
   const dirtyProject = useRef<Project | null>(null);
   const dirtyFindings = useRef(new Map<string, Finding>());
+  /** The records as this tab last read them, or as it saved them since: what the next edit starts from. */
+  const base = useRef<db.EditBase>({ project: null, findings: [] });
   /** Deleted findings, so a failed write is never retried into bringing one back. */
   const removed = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -60,6 +63,8 @@ export function useWorkspace(projectId: string) {
   /** Writes under way, and how many there have been: what was read around one may be older than it. */
   const writing = useRef(0);
   const writes = useRef(0);
+  /** Done once the last write is: it never rejects. */
+  const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
 
   /** Another tab has written to the project since it was last read here. */
   const stale = useRef(false);
@@ -97,9 +102,20 @@ export function useWorkspace(projectId: string) {
       leaveDeleted(id);
       return;
     }
+    base.current = { project: p, findings: fs };
     setProject(p);
     setFindings(fs);
   }, [leaveDeleted]);
+
+  /** Notes that records were stored as they are given. */
+  const noteSaved = useCallback((p: Project | null, fs: Finding[]) => {
+    const before = base.current;
+    const saved = new Set(fs.map((f) => f.id));
+    base.current = {
+      project: p ?? before.project,
+      findings: [...before.findings.filter((f) => !saved.has(f.id)), ...fs],
+    };
+  }, []);
 
   const flush = useCallback(async () => {
     if (timer.current) {
@@ -112,12 +128,23 @@ export function useWorkspace(projectId: string) {
     dirtyFindings.current.clear();
     const owner = p?.id ?? fs[0]?.projectId;
     if (!owner) return;
-    const mark = db.stashPending(p ? [p] : [], fs);
+    const from = {
+      project: base.current.project,
+      findings: base.current.findings.filter((b) => fs.some((f) => f.id === b.id)),
+    };
+    const mark = db.stashPending(p ? [p] : [], fs, from);
     writing.current++;
     writes.current++;
-    const saving = db.saveEdits(owner, { project: p, findings: fs }).finally(() => {
-      writing.current--;
-    });
+    const saving = db
+      .saveEdits(owner, { project: p, findings: fs, base: from })
+      .then((kept) => {
+        if (owner === base.current.project?.id) noteSaved(p, fs);
+        return kept;
+      })
+      .finally(() => {
+        writing.current--;
+      });
+    lastWrite.current = saving.catch(() => {});
     try {
       const kept = await saving;
       db.clearPending(mark);
@@ -135,12 +162,13 @@ export function useWorkspace(projectId: string) {
       setSaveState("error");
       sayFailed("Could not save", err);
     }
-  }, [leaveDeleted, catchUp]);
+  }, [leaveDeleted, catchUp, noteSaved]);
 
   const schedule = useCallback(() => {
     setSaveState("saving");
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flush(), SAVE_DELAY);
+    // After the write before it, which is what this one starts from.
+    timer.current = setTimeout(() => void lastWrite.current.then(flush), SAVE_DELAY);
   }, [flush]);
 
   useEffect(() => {
@@ -155,6 +183,7 @@ export function useWorkspace(projectId: string) {
           setStatus("missing");
           return;
         }
+        base.current = { project: p, findings: fs };
         setProject(p);
         setFindings(fs);
         setStatus("ready");
@@ -256,11 +285,12 @@ export function useWorkspace(projectId: string) {
         sayFailed("Could not add the finding", err);
         return [];
       }
+      noteSaved(null, added);
       setFindings((prev) => [...prev, ...added]);
       touchProject();
       return added;
     },
-    [findings, projectId, touchProject, leaveDeleted],
+    [findings, projectId, touchProject, leaveDeleted, noteSaved],
   );
 
   const addFinding = useCallback(
@@ -279,9 +309,13 @@ export function useWorkspace(projectId: string) {
       for (const f of back) removed.current.delete(f.id);
       setFindings((prev) => {
         const before = new Set(prev);
-        const next = putBack(prev, back);
-        for (const f of next) if (!before.has(f)) dirtyFindings.current.set(f.id, f);
-        return next;
+        const updatedAt = new Date().toISOString();
+        return putBack(prev, back).map((f) => {
+          if (before.has(f)) return f;
+          const next = { ...f, updatedAt };
+          dirtyFindings.current.set(f.id, next);
+          return next;
+        });
       });
       touchProject();
     },
@@ -315,6 +349,7 @@ export function useWorkspace(projectId: string) {
         sayFailed("Could not delete", err);
         return;
       }
+      base.current.findings = base.current.findings.filter((f) => !gone.has(f.id));
       setFindings((prev) => prev.filter((f) => !gone.has(f.id)));
       // The deleted IDs may already be with the client: no new finding gets one.
       touchProject({ lastNumber: nextNumber(taken, project?.lastNumber) - 1 });
@@ -345,13 +380,14 @@ export function useWorkspace(projectId: string) {
   const reorder = useCallback(
     (orderedIds: string[]) => {
       setFindings((prev) => {
+        const updatedAt = new Date().toISOString();
         const byId = new Map(prev.map((f) => [f.id, f]));
         return orderedIds
           .map((id, order) => {
             const f = byId.get(id);
             if (!f) return null;
             if (f.order === order) return f;
-            const next = { ...f, order };
+            const next = { ...f, order, updatedAt };
             dirtyFindings.current.set(id, next);
             return next;
           })

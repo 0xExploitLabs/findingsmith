@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createFinding, createProject, newId } from "../src/domain/factories";
 import type { Finding, Project } from "../src/domain/types";
+import { withSection } from "../src/markdown/sections";
 import { openStore, type Store } from "./store";
 
 let home: string;
@@ -183,6 +184,102 @@ describe("edits", () => {
       onlyNewer: true,
     });
     expect(await titlesOf(project.id)).toEqual(["Newest", "Typed"]);
+  });
+});
+
+describe("an edit of a finding that changed since the tab read it", () => {
+  const later = (f: Finding, seconds: number) =>
+    new Date(Date.parse(f.updatedAt) + seconds * 1000).toISOString();
+
+  async function shared() {
+    const { project, findings } = await projectWith("One");
+    const read = findings[0] as Finding;
+    const save = (edit: Partial<Finding>, base: Finding | null = read, onlyNewer = false) =>
+      store.saveEdits({
+        projectId: project.id,
+        project: null,
+        findings: [{ ...read, updatedAt: later(read, 1), ...edit }],
+        base: { project: null, findings: base ? [base] : [] },
+        onlyNewer,
+      });
+    const write = async (title: string, text: string, revision?: string) => {
+      const answer = await store.writeSection({
+        projectId: project.id,
+        ref: "F-001",
+        title,
+        text,
+        revision,
+      });
+      if (answer.kind !== "written") throw new Error(answer.kind);
+      return answer;
+    };
+    const now = async () => (await store.listFindings(project.id)).findings[0] as Finding;
+    return { project, read, save, write, now };
+  }
+  const typed = (f: Finding, text: string) => withSection(f.body, "Description", text);
+
+  it("keeps both, whichever is stored first, and tells the tab", async () => {
+    const { read, save, write, now } = await shared();
+    await write("Impact", "The agent's.");
+    const saved = await save({ body: typed(read, "Typed."), title: "Renamed" });
+    expect(saved).toEqual({ kept: true, changed: true });
+    await write("Remediation", "The agent's too.");
+    const { body, title } = await now();
+    expect(title).toBe("Renamed");
+    for (const text of ["Typed.", "The agent's.", "The agent's too."]) expect(body).toContain(text);
+  });
+
+  it("keeps both over several saves the tab makes before it reads again", async () => {
+    const { read, save, write, now } = await shared();
+    const first = { ...read, updatedAt: later(read, 1), body: typed(read, "Ty") };
+    await save(first);
+    await write("Impact", "The agent's.");
+    const second = { ...read, updatedAt: later(read, 2), body: typed(read, "Typed") };
+    await save(second, first);
+    await save({ ...read, updatedAt: later(read, 3), body: typed(read, "Typed on.") }, second);
+    expect((await now()).body).toContain("Typed on.");
+    expect((await now()).body).toContain("The agent's.");
+  });
+
+  it("joins an edit that was cut off, though the agent wrote later", async () => {
+    const { read, save, write, now } = await shared();
+    await write("Impact", "The agent's.");
+    await write("Description", "The agent's too.");
+    expect((await now()).updatedAt > later(read, -1)).toBe(true);
+    const cutOff = { body: typed(read, "Cut off."), updatedAt: later(read, 0.001) };
+    await save(cutOff, read, true);
+    const { body } = await now();
+    expect(body).toContain("The agent's.");
+    // The same section: the tester's stands.
+    expect(body).toContain("Cut off.");
+    expect(body).not.toContain("The agent's too.");
+  });
+
+  it("is not made twice: an agent may have replaced its text since, knowing it", async () => {
+    const { read, save, write, now } = await shared();
+    const edit = { body: typed(read, "Typed."), updatedAt: later(read, 0.001) };
+    await save(edit);
+    const { revision } = await write("Impact", "x");
+    await write("Description", "Agreed.", revision);
+    await save(edit, read, true);
+    expect((await now()).body).toContain("Agreed.");
+  });
+
+  it("keeps what an agent will change of the project too", async () => {
+    const { project } = await shared();
+    const change = (edit: Partial<Project>) =>
+      store.saveEdits({
+        projectId: project.id,
+        project: { ...project, ...edit },
+        findings: [],
+        base: { project, findings: [] },
+      });
+    await change({ client: "Northwind", body: withSection(project.body, "Scope", "One host.") });
+    await change({ version: "1.1", body: withSection(project.body, "Methodology", "By hand.") });
+    const stored = await store.getProject(project.id);
+    expect(stored).toMatchObject({ client: "Northwind", version: "1.1" });
+    expect(stored?.body).toContain("One host.");
+    expect(stored?.body).toContain("By hand.");
   });
 });
 

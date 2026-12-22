@@ -28,6 +28,17 @@ export interface Place {
 export interface Edits {
   project?: Project | null;
   findings?: Finding[];
+  /**
+   * The same records as the edit started from: as this tab last read or saved
+   * them. They tell what was changed here from what an agent wrote meanwhile.
+   */
+  base?: EditBase;
+}
+
+export interface EditBase {
+  project: Project | null;
+  /** Those that were stored already. */
+  findings: Finding[];
 }
 
 /**
@@ -66,7 +77,7 @@ export interface Storage {
   deleteLibraryEntry(id: string): Promise<void>;
 
   /** Keeps edits about to be written; `clearPending` takes what it returns once they have landed. */
-  stashPending(projects: Project[], findings: Finding[]): Pending;
+  stashPending(projects: Project[], findings: Finding[], base?: EditBase): Pending;
   clearPending(landed: Pending): void;
   /** Writes what a tab that has since closed was cut off from writing. */
   finishPending(): Promise<void>;

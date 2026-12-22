@@ -1,5 +1,6 @@
 import type { Asset, Finding, Project } from "../domain/types";
 import type { CustomEntry } from "./myLibrary";
+import type { EditBase } from "./storage";
 
 /*
  * What the local server (server/) answers, to the app in a tab and to
@@ -76,7 +77,7 @@ export interface AddedFinding {
 export type SectionAnswer =
   | ({ kind: "written" } & AddedFinding)
   /** It holds `text`, and the agent did not say that it knows the finding as it is now. */
-  | { kind: "taken"; text: string; revision: string }
+  | ({ kind: "taken"; text: string } & AddedFinding)
   | { kind: "noFinding" }
   | { kind: "noProject" };
 
@@ -90,7 +91,9 @@ export interface LocalApi {
     projectId: string;
     project: Project | null;
     findings: Finding[];
-    /** Leaves out records that were deleted, or stored later than these. */
+    /** What the edit started from: what was written elsewhere since is merged with it. */
+    base?: EditBase;
+    /** Leaves out records that were deleted, or that a person has edited later than these. */
     onlyNewer?: boolean;
   }): { kept: boolean };
   renameProject(ask: { projectId: string; name: string }): { kept: boolean };
