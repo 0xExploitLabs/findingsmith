@@ -14,7 +14,9 @@
 ## Publishing
 
 - The release workflow publishes after release-please has created the release. It uses npm trusted publishing, so no npm token is stored.
+- The package is built from the release's own commit, also when something else was merged since.
 - It publishes the file that was tried on the three systems. Only the last job has `id-token: write`, and that job runs nothing but npm.
+- That job runs in the GitHub environment `npm`, which allows only the branch `main`. npm accepts no other, so a branch with a changed workflow cannot publish.
 - Only actions owned by GitHub or verified are allowed in the organisation. These are `actions/*` and `googleapis/release-please-action`.
 - A failed publish can be run again without a new release.
 
@@ -56,19 +58,20 @@ Then check it:
 ### 2. Add the trusted publisher
 
 On npmjs.com open the package, then **Settings**, **Trusted Publisher**, **GitHub Actions**. npm does not check the values, and capitals count.
+The environment is the one named `npm` in the GitHub repository, under **Settings**, **Environments**. It allows only the branch `main`, so a workflow on another branch cannot publish. Check that it is there and has that rule before you go on.
 
 | Field                | Value                                         |
 | -------------------- | --------------------------------------------- |
 | Organization or user | `0xExploitLabs`                               |
 | Repository           | `findingsmith`                                |
 | Workflow filename    | `release.yml`                                 |
-| Environment name     | Leave it empty                                |
+| Environment name     | `npm`                                         |
 | Allowed actions      | Allow `npm publish`. Leave `npm dist-tag` off |
 
 The same from a terminal, with npm 11.15 or later:
 
 ```sh
-npm trust github @0xexploitlabs/findingsmith --file release.yml --repo 0xExploitLabs/findingsmith --allow-publish
+npm trust github @0xexploitlabs/findingsmith --file release.yml --repo 0xExploitLabs/findingsmith --env npm --allow-publish
 ```
 
 ### 3. Merge the release pull request

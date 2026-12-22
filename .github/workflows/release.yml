@@ -34,6 +34,7 @@ jobs:
       issues: write
     outputs:
       released: ${{ steps.release.outputs.release_created }}
+      sha: ${{ steps.release.outputs.sha }}
     steps:
       # The pull request is opened with GITHUB_TOKEN, so GitHub holds its CI
       # runs until a maintainer presses "Approve workflows to run" on it.
@@ -47,12 +48,17 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/package.yml
+    with:
+      # The release's own commit: this run may be of a later one.
+      ref: ${{ needs.release-please.outputs.sha }}
 
-  # npm trusts this file by its name, release.yml, and this job's id-token: no
-  # npm token is stored. It runs nothing but npm, on the file that was tried.
+  # npm trusts this file by its name, release.yml, the environment, which only
+  # main may use, and this job's id-token: no npm token is stored. It runs
+  # nothing but npm, on the file that was tried.
   publish:
     name: Publish to npm
     needs: package
+    environment: npm
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
