@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { createProject } from "../src/domain/factories";
 import { splitSections } from "../src/markdown/sections";
-import { draftFinding, draftProject, projectInput } from "./draft";
+import { draftFinding, draftProject, draftSection, findingInput, projectInput } from "./draft";
 
-const base = { title: "SQL injection in search", severity: "High" as const };
 const sections = (body = "") =>
   Object.fromEntries(splitSections(body).map((s) => [s.title, s.markdown]));
 
@@ -40,47 +40,27 @@ describe("a date from an agent", () => {
   });
 });
 
-describe("a finding an agent writes", () => {
-  it("has its text in the sections a finding starts with, and more after them", () => {
-    const draft = draftFinding({
-      ...base,
-      description: "It breaks.",
-      steps_to_reproduce: "1. Send `'`.",
-      remediation: "Bind it.",
-      other_sections: [{ heading: "## Proof of concept", text: "```http\nGET /\n```" }],
-    });
-    expect(sections(draft.body)).toEqual({
-      Description: "It breaks.",
-      "Steps to reproduce": "1. Send `'`.",
-      Remediation: "Bind it.",
-      "Proof of concept": "```http\nGET /\n```",
-    });
-  });
-
-  it("is refused when a code block left open would swallow the sections after it", () => {
-    expect(() => draftFinding({ ...base, description: "```\nGET /", impact: "Bad." })).toThrow(
-      "description has a code block that is not closed",
-    );
-    expect(() =>
-      draftFinding({ ...base, other_sections: [{ heading: "Notes", text: "~~~\nx" }] }),
-    ).toThrow("Notes has a code block that is not closed");
-  });
+describe("a finding an agent adds", () => {
+  const base = { title: "SQL injection in search", rating: "High" };
 
   it("is scored by its vector, and refused with the parser's words when it is not one", () => {
-    const vector = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
-    expect(draftFinding({ title: "x", cvss: ` ${vector} ` }).cvss).toBe(vector);
-    expect(() => draftFinding({ title: "x", cvss: "CVSS:3.1/AV:N" })).toThrow(
+    const rating = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
+    expect(draftFinding({ title: "x", rating: ` ${rating} ` }).cvss).toBe(rating);
+    expect(() => draftFinding({ title: "x", rating: "CVSS:3.1/AV:N" })).toThrow(
       "Missing AC, PR, UI, S, C, I, A.",
     );
-    expect(() => draftFinding({ title: "x", cvss: "High" })).toThrow("must start with");
+    expect(() => draftFinding({ title: "x", rating: "Severe" })).toThrow(
+      "neither a severity (Critical, High, Medium, Low, Info) nor a CVSS vector",
+    );
   });
 
-  it("without a vector takes the severity given, and needs one of the two", () => {
-    expect(draftFinding(base)).toMatchObject({
-      cvss: "",
-      manualSeverity: "High",
-    });
-    expect(() => draftFinding({ title: "x" })).toThrow("Give cvss, or severity");
+  it("takes a severity by its name", () => {
+    expect(draftFinding(base)).toMatchObject({ cvss: "", manualSeverity: "High" });
+    expect(draftFinding({ ...base, rating: "critical" }).manualSeverity).toBe("Critical");
+  });
+
+  it("is told by the schema itself that a rating is needed", () => {
+    expect(z.toJSONSchema(findingInput).required).toEqual(["project_id", "title", "rating"]);
   });
 
   it("shows the weakness and the CVE it was given", () => {
@@ -98,5 +78,35 @@ describe("a finding an agent writes", () => {
       "https://a.test/",
       "db:5432 x",
     ]);
+  });
+});
+
+describe("a section an agent writes", () => {
+  it("is named as the editor reads its heading", () => {
+    for (const section of ["Steps to reproduce", "## Steps to reproduce", "Steps_to_reproduce"]) {
+      expect(draftSection({ section, text: "1. Go." }).title).toBe("Steps to reproduce");
+    }
+    expect(draftSection({ section: "The `admin` **panel** ##", text: "x" }).title).toBe(
+      "The admin panel",
+    );
+    expect(() => draftSection({ section: "##", text: "x" })).toThrow("needs the heading's text");
+  });
+
+  it("does not repeat its heading", () => {
+    expect(draftSection({ section: "Impact", text: "## impact\n\nBad." }).text).toBe("Bad.");
+    expect(() => draftSection({ section: "Impact", text: "## Impact" })).toThrow(
+      "only the section's heading",
+    );
+  });
+
+  it("is refused when it would not stay one section", () => {
+    expect(() => draftSection({ section: "Impact", text: "```\nGET /" })).toThrow(
+      "text has a code block that is not closed",
+    );
+    expect(() => draftSection({ section: "Impact", text: "Bad.\n\n## More\n\nx" })).toThrow(
+      'text has the heading "## More"',
+    );
+    const code = "```md\n## In code\n```\n\n### Smaller";
+    expect(draftSection({ section: "Impact", text: code }).text).toBe(code);
   });
 });

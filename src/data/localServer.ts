@@ -1,4 +1,11 @@
-import { type Answer, type Ask, type LocalCall, type LocalEvent, TAB_HEADER } from "./localApi";
+import {
+  type Answer,
+  type Ask,
+  type LocalCall,
+  type LocalEvent,
+  type PresentAgent,
+  TAB_HEADER,
+} from "./localApi";
 import { OutOfReach } from "./storage";
 
 /*
@@ -197,10 +204,36 @@ export function onAnyWritten(then: () => void): () => void {
   return () => listWatchers.delete(then);
 }
 
+/** What a tab hears of the agents: those that are there, then what each does, until it leaves. */
+export type AgentEvent =
+  { kind: "here"; agents: PresentAgent[] } | Extract<LocalEvent, { kind: "step" | "left" }>;
+
+const agentWatchers = new Set<(event: AgentEvent) => void>();
+
+export function onAgents(then: (event: AgentEvent) => void): () => void {
+  agentWatchers.add(then);
+  return () => agentWatchers.delete(then);
+}
+
+const tellOfAgents = (event: AgentEvent) => {
+  for (const then of agentWatchers) then(event);
+};
+
+/** Who came or left while this tab did not listen. */
+async function findAgents(): Promise<void> {
+  const { agents } = await read("listAgents", {});
+  tellOfAgents({ kind: "here", agents });
+}
+
 let version: string | undefined;
 
 function hear(event: LocalEvent): void {
+  if (event.kind === "step" || event.kind === "left") {
+    tellOfAgents(event);
+    return;
+  }
   if (event.kind === "connected") {
+    void findAgents();
     version ??= event.version;
     if (event.version !== version) setState({ outdated: true });
     tryNow();
@@ -226,6 +259,8 @@ export function listen(): void {
     if (e.key === SECRET) tryNow();
   });
   document.addEventListener("visibilitychange", () => tryNow());
+  // Another tab may have the stream already, and nothing to pass on for a while.
+  void findAgents();
 
   const follow = async () => {
     const response = await send("/api/events?as=tab");

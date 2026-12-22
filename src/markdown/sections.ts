@@ -77,6 +77,25 @@ export function headingLines(markdown: string): HeadingLine[] {
 }
 
 /**
+ * Where the text under the `##` heading `title` starts and ends, without the
+ * blank lines around it. Null when there is no such heading, or nothing under it.
+ */
+export function sectionSpan(markdown: string, title: string): { from: number; to: number } | null {
+  const heads = headingLines(markdown);
+  const at = heads.findIndex((h) => h.title.toLowerCase() === title.toLowerCase());
+  const head = heads[at];
+  if (!head) return null;
+  const lines = markdown.split("\n");
+  const offsetOf = (line: number) =>
+    lines.slice(0, line).reduce((sum, text) => sum + text.length + 1, 0);
+  const start = offsetOf(head.line + 1);
+  const under = markdown.slice(start, offsetOf(heads[at + 1]?.line ?? lines.length));
+  if (!under.trim()) return null;
+  const from = start + under.length - under.trimStart().length;
+  return { from, to: from + under.trim().length };
+}
+
+/**
  * The document with `text` as the section under the `##` heading `title`: in
  * place of what the section held, or in a new section at the end.
  */

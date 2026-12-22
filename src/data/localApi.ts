@@ -8,7 +8,8 @@ import type { CustomEntry } from "./myLibrary";
  * addresses stand apart:
  *
  * - `GET /api/events` keeps an open stream of `LocalEvent`s, a line of JSON
- *   each, and tells the server that a tab or an agent is there.
+ *   each, and tells the server that a tab (`?as=tab`) or an agent
+ *   (`?as=agent&id=`) is there.
  * - `POST /api/session` gives the secret for a one-time code.
  * - `GET /api/hello` proves that the server knows the secret, without either
  *   side sending it.
@@ -20,17 +21,48 @@ export const LOCAL_MARK = "data-local";
 /** Names the tab a write comes from, so that tab is not told of its own write. */
 export const TAB_HEADER = "x-findingsmith-tab";
 
+/** Names the agent a call comes from: an `Agent` as JSON, percent-encoded. */
+export const AGENT_HEADER = "x-findingsmith-agent";
+
 /** An image as a project file holds it: its bytes as a data URL. */
 export interface StoredAsset extends Omit<Asset, "blob"> {
   data: string;
 }
 
+/** An AI agent, for as long as its `findingsmith mcp` runs. */
+export interface Agent {
+  id: string;
+  /** What its program calls itself, made fit to show: "Claude Code". */
+  name: string;
+}
+
+/** One thing an agent did to a report, in words the app can show without reading the report. */
+export type AgentStep = {
+  projectId: string;
+  /** The report's name. */
+  project: string;
+} & (
+  | { kind: "project" }
+  | { kind: "finding"; findingId: string; ref: string }
+  | {
+      kind: "section";
+      findingId: string;
+      ref: string;
+      /** The section's heading. */
+      title: string;
+      /** How many characters were written. */
+      length: number;
+    }
+);
+
+/** An agent that is there, and the last thing it did. */
+export interface PresentAgent extends Agent {
+  last: AgentStep;
+}
+
 /** What an agent says of a new finding. The rest is the server's: its number, its place, its dates. */
 export type FindingDraft = Partial<
-  Pick<
-    Finding,
-    "title" | "cvss" | "manualSeverity" | "cwe" | "cve" | "assets" | "properties" | "body"
-  >
+  Pick<Finding, "title" | "cvss" | "manualSeverity" | "cwe" | "cve" | "assets" | "properties">
 >;
 
 export interface AddedFinding {
@@ -39,6 +71,14 @@ export interface AddedFinding {
   revision: string;
   project: Pick<Project, "name" | "idPrefix">;
 }
+
+/** What became of a section an agent wrote. */
+export type SectionAnswer =
+  | ({ kind: "written" } & AddedFinding)
+  /** It holds `text`, and the agent did not say that it knows the finding as it is now. */
+  | { kind: "taken"; text: string; revision: string }
+  | { kind: "noFinding" }
+  | { kind: "noProject" };
 
 export interface LocalApi {
   /** `unreadable` names files that were left as they are because they could not be read. */
@@ -71,6 +111,20 @@ export interface LocalApi {
   addFinding(ask: { projectId: string; id: string; draft: FindingDraft }): {
     added: AddedFinding | null;
   };
+  /**
+   * Writes the text under one heading of a finding, named by its ID as the
+   * report prints it. Text that is there already is replaced only when
+   * `revision` is the finding's own.
+   */
+  writeSection(ask: {
+    projectId: string;
+    ref: string;
+    title: string;
+    text: string;
+    revision?: string;
+  }): SectionAnswer;
+  /** The agents that are there and have done something, and the last thing each did. */
+  listAgents(ask: object): { agents: PresentAgent[] };
   /** A one-time code for opening a tab; none when `unlessOpen` and a tab is open, or on its way. */
   newTab(ask: { unlessOpen: boolean }): { code: string | null };
   /** Answers when the server is there and the secret is right. */
@@ -87,4 +141,8 @@ export type LocalEvent =
   /** The first line of every stream. */
   | { kind: "connected"; version: string }
   /** Something was written to a project, or it was deleted. `by` is the tab that did, null for an agent. */
-  | { kind: "written"; projectId: string; by: string | null };
+  | { kind: "written"; projectId: string; by: string | null }
+  /** An agent did something. Told just before the "written" that brings it. */
+  | { kind: "step"; agent: Agent; step: AgentStep }
+  /** An agent's session ended. */
+  | { kind: "left"; agentId: string };

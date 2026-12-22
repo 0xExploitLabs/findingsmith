@@ -7,7 +7,13 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { z } from "zod";
-import type { Answer, Ask, LocalCall } from "../src/data/localApi";
+import {
+  AGENT_HEADER,
+  type Agent as AiAgent,
+  type Answer,
+  type Ask,
+  type LocalCall,
+} from "../src/data/localApi";
 import { isCode, makeFolder, readRecord, Unreadable, writeWhole } from "./files";
 import { proofOf, same } from "./secret";
 
@@ -85,15 +91,20 @@ async function readAll(res: IncomingMessage): Promise<unknown> {
   return JSON.parse(text);
 }
 
-/** One call to the server. Throws `NotRunning` when it is gone, and an error with its words when it refuses. */
+/** One call to the server, in the name of `agent` when one makes it. Throws `NotRunning` when it is gone, and an error with its words when it refuses. */
 export async function callServer<K extends LocalCall>(
   { port, secret }: ServerFile,
   name: K,
   body: Ask<K>,
+  agent?: AiAgent,
 ): Promise<Answer<K>> {
   const res = await ask(port, `/api/${name}`, {
     method: "POST",
-    headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+    headers: {
+      authorization: `Bearer ${secret}`,
+      "content-type": "application/json",
+      ...(agent && { [AGENT_HEADER]: encodeURIComponent(JSON.stringify(agent)) }),
+    },
     body: JSON.stringify(body),
   });
   const answer = await readAll(res);
@@ -108,8 +119,8 @@ export async function callServer<K extends LocalCall>(
 }
 
 /** Tells the server that an agent is there, for as long as the connection is open. Returns what ends it. */
-export async function stayPresent({ port, secret }: ServerFile): Promise<() => void> {
-  const res = await ask(port, "/api/events?as=agent", {
+export async function stayPresent({ port, secret }: ServerFile, id: string): Promise<() => void> {
+  const res = await ask(port, `/api/events?as=agent&id=${id}`, {
     headers: { authorization: `Bearer ${secret}` },
   });
   res.on("error", () => {});

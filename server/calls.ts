@@ -1,5 +1,14 @@
 import { z } from "zod";
-import type { Answer, Ask, LocalCall } from "../src/data/localApi";
+import type {
+  AddedFinding,
+  Agent,
+  AgentStep,
+  Answer,
+  Ask,
+  LocalCall,
+  PresentAgent,
+} from "../src/data/localApi";
+import { findingRef } from "../src/domain/numbering";
 import { PROPERTIES, SEVERITIES } from "../src/domain/types";
 import * as records from "./records";
 import type { Store } from "./store";
@@ -8,12 +17,14 @@ export const MB = 1024 * 1024;
 /** The size limits of a request's body: one record or a few, an image, a whole project with its images. */
 export const LIMIT = { records: 16 * MB, image: 64 * MB, project: 256 * MB };
 
+/** Who makes a call: a tab, by the ID it gives itself, an agent, or neither. */
+export type Caller = { kind: "tab"; id: string } | { kind: "agent"; agent: Agent } | null;
+
 interface Handler<K extends LocalCall> {
   ask: z.ZodType<Ask<K>>;
   /** The most bytes the request may have. `LIMIT.records` when it is not given. */
   limit?: number;
-  /** `by` is the tab that asks; null for an agent. */
-  run(ask: Ask<K>, by: string | null): Promise<Answer<K>>;
+  run(ask: Ask<K>, by: Caller): Promise<Answer<K>>;
 }
 
 export type Calls = { [K in LocalCall]: Handler<K> };
@@ -21,11 +32,22 @@ export type Calls = { [K in LocalCall]: Handler<K> };
 /** What the calls need of the server they are made to. */
 export interface Host {
   /** Tells every tab and agent there. */
-  written(projectId: string, by: string | null): void;
+  written(projectId: string, by: Caller): void;
+  /** Tells what an agent did, before the `written` of it. Nothing to tell when the caller is not one. */
+  step(by: Caller, step: AgentStep): void;
+  agents(): PresentAgent[];
   /** A one-time code for a new tab; null when `unlessOpen` and one is open or on its way. */
   newCode(unlessOpen: boolean): string | null;
   stop(): void;
 }
+
+/** Where an agent's step on a finding was. */
+const placeOf = ({ finding, project }: AddedFinding) => ({
+  projectId: finding.projectId,
+  project: project.name,
+  findingId: finding.id,
+  ref: findingRef(project.idPrefix, finding.number),
+});
 
 /** What each call of `LocalApi` takes, and what it does. Who may call is http.ts's to decide. */
 export function createCalls(store: Store, server: Host): Calls {
@@ -41,6 +63,7 @@ export function createCalls(store: Store, server: Host): Calls {
       ask: z.object({ project: records.project }),
       run: async ({ project }, by) => {
         await store.putProject(project);
+        server.step(by, { kind: "project", projectId: project.id, project: project.name });
         server.written(project.id, by);
         return {};
       },
@@ -137,15 +160,41 @@ export function createCalls(store: Store, server: Host): Calls {
           cve: z.string().optional(),
           assets: z.array(z.string()).optional(),
           properties: z.array(z.enum(PROPERTIES)).optional(),
-          body: z.string().optional(),
         }),
       }),
       run: async ({ projectId, id, draft }, by) => {
         const added = await store.addFinding(projectId, id, draft);
-        if (added) server.written(projectId, by);
+        if (added) {
+          server.step(by, { kind: "finding", ...placeOf(added) });
+          server.written(projectId, by);
+        }
         return { added };
       },
     },
+    writeSection: {
+      ask: z.object({
+        projectId: records.id,
+        ref: z.string(),
+        title: z.string(),
+        text: z.string(),
+        revision: z.string().optional(),
+      }),
+      run: async (section, by) => {
+        const answer = await store.writeSection(section);
+        if (answer.kind === "written") {
+          const { title, text } = section;
+          server.step(by, {
+            kind: "section",
+            ...placeOf(answer),
+            title,
+            length: text.trim().length,
+          });
+          server.written(section.projectId, by);
+        }
+        return answer;
+      },
+    },
+    listAgents: { ask: nothing, run: async () => ({ agents: server.agents() }) },
     newTab: {
       ask: z.object({ unlessOpen: z.boolean() }),
       run: async ({ unlessOpen }) => ({ code: server.newCode(unlessOpen) }),

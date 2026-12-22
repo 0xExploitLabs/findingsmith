@@ -1,11 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { AddedFinding, Answer, Ask, FindingDraft, StoredAsset } from "../src/data/localApi";
+import type {
+  AddedFinding,
+  Answer,
+  Ask,
+  FindingDraft,
+  SectionAnswer,
+  StoredAsset,
+} from "../src/data/localApi";
 import type { CustomEntry } from "../src/data/myLibrary";
 import { createFinding } from "../src/domain/factories";
-import { nextNumber, numberFindings, settleNumbers } from "../src/domain/numbering";
+import { findingRef, nextNumber, numberFindings, settleNumbers } from "../src/domain/numbering";
 import type { Finding, Project } from "../src/domain/types";
+import { sectionSpan, withSection } from "../src/markdown/sections";
+import { hasContent } from "../src/markdown/text";
 import {
   isMissing,
   makeFolder,
@@ -31,6 +40,12 @@ function checked(id: string): string {
 
 const newest = (a: { updatedAt: string }, b: { updatedAt: string }) =>
   b.updatedAt.localeCompare(a.updatedAt);
+
+const forAgent = ({ name, idPrefix }: Project, finding: Finding): AddedFinding => ({
+  finding,
+  revision: revisionOf(finding),
+  project: { name, idPrefix },
+});
 
 export type Store = Awaited<ReturnType<typeof openStore>>;
 
@@ -140,6 +155,13 @@ export async function openStore(home: string) {
       await rm(folder, { recursive: true, force: true }).catch(() => {});
       throw error;
     }
+  }
+
+  /** Stores what an agent wrote of a finding, and gives what it is told of it. Only in the project's turn. */
+  async function writeForAgent(project: Project, finding: Finding): Promise<AddedFinding> {
+    await write(findingFile(finding), finding);
+    await write(projectFile(project.id), { ...project, updatedAt: finding.updatedAt });
+    return forAgent(project, finding);
   }
 
   return {
@@ -277,12 +299,42 @@ export async function openStore(home: string) {
           ...draft,
           id,
         };
-        if (!already) {
-          await write(findingFile(finding), finding);
-          await write(projectFile(projectId), { ...project, updatedAt: finding.updatedAt });
+        return already ? forAgent(project, already) : writeForAgent(project, finding);
+      });
+    },
+
+    /** Text that somebody wrote is replaced only for an agent that has read the finding as it is now. */
+    async writeSection({
+      projectId,
+      ref,
+      title,
+      text,
+      revision,
+    }: Ask<"writeSection">): Promise<SectionAnswer> {
+      checked(projectId);
+      return inTurn(projectId, async () => {
+        const project = await readProject(projectId);
+        if (!project) return { kind: "noProject" };
+        const { findings } = await readFindings(projectId);
+        const finding = findings.find(
+          (f) => findingRef(project.idPrefix, f.number).toLowerCase() === ref.toLowerCase(),
+        );
+        if (!finding) return { kind: "noFinding" };
+
+        const span = sectionSpan(finding.body, title);
+        const before = span ? finding.body.slice(span.from, span.to) : "";
+        // Asked again after a lost answer: it is written already.
+        if (before === text.trim()) return { kind: "written", ...forAgent(project, finding) };
+        const now = revisionOf(finding);
+        if (hasContent(before) && revision !== now) {
+          return { kind: "taken", text: before, revision: now };
         }
-        const { name, idPrefix } = project;
-        return { finding, revision: revisionOf(finding), project: { name, idPrefix } };
+        const written = {
+          ...finding,
+          body: withSection(finding.body, title, text),
+          updatedAt: new Date().toISOString(),
+        };
+        return { kind: "written", ...(await writeForAgent(project, written)) };
       });
     },
 

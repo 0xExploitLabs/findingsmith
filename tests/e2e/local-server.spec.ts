@@ -88,7 +88,7 @@ test("two agents that write at the same time get IDs of their own", async ({ com
   const project_id = projectId(created.data);
   const answers = await Promise.all(
     Array.from({ length: 10 }, (_, i) =>
-      (i % 2 ? a : b).call("add_finding", { project_id, title: `Finding ${i}`, severity: "Low" }),
+      (i % 2 ? a : b).call("add_finding", { project_id, title: `Finding ${i}`, rating: "Low" }),
     ),
   );
   expect(new Set(answers.map((x) => (x.data as { id: string }).id)).size).toBe(10);
@@ -98,7 +98,11 @@ test("two agents that write at the same time get IDs of their own", async ({ com
 test("a tool says what is wrong in words an agent can act on", async ({ computer }) => {
   const agent = await computer.agent();
   const { tools } = await agent.client.listTools();
-  expect(tools.map((t) => t.name).sort()).toEqual(["add_finding", "create_project"]);
+  expect(tools.map((t) => t.name).sort()).toEqual([
+    "add_finding",
+    "create_project",
+    "write_section",
+  ]);
 
   const { data } = await agent.call("create_project", { name: "Shop test" });
   const project_id = projectId(data);
@@ -106,11 +110,11 @@ test("a tool says what is wrong in words an agent can act on", async ({ computer
     const { text, isError } = await agent.call("add_finding", { project_id, title: "x", ...args });
     return isError ? text : `accepted: ${text}`;
   };
-  expect(await add({ cvss: "CVSS:3.1/AV:N/AC:L" })).toBe("cvss: Missing PR, UI, S, C, I, A.");
-  expect(await add({})).toContain("Give cvss, or severity");
-  expect(await add({ severity: "Low", cwe: "SQLi" })).toContain("such as CWE-89");
+  expect(await add({ rating: "CVSS:3.1/AV:N/AC:L" })).toContain("Missing PR, UI, S, C, I, A.");
+  expect(await add({})).toContain("rating");
+  expect(await add({ rating: "Low", cwe: "SQLi" })).toContain("such as CWE-89");
   for (const id of ["../../etc", "11111111-1111-4111-8111-111111111111"]) {
-    expect(await add({ severity: "Low", project_id: id })).toContain("There is no report");
+    expect(await add({ rating: "Low", project_id: id })).toContain("There is no report");
   }
   expect(await computer.stored()).toEqual([]);
 });

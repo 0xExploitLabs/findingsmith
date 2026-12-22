@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headingLines, splitSections, withSection } from "./sections";
+import { headingLines, sectionSpan, splitSections, withSection } from "./sections";
 
 describe("splitSections", () => {
   it("splits at level-2 headings and keeps deeper headings inside", () => {
@@ -50,6 +50,26 @@ describe("headingLines", () => {
   });
   it("needs a space after the hashes and some text", () => {
     expect(headingLines("##Tight\n## \n# Title\n")).toEqual([]);
+  });
+});
+
+describe("where a section's text is", () => {
+  const doc =
+    "Intro\n\n## Description\n\n\n\n## Impact\n\n  Old.\n\n### Detail\n\nOlder.\n\n## Last\nx";
+  const textOf = (title: string) => {
+    const span = sectionSpan(doc, title);
+    return span && doc.slice(span.from, span.to);
+  };
+
+  it("is all that is under its heading, without the blank lines around it", () => {
+    expect(textOf("impact")).toBe("Old.\n\n### Detail\n\nOlder.");
+    expect(textOf("Last")).toBe("x");
+  });
+
+  it("is nowhere when there is none", () => {
+    expect(textOf("Description")).toBeNull();
+    expect(textOf("Missing")).toBeNull();
+    expect(sectionSpan("## End", "End")).toBeNull();
   });
 });
 
