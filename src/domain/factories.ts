@@ -1,10 +1,14 @@
 import { type LegacyLocation, legacyAssets } from "./legacy";
 import {
   APPROACHES,
+  CLASSIFICATIONS,
   type Finding,
   PROPERTIES,
   type Project,
   type PropertyKey,
+  SEVERITIES,
+  type SeverityOverride,
+  STATUSES,
   type VersionEntry,
 } from "./types";
 
@@ -141,27 +145,67 @@ function positiveInteger(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
 }
 
-/** Fills in any field a stored or imported record lacks with its default. */
+/*
+ * A record can come from a file that somebody else made. Whatever is in it, what
+ * is read out of it has the types the app draws: one wrong field would leave the
+ * whole page blank, every time it is opened.
+ */
+
+const text = (value: unknown, or = ""): string => (typeof value === "string" ? value : or);
+const time = (value: unknown, or: string): string =>
+  Number.isNaN(Date.parse(text(value))) ? or : text(value);
+const oneOf = <T extends string>(values: readonly T[], value: unknown, or: T): T =>
+  values.find((v) => v === value) ?? or;
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** When a person last changed a record, where the record says so. */
+const editedAt = (value: unknown) =>
+  value === undefined ? {} : { editedAt: time(value, new Date(0).toISOString()) };
+
+/** Reads a stored or imported project. A field that is missing, or is not what it should be, gets its default. */
 export function normalizeProject(raw: Partial<Project> & { id: string; name: string }): Project {
-  const project = { ...createProject(raw.name), ...raw };
+  const base = createProject(text(raw.name));
   return {
-    ...project,
-    version: typeof project.version === "string" ? project.version : "1.0",
-    history: Array.isArray(project.history) ? project.history.map(versionEntry) : [],
-    approach: APPROACHES.includes(project.approach as never) ? project.approach : "",
-    reviewedBy: typeof project.reviewedBy === "string" ? project.reviewedBy : "",
-    lastNumber: positiveInteger(project.lastNumber),
+    ...raw,
+    id: raw.id,
+    name: base.name,
+    client: text(raw.client),
+    preparedBy: text(raw.preparedBy),
+    assessors: text(raw.assessors),
+    startDate: text(raw.startDate),
+    endDate: text(raw.endDate),
+    reportDate: text(raw.reportDate, base.reportDate),
+    classification: oneOf(CLASSIFICATIONS, raw.classification, base.classification),
+    version: text(raw.version, base.version),
+    history: Array.isArray(raw.history) ? raw.history.map(versionEntry) : [],
+    approach: oneOf<Project["approach"]>(APPROACHES, raw.approach, ""),
+    reviewedBy: text(raw.reviewedBy),
+    idPrefix: text(raw.idPrefix, base.idPrefix),
+    lastNumber: positiveInteger(raw.lastNumber),
+    accent: HEX_COLOR.test(text(raw.accent)) ? text(raw.accent) : base.accent,
+    logoAssetId: text(raw.logoAssetId) || null,
+    body: text(raw.body, base.body),
+    createdAt: time(raw.createdAt, base.createdAt),
+    updatedAt: time(raw.updatedAt, base.updatedAt),
+    ...editedAt(raw.editedAt),
   };
 }
 
 function versionEntry(raw: Partial<VersionEntry>): VersionEntry {
-  const text = (v: unknown) => (typeof v === "string" ? v : "");
   return {
     version: text(raw?.version),
     date: text(raw?.date),
     author: text(raw?.author),
     description: text(raw?.description),
   };
+}
+
+function severityOverride(raw: unknown): SeverityOverride | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { severity, reason }: Partial<Record<keyof SeverityOverride, unknown>> = raw;
+  const known = SEVERITIES.find((s) => s === severity);
+  return known ? { severity: known, reason: text(reason) } : null;
 }
 
 /** A finding as storage or a project file holds it, from any version. */
@@ -196,12 +240,27 @@ export function normalizeFinding(raw: StoredFinding): Finding {
   const rest: Record<string, unknown> = { ...raw };
   const legacy = legacyAssets(rest);
   for (const key of LEGACY_KEYS) delete rest[key];
-  const base = createFinding(raw.projectId, { order: raw.order ?? 0 });
+  const base = createFinding(raw.projectId, { order: Number.isFinite(raw.order) ? raw.order : 0 });
   const stored = Array.isArray(raw.assets) ? raw.assets : [];
   const finding: Finding = {
     ...base,
-    ...(rest as Partial<Finding>),
+    ...rest,
+    id: raw.id,
+    projectId: raw.projectId,
+    order: base.order,
     number: positiveInteger(raw.number),
+    title: text(raw.title),
+    status: oneOf(STATUSES, raw.status, base.status),
+    cvss: text(raw.cvss),
+    manualSeverity: oneOf(SEVERITIES, raw.manualSeverity, base.manualSeverity),
+    override: severityOverride(raw.override),
+    cwe: text(raw.cwe),
+    cve: text(raw.cve),
+    body: text(raw.body, base.body),
+    notes: text(raw.notes),
+    createdAt: time(raw.createdAt, base.createdAt),
+    updatedAt: time(raw.updatedAt, base.updatedAt),
+    ...editedAt(raw.editedAt),
     assets: cleanAssets([...stored.filter((a): a is string => typeof a === "string"), ...legacy]),
   };
   if (Array.isArray(raw.properties)) {

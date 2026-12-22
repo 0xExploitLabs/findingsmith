@@ -89,7 +89,7 @@ const EXAMPLE = /\bapp\.example\.com\b/;
 const QUOTE_LENGTH = 90;
 /** A line as a reader would quote it: a table row without its outer pipes, cut short. */
 function quote(line: string): string {
-  const text = line.replace(/^\|\s*|\s*\|$/g, "");
+  const text = line.replace(/^\|/, "").replace(/\|$/, "").trim();
   return text.length > QUOTE_LENGTH ? `${text.slice(0, QUOTE_LENGTH - 1).trimEnd()}…` : text;
 }
 

@@ -3,7 +3,8 @@ import { requestPersistence } from "./data/db";
 import { isLocal } from "./data/localMode";
 import { LocalFrame } from "./features/local/LocalFrame";
 import { Projects } from "./features/projects/Projects";
-import { useRoute } from "./state/router";
+import { href, useRoute } from "./state/router";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { Toaster } from "./ui/toast";
 
 /** Fetches the landing page's code. It carries its motion (GSAP and Lenis): a project opens without it. */
@@ -22,17 +23,19 @@ export function App() {
   }, []);
   const screen = (
     <>
-      {route.name === "home" && !isLocal ? (
-        <Suspense fallback={null}>
-          <Home />
-        </Suspense>
-      ) : route.name === "home" || route.name === "projects" ? (
-        <Projects />
-      ) : (
-        <Suspense fallback={null}>
-          <Workspace key={route.projectId} route={route} />
-        </Suspense>
-      )}
+      <ErrorBoundary at={href(route)}>
+        {route.name === "home" && !isLocal ? (
+          <Suspense fallback={null}>
+            <Home />
+          </Suspense>
+        ) : route.name === "home" || route.name === "projects" ? (
+          <Projects />
+        ) : (
+          <Suspense fallback={null}>
+            <Workspace key={route.projectId} route={route} />
+          </Suspense>
+        )}
+      </ErrorBoundary>
       <Toaster />
     </>
   );

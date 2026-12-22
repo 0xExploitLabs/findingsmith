@@ -257,7 +257,11 @@ export async function createLocalServer({
     try {
       if (!(await isNamed)) throw new Replaced();
       if (!isOwn(req)) throw new Failure(403, "This server answers this computer only.");
-      const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
+      const address = `http://127.0.0.1:${port}${req.url}`;
+      if (!req.url?.startsWith("/") || !URL.canParse(address)) {
+        throw new Failure(400, "This is not an address here.");
+      }
+      const url = new URL(address);
       if (!url.pathname.startsWith("/api/")) {
         if (req.method !== "GET") throw new Failure(405, "Use GET.");
         // The app has one address. Another user's program can listen on what else "localhost" means.
