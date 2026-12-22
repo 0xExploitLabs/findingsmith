@@ -33,7 +33,7 @@ test("a finding from an agent appears in the open tab, and is the tester's to ed
   computer,
 }) => {
   await page.goto(await computer.newTab());
-  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
   expect(page.url()).not.toContain("code");
   await mark(page);
 
@@ -154,7 +154,7 @@ test("an edit cut off by closing the tab while the server is gone is saved by th
 
   const next = await context.newPage();
   await next.goto(await computer.newTab());
-  await expect(next.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect(next.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
   await expect
     .poll(async () => (await computer.stored()).map((f) => f.title))
     .toEqual(["Typed, then closed"]);
@@ -311,7 +311,7 @@ test("a newer version takes over from a running older one, and the open tab foll
   await writeFile(program, (await readFile(program, "utf8")).replaceAll(`"${version}"`, '"0.0.1"'));
 
   await page.goto(await computer.newTab(program));
-  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
   const before = await computer.server();
   expect(before.version).toBe("0.0.1");
 
