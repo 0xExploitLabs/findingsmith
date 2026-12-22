@@ -187,6 +187,12 @@ export async function deleteFinding(id: string): Promise<void> {
   await (await db()).delete("findings", id);
 }
 
+/** Deletes several findings at once: all of them go, or none. */
+export async function deleteFindings(ids: string[]): Promise<void> {
+  const tx = (await db()).transaction("findings", "readwrite");
+  await Promise.all([...ids.map((id) => tx.store.delete(id)), tx.done]);
+}
+
 export async function getAsset(id: string): Promise<Asset | undefined> {
   return (await db()).get("assets", id);
 }

@@ -270,42 +270,45 @@ function Panel(props: Props & { closeRef: Ref<HTMLButtonElement> }) {
 
       <Findings {...props} />
 
-      <nav aria-label="Library and export" className="shrink-0 border-t border-line py-1.5">
-        <button
-          type="button"
-          onClick={onOpenLibrary}
-          aria-keyshortcuts="Control+Alt+L"
-          className={cx(ITEM, "w-full text-ink-muted hover:bg-hover hover:text-ink")}
-        >
-          <BookOpen />
-          <span className="flex-1 text-left">Library</span>
-          <span aria-hidden="true">
-            <Kbd className="opacity-0 transition-opacity group-hover/item:opacity-100">
-              {SHORTCUTS.library.keys}
-            </Kbd>
-          </span>
-        </button>
-        <NavItem
-          href={href({ name: "project", projectId, view: "report" })}
-          current={view === "report"}
-          icon={<FileDown />}
-          end={
-            issues ? (
-              <Badge tone="warn" className="ml-auto">
-                <span className="sr-only">Checks to review: </span>
-                {issues}
-              </Badge>
-            ) : null
-          }
-        >
-          Preview and export
-        </NavItem>
-      </nav>
-
-      <div className="flex h-11 shrink-0 items-center gap-2 border-t border-line pl-4 pr-2">
-        <SaveState state={saveState} onRetry={onRetrySave} />
-        <div className="flex-1" />
-        <ThemeToggle />
+      {/* The foot is one block: where to go next, then whether the work is kept, and the theme. */}
+      <div className="shrink-0 border-t border-line py-1.5">
+        <nav aria-label="Library and export">
+          <button
+            type="button"
+            onClick={onOpenLibrary}
+            aria-keyshortcuts="Control+Alt+L"
+            className={cx(ITEM, "w-full text-ink-muted hover:bg-hover hover:text-ink")}
+          >
+            <BookOpen />
+            <span className="flex-1 text-left">Library</span>
+            <span aria-hidden="true">
+              <Kbd className="opacity-0 transition-opacity group-hover/item:opacity-100">
+                {SHORTCUTS.library.keys}
+              </Kbd>
+            </span>
+          </button>
+          <NavItem
+            href={href({ name: "project", projectId, view: "report" })}
+            current={view === "report"}
+            icon={<FileDown />}
+            end={
+              issues ? (
+                <Badge tone="warn" className="ml-auto">
+                  <span className="sr-only">Checks to review: </span>
+                  {issues}
+                </Badge>
+              ) : null
+            }
+          >
+            Preview and export
+          </NavItem>
+        </nav>
+        {/* In the rows' own columns: its icon under theirs, the toggle under the count. */}
+        <div className="flex h-row items-center gap-2 pl-4 pr-2.5">
+          <SaveState state={saveState} onRetry={onRetrySave} />
+          <div className="flex-1" />
+          <ThemeToggle />
+        </div>
       </div>
     </>
   );

@@ -3,8 +3,9 @@ import type { SaveState as State } from "../../state/useWorkspace";
 import { cx, IconButton } from "../../ui/primitives";
 import { Tooltip } from "../../ui/Tooltip";
 
+/** Where it is kept is part of the answer: there is no account and no server behind it. */
 const WORDS: Record<State, string> = {
-  saved: "Saved",
+  saved: "Saved in this browser",
   saving: "Saving",
   error: "Not saved",
 };
@@ -16,7 +17,7 @@ const ICONS: Record<State, React.ReactNode> = {
 };
 
 /**
- * Whether the project is written to this browser: "Saved", "Saving", or
+ * Whether the project is written to this browser: "Saved in this browser", "Saving", or
  * "Not saved" with a retry. `compact` is the icon alone, named by a tooltip.
  */
 export function SaveState({
@@ -45,13 +46,20 @@ export function SaveState({
       role="status"
       aria-label={compact ? WORDS[state] : undefined}
       className={cx(
-        "flex min-w-0 items-center gap-1.5 text-small [&_svg]:size-3.5 [&_svg]:shrink-0",
+        "flex min-w-0 items-center gap-2 text-small [&_svg]:size-3.5 [&_svg]:shrink-0",
         state === "error" ? "text-danger" : "text-ink-faint",
         compact && "size-control-sm justify-center",
       )}
     >
-      {ICONS[state]}
-      {compact ? null : <span className="truncate">{WORDS[state]}</span>}
+      {compact ? (
+        ICONS[state]
+      ) : (
+        <>
+          {/* As wide as the icons of the rows above, so its words start where theirs do. */}
+          <span className="flex size-4 shrink-0 items-center justify-center">{ICONS[state]}</span>
+          <span className="truncate">{WORDS[state]}</span>
+        </>
+      )}
     </span>
   );
   return (

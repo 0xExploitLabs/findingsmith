@@ -182,7 +182,7 @@ test("a failed save says so, and Retry writes it", async ({ page }) => {
   await expect(nav.getByRole("status")).toHaveText("Not saved");
   await page.evaluate(() => (window as unknown as { restorePut: () => void }).restorePut());
   await nav.getByRole("button", { name: "Retry" }).click();
-  await expect(nav.getByRole("status")).toHaveText("Saved");
+  await expect(nav.getByRole("status")).toHaveText("Saved in this browser");
   await page.reload();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Renamed project");
 });
@@ -281,7 +281,8 @@ test("the overview lists each finding by its ID, with its first affected asset a
   await page.locator("#project-nav").getByRole("link", { name: "Overview" }).click();
 
   const row = page.getByRole("row", { name: /Open redirect/ });
-  await expect(row.getByRole("cell").first()).toHaveText("F-001");
+  // After the box that selects it, the row starts with its ID.
+  await expect(row.getByRole("cell").nth(1)).toHaveText("F-001");
   await expect(row).toContainText("https://app.example.com/login +1");
   await expect(row).toContainText("Not retested");
   await row.getByRole("link", { name: "Open redirect" }).click();
@@ -299,7 +300,7 @@ test("the overview starts on the top bar's line, and what is left sits where the
     expect(box, name).not.toBeNull();
     return Math.round(box?.x ?? 0);
   };
-  // The breadcrumb's words, the title, the table's first words: one left edge.
+  // The breadcrumb's words, the title, the table's first column: one left edge.
   await expect(page.getByRole("main").getByRole("heading", { name: /^Findings/ })).toBeVisible();
   const crumb = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link");
   const edge = (await left("breadcrumb", crumb)) + 4;
@@ -307,8 +308,9 @@ test("the overview starts on the top bar's line, and what is left sits where the
   expect(
     await left("findings", page.getByRole("main").getByRole("heading", { name: /^Findings/ })),
   ).toBe(edge);
-  const id = page.getByRole("main").getByRole("cell", { name: "F-001" });
-  expect((await left("first cell", id)) + 16).toBe(edge);
+  // The table's first column is the box that selects a row: it stands on that edge too.
+  const box = page.getByRole("main").getByRole("checkbox", { name: "Select F-001" });
+  expect(await left("first box", box)).toBe(edge);
 
   // "Before sending" is a column at the right edge, as wide as the editor's rail.
   const column = await page.getByRole("complementary", { name: /^Before sending/ }).boundingBox();
@@ -459,4 +461,125 @@ test("in manual order a finding moves with the keyboard, and keeps the focus", a
   await page.keyboard.press("Alt+ArrowUp");
   await expect.poll(order).toEqual(["F-002Second", "F-001First", "F-003Third"]);
   await expect(rows.nth(1)).toBeFocused();
+});
+
+test("the new project dialog says what is optional beside the label, and its fields keep their names and their distance", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project" }).first().click();
+  const dialog = page.getByRole("dialog");
+  const name = dialog.getByLabel("Project name", { exact: true });
+  const client = dialog.getByLabel("Client", { exact: true });
+  // The word sits beside the label and describes the field: its name stays "Client".
+  await expect(dialog.getByText("optional", { exact: true })).toBeVisible();
+  await expect(client).toHaveAccessibleDescription("optional");
+  await expect(name).toHaveAccessibleDescription("");
+  // The second field's label keeps clear of the first field.
+  const above = await name.boundingBox();
+  const label = await dialog.getByText("Client", { exact: true }).boundingBox();
+  expect((label?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(12);
+  // Left empty, it is no obstacle.
+  await name.fill("Optional client");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Optional client");
+});
+
+/** A project with five findings, F-001 to F-005, on its overview. */
+async function fiveFindings(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await newProject(page);
+  for (const title of ["One", "Two", "Three", "Four", "Five"]) await blankFinding(page, title);
+  await page.locator("#project-nav").getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByRole("main").locator("tbody tr")).toHaveCount(5);
+}
+
+const listed = (page: Page) =>
+  page
+    .getByRole("main")
+    .locator("tbody tr")
+    .evaluateAll((rows) => rows.map((row) => row.textContent?.match(/F-\d+/)?.[0]));
+
+test("several findings are ticked in the overview and deleted in one action, and one undo brings them back with their IDs", async ({
+  page,
+}) => {
+  await fiveFindings(page);
+  const main = page.getByRole("main");
+  const bar = page.getByRole("group", { name: "Selected findings" });
+  await expect(bar).toHaveCount(0);
+
+  // One tick, then shift on another: every row between them goes with it.
+  await main.getByRole("checkbox", { name: "Select F-002" }).click();
+  await expect(bar.getByRole("status")).toHaveText("1 finding selected");
+  await main.getByRole("checkbox", { name: "Select F-004" }).click({ modifiers: ["Shift"] });
+  await expect(bar.getByRole("status")).toHaveText("3 findings selected");
+  for (const id of ["F-002", "F-003", "F-004"]) {
+    await expect(main.getByRole("checkbox", { name: `Select ${id}` })).toBeChecked();
+  }
+  await expect(main.getByRole("checkbox", { name: "Select F-001" })).not.toBeChecked();
+  // A tick is not a click on the row: the overview is still the page.
+  await expect(page).toHaveURL(/overview|\/p\/[^/]+$/);
+
+  // The delete names what goes, and asks once.
+  await bar.getByRole("button", { name: "Delete" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Delete 3 findings?");
+  await expect(dialog).toContainText("F-002, F-003 and F-004 will be removed from the project.");
+  await dialog.getByRole("button", { name: "Delete 3 findings" }).click();
+
+  // The others keep their IDs, in the table and in the sidebar, and nothing stays ticked.
+  await expect.poll(() => listed(page)).toEqual(["F-001", "F-005"]);
+  await expect(page.locator('#project-nav a[href*="/f/"]')).toHaveCount(2);
+  await expect(bar).toHaveCount(0);
+  await expect(main.getByRole("checkbox", { checked: true })).toHaveCount(0);
+
+  // One undo puts all three back, each in its place and under its own ID.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => listed(page)).toEqual(["F-001", "F-002", "F-003", "F-004", "F-005"]);
+  await expect(main.getByRole("link", { name: "Three" })).toBeVisible();
+  await expect(main.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  // And they are stored again: a reload still has them.
+  await page.reload();
+  await expect(main.locator("tbody tr")).toHaveCount(5);
+  await expect.poll(() => listed(page)).toEqual(["F-001", "F-002", "F-003", "F-004", "F-005"]);
+});
+
+test("the selection works from the keyboard: Space ticks, the box in the header takes all, Escape lets go", async ({
+  page,
+}) => {
+  await fiveFindings(page);
+  const main = page.getByRole("main");
+  const bar = page.getByRole("group", { name: "Selected findings" });
+  const all = main.getByRole("checkbox", { name: "Select all findings" });
+
+  await main.getByRole("checkbox", { name: "Select F-003" }).focus();
+  await page.keyboard.press("Space");
+  await expect(bar.getByRole("status")).toHaveText("1 finding selected");
+  // Some, not all: the header's box says so.
+  expect(await all.evaluate((box: HTMLInputElement) => box.indeterminate)).toBe(true);
+
+  await all.focus();
+  await page.keyboard.press("Space");
+  await expect(bar.getByRole("status")).toHaveText("5 findings selected");
+  await expect(all).toBeChecked();
+
+  // The bar's controls are reached with Tab after the table, and Escape clears the selection.
+  await expect(bar.getByRole("button", { name: "Delete" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await expect(main.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(main.locator("tbody tr")).toHaveCount(5);
+});
+
+test("a single finding deleted from its own page can be brought back the same way", async ({
+  page,
+}) => {
+  await fiveFindings(page);
+  await page.getByRole("main").getByRole("link", { name: "Two" }).click();
+  await page.getByRole("button", { name: "Finding actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete finding" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete finding" }).click();
+  await expect.poll(() => listed(page)).toEqual(["F-001", "F-003", "F-004", "F-005"]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => listed(page)).toEqual(["F-001", "F-002", "F-003", "F-004", "F-005"]);
 });

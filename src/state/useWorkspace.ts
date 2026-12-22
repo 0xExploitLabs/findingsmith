@@ -147,12 +147,42 @@ export function useWorkspace(projectId: string) {
     [addFindings],
   );
 
-  const removeFinding = useCallback(
-    async (id: string) => {
-      dirtyFindings.current.delete(id);
-      removed.current.add(id);
-      await db.deleteFinding(id);
-      setFindings((prev) => prev.filter((f) => f.id !== id));
+  /** The findings as they are now, for what runs later than the render it was made in: an undo. */
+  const latest = useRef(findings);
+  latest.current = findings;
+
+  /** Removes findings in one go, and returns them as they were, for `restoreFindings`. */
+  const removeFindings = useCallback(
+    async (ids: string[]): Promise<Finding[]> => {
+      const gone = new Set(ids);
+      for (const id of ids) {
+        dirtyFindings.current.delete(id);
+        removed.current.add(id);
+      }
+      const taken = latest.current.filter((f) => gone.has(f.id));
+      await db.deleteFindings(ids);
+      setFindings((prev) => prev.filter((f) => !gone.has(f.id)));
+      touchProject();
+      return taken;
+    },
+    [touchProject],
+  );
+
+  /**
+   * Puts removed findings back as they were: each in its place in the list,
+   * with its ID. One whose number was given to a finding added since takes
+   * the next free number, so no two findings ever share an ID.
+   */
+  const restoreFindings = useCallback(
+    async (back: Finding[]) => {
+      // The list as it is now, not as it was when the undo was offered.
+      const now = latest.current;
+      const taken = new Set(now.map((f) => f.number));
+      let free = nextNumber([...now, ...back]);
+      const restored = back.map((f) => (taken.has(f.number) ? { ...f, number: free++ } : f));
+      for (const f of restored) removed.current.delete(f.id);
+      await db.putFindings(restored);
+      setFindings((prev) => [...prev, ...restored].sort((a, b) => a.order - b.order));
       touchProject();
     },
     [touchProject],
@@ -207,7 +237,8 @@ export function useWorkspace(projectId: string) {
     updateFinding,
     addFinding,
     addFindings,
-    removeFinding,
+    removeFindings,
+    restoreFindings,
     reorder,
     renumberFindings,
     flush,
