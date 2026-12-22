@@ -273,6 +273,32 @@ test("the comparison shows all three of its columns on a phone", async ({ page }
   );
 });
 
+/**
+ * What each picture on the page shows at this moment. It is read in one pass in
+ * the page, so no picture can change between being found and being measured.
+ * The hero's picture turns into the app itself in a frame: once that shows, its
+ * words are the ones in the frame's own document.
+ */
+function pictures(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll("main figure")]
+      .filter((figure) => figure.getClientRects().length > 0)
+      .map((figure) => {
+        const live = [...figure.querySelectorAll("iframe")].find(
+          (frame) => getComputedStyle(frame).visibility !== "hidden",
+        );
+        const shown = live ?? figure.querySelector("[inert]");
+        const words = live ? live.contentDocument?.body.textContent : shown?.textContent;
+        return {
+          name: figure.querySelector("figcaption")?.textContent ?? "",
+          live: live !== undefined,
+          words: (words ?? "").trim().length,
+          height: Math.round(shown?.getBoundingClientRect().height ?? 0),
+        };
+      }),
+  );
+}
+
 test("every picture of the app shows the app, the CVSS calculator among them", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
@@ -287,17 +313,19 @@ test("every picture of the app shows the app, the CVSS calculator among them", a
     await expect(cvss).toContainText(part);
   }
   // No frame on the page is empty: each holds text, at a height worth showing.
-  const pictures = await page.locator("main figure:visible [inert]").evaluateAll((frames) =>
-    frames.map((frame) => ({
-      words: (frame.textContent ?? "").trim().length,
-      height: Math.round(frame.getBoundingClientRect().height),
-    })),
-  );
-  expect(pictures.length).toBeGreaterThanOrEqual(6);
-  for (const picture of pictures) {
-    expect(picture.words).toBeGreaterThan(20);
-    expect(picture.height).toBeGreaterThan(80);
-  }
+  const full = async () => {
+    const all = await pictures(page);
+    expect(all.length).toBeGreaterThanOrEqual(6);
+    for (const picture of all) {
+      expect(picture.words, picture.name).toBeGreaterThan(20);
+      expect(picture.height, picture.name).toBeGreaterThan(80);
+    }
+    return all;
+  };
+  await full();
+  // The first of them becomes the app itself, playing a session: it is as full then as it was as a picture.
+  await expect(page.locator("main figure iframe")).toBeVisible();
+  expect((await full()).filter((picture) => picture.live)).toHaveLength(1);
 });
 
 test("a pixel divider meets the report's colour field without a line between them", async ({
