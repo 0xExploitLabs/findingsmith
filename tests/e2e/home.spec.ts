@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 
 /** The landing page scrolls inside its own frame, not the window. */
 const scroller = (page: Page) => page.locator("[data-scroller]");
@@ -86,14 +86,30 @@ test("the page itself loads neither the Markdown editor nor the PDF renderer, an
   // What the page loads, apart from the hero's demo, which runs the editor in a frame of its own.
   const scripts: string[] = [];
   const inDemo: string[] = [];
+  // What is still on its way. Playwright's own "networkidle" cannot say: it counts the demo
+  // frame's document against the page and never takes it off, so once the demo has started
+  // the page looks busy for good, with nothing in flight.
+  const loading = new Set<Request>();
+  let lastChange = Date.now();
+  const landed = (r: Request) => {
+    loading.delete(r);
+    lastChange = Date.now();
+  };
+  page.on("requestfinished", landed);
+  page.on("requestfailed", landed);
   page.on("request", (r) => {
+    loading.add(r);
+    lastChange = Date.now();
     if (r.resourceType() !== "script") return;
     (r.frame() === page.mainFrame() ? scripts : inDemo).push(new URL(r.url()).pathname);
   });
+  /** Nothing is loading, and nothing has started or ended for half a second. */
+  const quiet = () =>
+    expect.poll(() => loading.size === 0 && Date.now() - lastChange > 500).toBe(true);
   await page.goto("/");
   // The whole landing page, its tour included, read to the end.
   await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
-  await page.waitForLoadState("networkidle");
+  await quiet();
   const landing = new Set(scripts);
   expect([...landing].filter((s) => /Workspace|render/.test(s))).toEqual([]);
   // The demo never loads the PDF renderer either.
@@ -110,7 +126,7 @@ test("the page itself loads neither the Markdown editor nor the PDF renderer, an
   scripts.length = 0;
   await page.reload();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Load test");
-  await page.waitForLoadState("networkidle");
+  await quiet();
   expect(scripts.filter((s) => /Home|Tour|ScrollTrigger|smoothScroll/.test(s))).toEqual([]);
 });
 
