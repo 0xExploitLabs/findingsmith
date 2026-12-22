@@ -183,7 +183,9 @@ export function isOlder(a: string, b: string): boolean {
 export async function findServer(home: string): Promise<ServerFile | undefined> {
   const file = await readServerFile(home);
   const version = file && (await versionRunning(file));
-  return version ? { ...file, version } : undefined;
+  if (!version) return undefined;
+  // Read again: one that was starting answers once it has written the file, and has a new secret.
+  return { ...file, ...(await readServerFile(home)), version };
 }
 
 /** Stops a server, and resolves once it is gone. False when none was running. */
