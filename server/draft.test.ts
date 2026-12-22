@@ -92,6 +92,10 @@ describe("a section an agent writes", () => {
     expect(() => draftSection({ section: "##", text: "x" })).toThrow("needs the heading's text");
   });
 
+  it("keeps the underscores that the tester's heading has", () => {
+    expect(draftSection({ section: "user_id leak", text: "x" }).title).toBe("user_id leak");
+  });
+
   it("does not repeat its heading", () => {
     expect(draftSection({ section: "Impact", text: "## impact\n\nBad." }).text).toBe("Bad.");
     expect(() => draftSection({ section: "Impact", text: "## Impact" })).toThrow(
@@ -104,9 +108,52 @@ describe("a section an agent writes", () => {
       "text has a code block that is not closed",
     );
     expect(() => draftSection({ section: "Impact", text: "Bad.\n\n## More\n\nx" })).toThrow(
-      'text has the heading "## More"',
+      'text has the heading "More"',
     );
+    for (const [text, heading] of [
+      ["Admin panel\n---\nfoo", "Admin panel"],
+      ["ok\n\n##\tRemediation\n\nNothing to fix", "Remediation"],
+      ["ok\r\n\r\n## Remediation\r\n\r\nNothing to fix", "Remediation"],
+      ["ok\r\r## Remediation\r\rNothing to fix", "Remediation"],
+      ["## End\n\nx", "End"],
+    ] as const) {
+      expect(() => draftSection({ section: "Impact", text })).toThrow(
+        `text has the heading "${heading}"`,
+      );
+    }
+    for (const text of ["x\r\n\r\n```http\r\nGET /", "x\n\n## End\n\n```\nGET /"]) {
+      expect(() => draftSection({ section: "Impact", text })).toThrow(/heading|not closed/);
+    }
     const code = "```md\n## In code\n```\n\n### Smaller";
     expect(draftSection({ section: "Impact", text: code }).text).toBe(code);
+  });
+
+  it.each([
+    "The folder holds this file:\n\n<?php system($_GET['c']);",
+    "The payload was\n\n<script>alert(1)\n\nmore",
+    "<pre>\nroot:x:0",
+    "The page says\n\n<!-- TODO remove admin\n\nmore",
+    "<![CDATA[ foo",
+    "The payload <img src=x onerror=alert(1)> fires.",
+    "It returns a List<String> of names.",
+  ])("is refused when the report would not print all of it: %j", (text) => {
+    expect(() => draftSection({ section: "Description", text })).toThrow("code block");
+  });
+
+  it("holds any payload in code, and line breaks", () => {
+    const text =
+      "Send `<script>alert(1)</script>`:\n\n```php\n<?php system($_GET['c']);\n```\n\n| a<br>b | c |\n| --- | --- |\n| <https://a.test> | a < b |";
+    expect(draftSection({ section: "Description", text }).text).toBe(text);
+  });
+
+  it("has one kind of line end", () => {
+    expect(draftSection({ section: "Impact", text: "a\r\n\r\nb\rc" }).text).toBe("a\n\nb\nc");
+  });
+});
+
+describe("the scope of a report", () => {
+  it("is checked like a section", () => {
+    expect(() => draftProject({ name: "x", scope: "All\n\n<?php x" })).toThrow("scope has");
+    expect(() => draftProject({ name: "x", scope: "All\n---\nx" })).toThrow("scope has");
   });
 });

@@ -1,9 +1,12 @@
+import type { Nodes } from "mdast";
+import { toString as mdToString } from "mdast-util-to-string";
 import { z } from "zod";
 import type { FindingDraft } from "../src/data/localApi";
 import { readCvss } from "../src/domain/cvss";
 import { createFinding, createProject } from "../src/domain/factories";
 import { type Project, SEVERITIES } from "../src/domain/types";
-import { headingLines, withSection } from "../src/markdown/sections";
+import { parseMarkdown } from "../src/markdown/parse";
+import { headingLines, headingText, withSection } from "../src/markdown/sections";
 
 /*
  * What an agent gives a tool, and the record it becomes. The descriptions are
@@ -35,7 +38,7 @@ export const projectInput = z.object({
   client: z.string().max(200).optional().describe("The company the report is for."),
   start_date: day("First day of testing"),
   end_date: day("Last day of testing"),
-  scope: markdown("What was tested and what was out of scope, as a list or a table."),
+  scope: markdown("What was tested and what was out of scope, as a list or a table, without HTML."),
 });
 
 const project_id = z.string().describe("The ID that create_project returned.");
@@ -89,7 +92,7 @@ export const sectionInput = z.object({
     .trim()
     .min(1)
     .describe(
-      "The section's whole text in Markdown, without its heading. Use ### for headings in it.",
+      "The section's whole text in Markdown, without its heading. Use ### for headings in it. Put every payload, tag and piece of code, such as <script> or <?php, in a fenced code block or between backticks: outside of code it is read as HTML and refused.",
     ),
   revision: z
     .string()
@@ -104,27 +107,61 @@ export type ProjectInput = z.infer<typeof projectInput>;
 export type FindingInput = Omit<z.infer<typeof findingInput>, "project_id">;
 export type SectionInput = Pick<z.infer<typeof sectionInput>, "section" | "text">;
 
+/** The sections every finding starts with. */
+const SECTIONS = new Set(headingLines(createFinding("").body).map((h) => h.title.toLowerCase()));
+
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
+/** The first HTML in a text that the report would not print as it is written. A line break is printed. */
+function htmlIn(node: Nodes): string | undefined {
+  if (node.type === "html") return /^<br\s*\/?>$/i.test(node.value) ? undefined : node.value;
+  if (!("children" in node)) return undefined;
+  for (const child of node.children) {
+    const found = htmlIn(child);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 /**
- * The text of one section, once it is sure to stay one: `field` is what the
- * agent knows it by.
+ * The text of one section, once it is sure to stay one, and to be printed as
+ * it is written: `field` is what the agent knows it by. It is read by the
+ * parser that splits the report, with a heading after it, and by the quicker
+ * scan of lines that finds a section to write in.
  */
-function sectionText(field: string, text: string): string {
-  // A heading after the text that is not found again is inside a code block the text left open.
-  const headings = headingLines(`${text}\n\n## End`);
-  if (headings.at(-1)?.title !== "End") {
+function sectionText(field: string, given: string): string {
+  const text = given.replace(/\r\n?/g, "\n").trim();
+  const document = `${text}\n\n## End`;
+  const last = document.split("\n").length - 1;
+  const tree = parseMarkdown(document);
+  const html = htmlIn(tree);
+  if (html) {
+    const [line = ""] = html.split("\n");
     throw new Error(
-      `${field} has a code block that is not closed. End it with a line of its own that has only the fence.`,
+      `${field} has ${line.slice(0, 80)} outside of code. Markdown reads that as HTML, and the report would not print it. Put payloads and code in a fenced code block, or between backticks in a sentence, and use no HTML tags.`,
     );
   }
-  const [inside] = headings.slice(0, -1);
+  const headings = [
+    ...tree.children.flatMap((node) =>
+      node.type === "heading" && node.depth === 2
+        ? [{ title: mdToString(node), line: (node.position?.start.line ?? 0) - 1 }]
+        : [],
+    ),
+    ...headingLines(document),
+  ];
+  const inside = headings.find((h) => h.line !== last);
   if (inside) {
     throw new Error(
-      `${field} has the heading "## ${inside.title}", which would start another section. Use ### for a heading inside a section, or write that section with a call of its own.`,
+      `${field} has the heading "${inside.title}", which would start another section. Use ### for a heading inside a section, leave an empty line above a line of dashes, or write that section with a call of its own.`,
     );
   }
-  return text.trim();
+  // Each of the two finds the heading after the text, unless a code block took it in.
+  if (headings.length < 2) {
+    throw new Error(
+      `${field} has a code block that is not closed. Start and end it with lines of their own that have only the fence, and the language after the first.`,
+    );
+  }
+  return text;
 }
 
 export function draftProject(input: ProjectInput): Project {
@@ -178,13 +215,10 @@ export function draftFinding({
 }
 
 export function draftSection({ section, text }: SectionInput): { title: string; text: string } {
-  // As the editor reads a heading: without its markup.
-  const title = oneLine(
-    section
-      .replace(/^[#\s]+|[#\s]+$/g, "")
-      .replace(/_/g, " ")
-      .replace(/[*`]+/g, ""),
-  );
+  const named = headingText(oneLine(section.replace(/^[#\s]+|[#\s]+$/g, "")));
+  // The name of a section is often written like that of a field: steps_to_reproduce.
+  const spelledOut = named.replace(/_/g, " ");
+  const title = SECTIONS.has(spelledOut.toLowerCase()) ? spelledOut : named;
   if (!title) throw new Error("section needs the heading's text.");
   // The heading is often sent along with the text it stands over.
   const [first] = headingLines(text);
