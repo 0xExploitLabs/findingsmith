@@ -291,7 +291,7 @@ test("the project list says which project an agent works in", async ({ page, com
   const row = (name: string) => page.getByRole("row").filter({ hasText: name });
   await expect(row("Shop test")).toContainText("Works here: Test Agent");
   await expect(row("Quiet one")).not.toContainText("Test Agent");
-  await expect(page.getByText("Everything is stored on this computer")).toBeVisible();
+  await expect(page.getByText("One project per report, stored on this computer.")).toBeVisible();
   await agent.client.close();
   await expect(row("Shop test")).not.toContainText("Test Agent");
 });
