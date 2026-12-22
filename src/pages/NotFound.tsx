@@ -12,8 +12,7 @@ export function NotFound() {
           No page here
         </h1>
         <p className="mt-5 max-w-[52ch] text-[16px] leading-relaxed text-ink-muted sm:text-[17px]">
-          There is no page at this address. Your projects are still in this browser, where{" "}
-          {APP_NAME} keeps them.
+          There is no page at this address. Your projects are still where {APP_NAME} keeps them.
         </p>
         <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
           <li>

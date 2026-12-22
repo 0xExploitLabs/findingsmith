@@ -146,7 +146,7 @@ export function Compare() {
           rows={[
             [
               APP_NAME,
-              "Your browser, with no server or account",
+              "Your browser, with no account. With an AI agent, your own computer",
               "PDF, in the app's layout with your logo and colour",
               "No. You hand over a project file",
               "MIT or Apache 2.0",
@@ -180,8 +180,10 @@ export function Compare() {
           ]}
         />
         <Text>
-          It does not write Word files, import scanner output, offer an API or let you design the
-          page layout. Its projects live in one browser, so backing them up is up to you.
+          It does not write Word files, import scanner output, offer a web API or let you design the
+          page layout. An AI agent on your computer can create reports and write findings, through a
+          Model Context Protocol (MCP) server. Projects live in one browser, or in files on your
+          computer when an agent writes them, so backing them up is up to you.
         </Text>
       </Section>
       {TOOLS.map(({ id, name, about, better, sources }) => (

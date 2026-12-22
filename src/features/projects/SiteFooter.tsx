@@ -48,8 +48,7 @@ export function SiteFooter({
             </a>
             <p className="mt-5 max-w-[40ch] text-[14.5px] leading-relaxed text-ink-muted">
               Pentest reports, written like notes. Everything is stored{" "}
-              {isLocal ? "on this computer" : "in this browser’s IndexedDB"} and never leaves this
-              device.
+              {isLocal ? "on this computer" : "in this browser’s IndexedDB"}, and we never see it.
             </p>
             <ul
               aria-label={`${ORG_NAME} elsewhere`}
@@ -117,7 +116,7 @@ export function SiteFooter({
                     <span className="[font-feature-settings:'zero']">{ORG_NAME}</span>
                   </a>
                 </li>
-                <li className="text-ink-muted">No account, no server</li>
+                <li className="text-ink-muted">No account needed</li>
                 <li className="text-ink-muted">MIT or Apache-2.0</li>
               </ul>
             </div>

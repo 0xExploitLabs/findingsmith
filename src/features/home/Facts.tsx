@@ -30,7 +30,7 @@ const PRIVACY: [ReactNode, string, string][] = [
 export function Privacy() {
   return (
     <section aria-labelledby="privacy-title" className={`${PAGE} py-24 sm:py-32`}>
-      <SectionHead id="privacy-title" title="Your client's data never leaves this browser">
+      <SectionHead id="privacy-title" title="We never see your client's data">
         The app makes no network request with report content. Read the source to check.
       </SectionHead>
       {/* Three columns ruled off from each other on the page itself: facts, not cards. */}
@@ -68,7 +68,7 @@ export function Privacy() {
 
 const COMPARISON: [string, string, string][] = [
   ["Setup", "Open the site, or any static host", "A server, a database and accounts"],
-  ["Where client data lives", "Your browser only", "The server you run or rent"],
+  ["Where client data lives", "Your own computer", "The server you run or rent"],
   [
     "Works offline",
     "Writing does. A new PDF needs a connection",

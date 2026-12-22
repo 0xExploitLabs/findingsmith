@@ -10,7 +10,7 @@ import { Lines, PAGE } from "./Section";
 /** Over how many pixels the cloud thins out, behind the app and beside it. */
 const CLOUD_TAIL = 320;
 
-const FACTS = ["No account", "Nothing leaves this browser", "Free and open source"];
+const FACTS = ["No account", "We never see your reports", "Free and open source"];
 
 /**
  * The first screen: the headline in the cloud, the two ways in, and under

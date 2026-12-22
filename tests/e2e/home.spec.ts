@@ -28,6 +28,7 @@ test("the questions a tester asks first are answered", async ({ page }) => {
     "Is it free?",
     "Where is my data?",
     "Does it work offline?",
+    "Can an AI agent write the report?",
     "Which CVSS versions?",
     "Does the PDF mention the tool?",
     "Can I use my own logo and colour?",
