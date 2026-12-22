@@ -27,6 +27,11 @@ describe("references", () => {
     expect(withReferences(text)).toContain("[![shot](asset:1) here](https://example.com)");
   });
 
+  it("in a table do not end the cell they are in", () => {
+    const text = '| a |\n| - |\n| [x][1] |\n\n[1]: https://example.com/?a|b "one | two"\n';
+    expect(withReferences(text)).toContain('| [x](https://example.com/?a%7Cb "one \\| two") |');
+  });
+
   it("leaves everything else as it was written", () => {
     for (const text of [
       "An array[0] and [brackets] and a [link](https://example.com).",

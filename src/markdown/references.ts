@@ -3,7 +3,7 @@ import { toMarkdown } from "mdast-util-to-markdown";
 import { parseMarkdown } from "./parse";
 
 /** Whether a line may define a reference: `[1]: https://…`. Most documents have none. */
-const MAY_DEFINE = /^[ >\t]*(?:[-*+] |\d+[.)] )?[ \t]*\[[^\]\n]+\]:/m;
+const MAY_DEFINE = /^[ >\t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?\[[^\]\n]+\]:/m;
 
 /**
  * A document with each reference written out where it is used: `[advisory][1]`
@@ -25,8 +25,11 @@ export function withReferences(markdown: string): string {
       defined.set(node.identifier, node);
     }
   });
+  // A bar would end the cell of a table it is in.
   const written = (node: Link | Image) =>
-    toMarkdown({ ...node, url: node.url.replaceAll("|", "%7C") }).trimEnd();
+    toMarkdown({ ...node, url: node.url.replaceAll("|", "%7C") })
+      .trimEnd()
+      .replaceAll("|", "\\|");
   walk(tree, (node) => {
     if (node.type !== "linkReference" && node.type !== "imageReference") return;
     const { url, title } = defined.get(node.identifier) ?? {};

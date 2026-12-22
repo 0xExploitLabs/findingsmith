@@ -43,6 +43,8 @@ export interface MdContext {
   columnWidth: number;
 }
 
+const WEB_OR_MAIL = /^(?:https?|mailto):/i;
+
 const BODY = { fontFamily: SANS, fontSize: TYPE.body, lineHeight: 1.55, color: INK };
 
 /**
@@ -184,7 +186,9 @@ function block(
         </Text>
       ) : null;
     case "definition":
-      // What a reference leads to, for a reader on paper.
+      // What a reference leads to, for a reader on paper. One that leads nowhere on the
+      // web, or is named "//", is how Markdown writes a note that is not to be printed.
+      if (!WEB_OR_MAIL.test(node.url) || node.identifier.startsWith("//")) return null;
       return (
         <Text key={key} style={{ ...BODY, marginTop: top }}>
           [{node.label ?? node.identifier}] {node.url}
@@ -327,7 +331,7 @@ function inline(node: PhrasingContent, ctx: MdContext, key: string, size: number
       );
     case "link":
       // A PDF's links open outside any browser: one to a script, a file or a network share stays text.
-      if (!/^(?:https?|mailto):/i.test(node.url)) {
+      if (!WEB_OR_MAIL.test(node.url)) {
         return [...inlines(node.children, ctx, key, size), ` (${node.url})`];
       }
       return (
