@@ -10,6 +10,8 @@ const SCROLL_KEYS = new Set([" ", "PageUp", "PageDown", "Home", "End", "ArrowUp"
 export interface SmoothScroll {
   /** Travels to an element, stopping short of the floating header as the scroller's scroll padding says. */
   scrollTo(target: HTMLElement, onArrive?: () => void): void;
+  /** Holds the page still, mid-glide too, while something covers it; then lets it go. */
+  hold(on: boolean): void;
   stop(): void;
 }
 
@@ -52,6 +54,10 @@ export function startSmoothScroll(scroller: HTMLElement, content: HTMLElement): 
   return {
     scrollTo(target, onArrive) {
       lenis.scrollTo(target, { duration: 1.1, onComplete: onArrive });
+    },
+    hold(on) {
+      if (on) lenis.stop();
+      else lenis.start();
     },
     stop() {
       window.removeEventListener("keydown", onKey, true);
