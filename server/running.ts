@@ -150,9 +150,10 @@ export async function stopServer(home: string): Promise<boolean> {
   const running = await findServer(home);
   if (!running) return false;
   await callServer(running, "stop", {});
-  for (let waited = 0; await versionRunning(running); waited += 50) {
-    if (waited > 10_000) throw new Error(`The server with process ID ${running.pid} did not stop.`);
-    await pause(50);
+  // Its process, not only its answers: it still writes what was asked of it before.
+  for (let waited = 0; isAlive(running.pid) && waited < 10_000; waited += 50) await pause(50);
+  if (await versionRunning(running)) {
+    throw new Error(`The server with process ID ${running.pid} did not stop.`);
   }
   return true;
 }
