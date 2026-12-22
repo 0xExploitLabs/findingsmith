@@ -6,6 +6,7 @@ A tester copies one sentence from the site and pastes it into their AI agent. Th
 
 `public/agent-setup/prompt.md`, served at `https://findingsmith.0xexploitlabs.org/agent-setup/prompt.md`.
 
+- The command is `npx -y @0xexploitlabs/findingsmith mcp`. The server is named `findingsmith`.
 - One set of steps for every agent. It names no agent and lists no settings files, which change without notice. It gives the server's name, command and arguments, and the agent uses its own command or format.
 - It asks for the Node.js version in `engines` and changes nothing when that is missing.
 - It adds one server to the user-level settings, keeps what is there and corrects an entry that is wrong. It installs nothing else.
