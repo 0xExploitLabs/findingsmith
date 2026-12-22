@@ -83,10 +83,11 @@ export function EntryForm({
             />
           )}
         </Field>
-        <Field label="CWE">
-          {(id) => (
+        <Field label="CWE" optional>
+          {(id, describedBy) => (
             <TextInput
               id={id}
+              aria-describedby={describedBy}
               value={entry.cwe}
               onChange={(e) => onChange({ cwe: e.target.value })}
               placeholder="CWE-89"
@@ -94,10 +95,11 @@ export function EntryForm({
             />
           )}
         </Field>
-        <Field label="Tags" hint="Words you would search for, separated by commas.">
-          {(id) => (
+        <Field label="Tags" optional hint="Words you would search for, separated by commas.">
+          {(id, describedBy) => (
             <TextInput
               id={id}
+              aria-describedby={describedBy}
               value={tags}
               onChange={(e) => {
                 setTags(e.target.value);
@@ -114,6 +116,7 @@ export function EntryForm({
         </Field>
         <Field
           label="CVSS vector"
+          optional
           className="sm:col-span-2"
           hint={
             read === null ? null : read.ok ? (
@@ -125,9 +128,10 @@ export function EntryForm({
             )
           }
         >
-          {(id) => (
+          {(id, describedBy) => (
             <TextInput
               id={id}
+              aria-describedby={describedBy}
               value={entry.vector}
               onChange={(e) => onChange({ vector: e.target.value })}
               placeholder="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N"

@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, LoaderCircle } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { APP_NAME } from "../../brand";
 import * as db from "../../data/db";
+import { listInWords } from "../../domain/completeness";
 import { findingRef } from "../../domain/numbering";
 import { compareFindings } from "../../domain/severity";
 import type { Finding } from "../../domain/types";
@@ -238,6 +239,34 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
       },
     });
 
+  /**
+   * Deletes findings after asking, one or many the same way. The others keep
+   * their IDs, and one Undo puts every deleted finding back in its place.
+   */
+  const deleteFindings = (ids: string[], then?: () => void) => {
+    const one = ids.length === 1 ? findings.find((f) => f.id === ids[0]) : undefined;
+    const names = ids.map((id) => refs.get(id) ?? "").filter(Boolean);
+    const listed =
+      names.length > 4
+        ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`
+        : listInWords(names);
+    confirm({
+      title: one ? "Delete this finding?" : `Delete ${ids.length} findings?`,
+      body: one
+        ? `“${one.title || "Untitled finding"}” will be removed from the project.`
+        : `${listed} will be removed from the project. The other findings keep their IDs.`,
+      action: one ? "Delete finding" : `Delete ${ids.length} findings`,
+      onConfirm: async () => {
+        const gone = await ws.removeFindings(ids);
+        then?.();
+        toast(one ? "Finding deleted" : `${ids.length} findings deleted`, "ok", {
+          label: "Undo",
+          run: () => void ws.restoreFindings(gone),
+        });
+      },
+    });
+  };
+
   const renumberFindings = () =>
     confirm({
       title: "Renumber findings?",
@@ -324,16 +353,9 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
                 toast("Finding duplicated");
               }}
               onDelete={() =>
-                confirm({
-                  title: "Delete this finding?",
-                  body: `“${finding.title || "Untitled finding"}” will be removed from the project. This cannot be undone.`,
-                  action: "Delete finding",
-                  onConfirm: async () => {
-                    await ws.removeFinding(finding.id);
-                    navigate({ name: "project", projectId: project.id, view: "overview" }, true);
-                    toast("Finding deleted");
-                  },
-                })
+                deleteFindings([finding.id], () =>
+                  navigate({ name: "project", projectId: project.id, view: "overview" }, true),
+                )
               }
             />
           ) : onDetails ? (
@@ -350,6 +372,7 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
               onOpenLibrary={(start) => setLibrary(start ?? {})}
               onDuplicate={() => void copyProject()}
               onDelete={deleteProject}
+              onDeleteFindings={deleteFindings}
             />
           ) : null}
         </main>

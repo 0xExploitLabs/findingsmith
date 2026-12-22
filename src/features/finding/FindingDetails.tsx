@@ -521,9 +521,10 @@ function OverrideDialog({
       }
     >
       <Field label="Reason" hint="At least a sentence. Printed in the report next to the rating.">
-        {(id) => (
+        {(id, describedBy) => (
           <TextArea
             id={id}
+            aria-describedby={describedBy}
             data-autofocus
             rows={3}
             value={reason}

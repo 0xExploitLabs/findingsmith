@@ -127,6 +127,7 @@ function NewProjectDialog({ open, onClose }: { open: boolean; onClose: () => voi
       }
     >
       <form
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void create();
@@ -143,10 +144,11 @@ function NewProjectDialog({ open, onClose }: { open: boolean; onClose: () => voi
             />
           )}
         </Field>
-        <Field label="Client" hint="Optional">
-          {(id) => (
+        <Field label="Client" optional>
+          {(id, describedBy) => (
             <TextInput
               id={id}
+              aria-describedby={describedBy}
               value={client}
               onChange={(e) => setClient(e.target.value)}
               placeholder="Northwind Traders"

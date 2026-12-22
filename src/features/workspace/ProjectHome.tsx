@@ -8,6 +8,7 @@ import {
   MoreHorizontal,
   PencilLine,
   Trash2,
+  X,
 } from "lucide-react";
 import { type Ref, useMemo, useRef, useState } from "react";
 import type { LibraryEntry } from "../../data/libraryEntry";
@@ -20,6 +21,7 @@ import { type Finding, type Project, SEVERITIES, type Severity } from "../../dom
 import { href } from "../../state/router";
 import {
   Button,
+  Checkbox,
   cx,
   IconButton,
   LinkButton,
@@ -32,11 +34,12 @@ import { toast } from "../../ui/toast";
 import { Title } from "../doc/DocParts";
 import type { LibraryStart } from "../library/LibraryDialog";
 import { useLibrary } from "../library/useLibrary";
-import { relative } from "../projects/shared";
+import { plural, relative } from "../projects/shared";
 import { type Check, followCheck } from "../report/checks";
 import { NeedsMark } from "./NeedsMark";
 import { TopBar } from "./TopBar";
 import { isGapCheck, type Readiness } from "./useReadiness";
+import { type Selection, useSelection } from "./useSelection";
 
 /** The findings most engagements open with, offered by name on an empty project. */
 const STARTERS = ["sqli", "xss-stored", "idor", "csrf", "no-lockout", "security-headers"];
@@ -60,6 +63,7 @@ export function ProjectHome({
   readiness,
   onChange,
   onDelete,
+  onDeleteFindings,
   onDuplicate,
   onRenumber,
   onNewFinding,
@@ -71,6 +75,8 @@ export function ProjectHome({
   readiness: Readiness;
   onChange: (patch: Partial<Project>) => void;
   onDelete: () => void;
+  /** Deletes the findings with these ids, after asking. */
+  onDeleteFindings: (ids: string[]) => void;
   onDuplicate: () => void;
   onRenumber: () => void;
   onNewFinding: () => void;
@@ -90,6 +96,10 @@ export function ProjectHome({
     if (filter === "incomplete") return lacking;
     return ordered.filter((f) => rate(f).severity === filter);
   }, [ordered, lacking, filter]);
+
+  const shownIds = useMemo(() => shown.map((f) => f.id), [shown]);
+  const allIds = useMemo(() => findings.map((f) => f.id), [findings]);
+  const selection = useSelection(shownIds, allIds);
 
   const head = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLElement>(null);
@@ -185,7 +195,16 @@ export function ProjectHome({
             {findings.length === 0 ? (
               <FirstFinding onNewFinding={onNewFinding} onOpenLibrary={onOpenLibrary} />
             ) : (
-              <section ref={list} aria-labelledby="findings-title" className="@container/table">
+              <section
+                ref={list}
+                aria-labelledby="findings-title"
+                className="@container/table"
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape" || selection.selected.length === 0) return;
+                  e.stopPropagation();
+                  selection.clear();
+                }}
+              >
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-3">
                   <h2 id="findings-title" className="text-ui font-semibold">
                     Findings{" "}
@@ -208,7 +227,15 @@ export function ProjectHome({
                   gaps={gaps}
                   showNeeds={incomplete > 0}
                   showStatus={isRetest(findings)}
+                  selection={selection}
                 />
+                {selection.selected.length > 0 ? (
+                  <SelectionBar
+                    count={selection.selected.length}
+                    onDelete={() => onDeleteFindings(selection.selected)}
+                    onClear={selection.clear}
+                  />
+                ) : null}
               </section>
             )}
           </div>
@@ -330,6 +357,7 @@ function FindingsTable({
   gaps,
   showNeeds,
   showStatus,
+  selection,
 }: {
   projectId: string;
   findings: Finding[];
@@ -337,17 +365,29 @@ function FindingsTable({
   gaps: ReadonlyMap<string, string[]>;
   showNeeds: boolean;
   showStatus: boolean;
+  selection: Selection;
 }) {
+  const ticked = selection.selected.length;
   // The ID column fits the longest ID: a prefix may be six letters.
   const idWidth = 28 + 7.25 * Math.max(5, ...[...refs.values()].map((ref) => ref.length));
   return (
     <table className="w-full table-fixed border-separate border-spacing-0 text-ui">
       <thead className="sticky top-topbar z-[2] bg-surface-1 @[1000px]/screen:top-0">
         <tr className="text-left text-small text-ink-faint [&>*]:h-8 [&>*]:border-y [&>*]:border-line [&>th]:font-medium">
-          <th scope="col" style={{ width: idWidth }} className="pl-4 @max-[479px]/table:hidden">
+          <th scope="col" className="w-10 pl-4">
+            <span className="flex">
+              <Checkbox
+                checked={ticked > 0 && ticked === findings.length}
+                indeterminate={ticked > 0 && ticked < findings.length}
+                onChange={selection.toggleAll}
+                aria-label="Select all findings"
+              />
+            </span>
+          </th>
+          <th scope="col" style={{ width: idWidth }} className="pl-1 @max-[479px]/table:hidden">
             ID
           </th>
-          <th scope="col" className="pl-2 @max-[479px]/table:pl-4">
+          <th scope="col" className="pl-2 @max-[479px]/table:pl-1">
             Title
           </th>
           <th scope="col" className="w-[212px] pl-2 @max-[999px]/table:hidden">
@@ -377,15 +417,35 @@ function FindingsTable({
         {findings.map((f) => {
           const r = rate(f);
           const needs = listInWords(gaps.get(f.id) ?? []);
+          const selected = selection.has(f.id);
           return (
             <tr
               key={f.id}
-              className="relative hover:bg-hover [&>td]:h-9 [&>td]:border-b [&>td]:border-line"
+              data-selected={selected || undefined}
+              className={cx(
+                "relative [&>td]:h-9 [&>td]:border-b [&>td]:border-line",
+                selected ? "bg-accent/8 hover:bg-accent/12" : "hover:bg-hover",
+              )}
             >
-              <td className="pl-4 font-mono text-small text-ink-faint @max-[479px]/table:hidden">
+              {/* Over the row's link, which covers the whole row: the cell is the box's target. */}
+              <td className="relative z-[1] p-0">
+                {/* biome-ignore lint/a11y/noLabelWithoutControl: its control is the input inside Checkbox */}
+                <label className="flex h-9 cursor-pointer items-center pl-4">
+                  <Checkbox
+                    checked={selected}
+                    onChange={(e) => {
+                      // Shift held: every row from the last one ticked to this one.
+                      const click = e.nativeEvent;
+                      selection.toggle(f.id, click instanceof MouseEvent && click.shiftKey);
+                    }}
+                    aria-label={`Select ${refs.get(f.id) ?? "finding"}`}
+                  />
+                </label>
+              </td>
+              <td className="pl-1 font-mono text-small text-ink-faint @max-[479px]/table:hidden">
                 {refs.get(f.id)}
               </td>
-              <td className="pl-2 @max-[479px]/table:pl-4 @max-[639px]/table:py-1.5">
+              <td className="pl-2 @max-[479px]/table:pl-1 @max-[639px]/table:py-1.5">
                 <a
                   href={href({ name: "finding", projectId, findingId: f.id })}
                   className={cx(
@@ -430,6 +490,41 @@ function FindingsTable({
         })}
       </tbody>
     </table>
+  );
+}
+
+/**
+ * What can be done with the ticked findings. It stays in sight at the foot of
+ * the list however long the list is, and says how many it will act on.
+ */
+function SelectionBar({
+  count,
+  onDelete,
+  onClear,
+}: {
+  count: number;
+  onDelete: () => void;
+  onClear: () => void;
+}) {
+  return (
+    <div className="pointer-events-none sticky bottom-4 z-[3] mt-4 flex justify-center px-4">
+      {/* biome-ignore lint/a11y/useSemanticElements: a group of controls, not a form's fieldset */}
+      <div
+        role="group"
+        aria-label="Selected findings"
+        className="pointer-events-auto flex animate-in items-center gap-1 rounded-control border border-line-strong bg-surface-1 py-1 pl-3 pr-1 shadow-float"
+      >
+        <p role="status" className="mr-2 text-ui tabular-nums text-ink">
+          {plural(count, "finding")} selected
+        </p>
+        <Button size="sm" variant="danger" icon={<Trash2 />} onClick={onDelete}>
+          Delete
+        </Button>
+        <IconButton label="Clear selection" shortcut="Esc" onClick={onClear}>
+          <X />
+        </IconButton>
+      </div>
+    </div>
   );
 }
 

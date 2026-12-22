@@ -8,6 +8,7 @@ import {
   CircleMinus,
   FileCheck,
   type LucideIcon,
+  Minus,
   X,
 } from "lucide-react";
 import {
@@ -190,6 +191,47 @@ export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputE
   );
 }
 
+/**
+ * A tick box. `indeterminate` is the one for a whole list of which only some
+ * rows are ticked. It has no label of its own: name it with `aria-label`, or
+ * put it in a `<label>`.
+ *
+ * ```tsx
+ * <Checkbox checked={ticked} onChange={toggle} aria-label="Select F-001" />
+ * ```
+ */
+export function Checkbox({
+  indeterminate = false,
+  className,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { indeterminate?: boolean }) {
+  const box = useRef<HTMLInputElement>(null);
+  // The browser has no attribute for it: it is set on the element.
+  useEffect(() => {
+    if (box.current) box.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+  return (
+    <span className={cx("relative inline-flex size-4 shrink-0", className)}>
+      <input
+        ref={box}
+        type="checkbox"
+        {...rest}
+        className="peer size-4 cursor-pointer appearance-none rounded-[4px] border border-line-hover bg-surface-1 transition-colors duration-(--dur-press) checked:border-accent checked:bg-accent indeterminate:border-accent indeterminate:bg-accent hover:border-ink-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      />
+      <Check
+        aria-hidden="true"
+        strokeWidth={3}
+        className="pointer-events-none absolute inset-0 m-auto size-3 text-ink-inverse opacity-0 peer-checked:opacity-100 peer-indeterminate:opacity-0"
+      />
+      <Minus
+        aria-hidden="true"
+        strokeWidth={3}
+        className="pointer-events-none absolute inset-0 m-auto size-3 text-ink-inverse opacity-0 peer-indeterminate:opacity-100"
+      />
+    </span>
+  );
+}
+
 export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
@@ -212,23 +254,45 @@ export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
  */
 export function Field({
   label,
+  optional,
   hint,
   children,
   className,
 }: {
   label: string;
+  /**
+   * Says "optional" beside the label. In a form that mixes the two, the
+   * optional fields are the ones marked: a field with no mark is needed.
+   */
+  optional?: boolean;
   hint?: ReactNode;
-  children: (id: string) => ReactNode;
+  /** `describedBy` names the field's notes: pass it on as `aria-describedby`. */
+  children: (id: string, describedBy: string | undefined) => ReactNode;
   className?: string;
 }) {
   const id = useId();
+  const optionalId = optional ? `${id}-optional` : null;
+  const hintId = hint ? `${id}-hint` : null;
+  const describedBy = [optionalId, hintId].filter(Boolean).join(" ") || undefined;
   return (
-    <div className={cx("flex flex-col gap-1", className)}>
-      <label htmlFor={id} className="text-small font-medium text-ink-muted">
-        {label}
-      </label>
-      {children(id)}
-      {hint ? <p className="text-small text-ink-faint">{hint}</p> : null}
+    <div className={cx("flex flex-col gap-1.5", className)}>
+      <div className="flex items-baseline gap-1.5">
+        <label htmlFor={id} className="text-small font-medium text-ink-muted">
+          {label}
+        </label>
+        {/* Beside the label, not in it: the field keeps its name. */}
+        {optionalId ? (
+          <span id={optionalId} className="text-small text-ink-faint">
+            optional
+          </span>
+        ) : null}
+      </div>
+      {children(id, describedBy)}
+      {hintId ? (
+        <p id={hintId} className="text-small text-ink-faint">
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -141,7 +141,7 @@ test("an open menu keeps its place while the page behind it saves", async ({ pag
   await expect(page.getByRole("menu")).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await page.clock.runFor(2000);
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved in this browser", { exact: true })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Severity: High" })).toBeFocused();
 });
