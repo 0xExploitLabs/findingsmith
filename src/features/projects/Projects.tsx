@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from "react";
 import { APP_NAME } from "../../brand";
 import * as db from "../../data/db";
 import { type Project, SEVERITIES } from "../../domain/types";
+import { useAgents } from "../../state/agents";
 import { href, navigate } from "../../state/router";
 import { useConfirm } from "../../ui/Confirm";
 import { SheetMark } from "../../ui/Plot";
@@ -72,6 +73,7 @@ function byText(a: string, b: string, direction: Direction): number {
  */
 export function Projects() {
   const { rows, reload } = useProjects();
+  const { agents } = useAgents();
   const open = useOpenChecks(rows);
   const actions = useProjectActions();
   const { confirm, dialog } = useConfirm();
@@ -241,6 +243,9 @@ export function Projects() {
                   <Row
                     key={row.project.id}
                     row={row}
+                    agents={agents
+                      .filter((a) => a.last.projectId === row.project.id)
+                      .map((a) => a.name)}
                     open={open.get(row.project.id)}
                     onRename={() => setRenaming(row.project)}
                     onDuplicate={() => void duplicate(row.project)}
@@ -271,6 +276,7 @@ export function Projects() {
  */
 function Row({
   row: { project, findings },
+  agents,
   open,
   onRename,
   onDuplicate,
@@ -278,6 +284,8 @@ function Row({
   onDelete,
 }: {
   row: ProjectRow;
+  /** The names of the AI agents that work in it. */
+  agents: string[];
   /** Checks still open on its report; undefined until they have been counted. */
   open: number | undefined;
   onRename: () => void;
@@ -291,12 +299,21 @@ function Row({
   return (
     <tr className="relative border-b border-line last:border-b-0 hover:bg-hover [&>td]:h-12">
       <td className="px-4 max-sm:py-2.5">
-        <a
-          href={href({ name: "project", projectId: project.id, view: "overview" })}
-          className="block truncate font-medium text-ink outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
-        >
-          {name}
-        </a>
+        <div className="flex min-w-0 items-center gap-3">
+          <a
+            href={href({ name: "project", projectId: project.id, view: "overview" })}
+            className="block min-w-0 truncate font-medium text-ink outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
+          >
+            {name}
+          </a>
+          {agents.length > 0 ? (
+            <span className="flex min-w-0 shrink-[2] items-center gap-1.5 text-small text-ink-muted">
+              <span aria-hidden="true" className="h-3 w-0.5 shrink-0 rounded-full bg-accent" />
+              <span className="sr-only">Works here: </span>
+              <span className="truncate">{[...new Set(agents)].join(", ")}</span>
+            </span>
+          ) : null}
+        </div>
         <p className="truncate text-small text-ink-muted sm:hidden">
           {project.client ? `${project.client} · ` : ""}
           {plural(findings.length, "finding")} · {edited}

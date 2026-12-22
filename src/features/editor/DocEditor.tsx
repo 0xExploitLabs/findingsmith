@@ -16,23 +16,23 @@ import {
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { search, searchKeymap } from "@codemirror/search";
-import { Annotation, EditorSelection, EditorState, Transaction } from "@codemirror/state";
+import { EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder as placeholderExt } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { tags as t } from "@lezer/highlight";
 import { useEffect, useRef } from "react";
 import { storeImage } from "../../data/assets";
 import { headingLines } from "../../markdown/sections";
+import type { WritingSource } from "../../state/agents";
+import { scrollParent } from "../../ui/scroll";
 import { toast } from "../../ui/toast";
+import { fromValue, playWriting } from "./agentTyping";
 import { blockEdges } from "./blockEdges";
 import { CODE_LANGUAGES } from "./codeLang";
 import { livePreview, type SectionHints } from "./livePreview";
 import { htmlToMarkdown } from "./pasteHtml";
 import { focusTable } from "./table";
 import { focusCellAt } from "./tableEdges";
-
-/** Marks text that came in through `value`, not from a hand on this editor. */
-const fromValue = Annotation.define<true>();
 
 /** The one stretch where two texts differ, so replacing it leaves the cursor and Undo alone. */
 function changedPart(was: string, now: string) {
@@ -494,14 +494,6 @@ function renderIcon(completion: Completion): HTMLElement {
   return box;
 }
 
-/** The nearest element that scrolls `el`: the editor grows with its text and is scrolled by its page. */
-function scrollParent(el: HTMLElement): HTMLElement {
-  for (let node = el.parentElement; node; node = node.parentElement) {
-    if (/auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
-  }
-  return document.documentElement;
-}
-
 /** Lets the page around the editor add to the document. */
 export interface DocController {
   /** Appends a `## title` section, with `text` under it when given, and puts the cursor at its end. */
@@ -528,6 +520,7 @@ export function DocEditor({
   autoFocus,
   controller,
   hints,
+  writing,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -539,6 +532,8 @@ export function DocEditor({
   controller?: React.RefObject<DocController | null>;
   /** What to write under each `##` heading while its section is empty, by heading. */
   hints?: SectionHints;
+  /** What an agent writes in this document, to be shown as if it were typed. */
+  writing?: WritingSource;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -690,7 +685,8 @@ export function DocEditor({
         },
         currentSection() {
           const { doc } = v.state;
-          // The line a reader's eye is on: a little under the top of what scrolls the write-up.
+          // The line a reader's eye is on: a little under the top of what scrolls the
+          // write-up, which is its page: the editor grows with its text.
           const line = scrollParent(v.dom).getBoundingClientRect().top + 96;
           let current = 0;
           headingLines(doc.toString()).forEach((h, i) => {
@@ -707,6 +703,12 @@ export function DocEditor({
       if (controller) controller.current = null;
     };
   }, [projectId]);
+
+  // After the editor is made and before its text changes below: text to be typed is never seen whole first.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the editor is made anew for each project
+  useEffect(() => {
+    if (view.current && writing) return playWriting(view.current, writing);
+  }, [writing, projectId]);
 
   useEffect(() => {
     const v = view.current;

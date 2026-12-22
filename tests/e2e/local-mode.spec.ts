@@ -9,14 +9,12 @@ import { expect, projectId, test } from "./local";
 
 const SQLI = {
   title: "SQL injection in the product search",
-  description: "The `q` parameter is read as SQL.",
-  impact: "Every customer record can be read.",
-  steps_to_reproduce: "1. Search for `'`.",
-  remediation: "Use parameterised queries.",
-  cvss: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+  rating: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
   affected_assets: ["https://shop.test/search"],
   cwe: "CWE-89",
 };
+
+const IMPACT = { section: "Impact", text: "Every customer record can be read." };
 
 const nav = (page: Page) => page.locator("#project-nav");
 const saved = (page: Page) =>
@@ -44,10 +42,12 @@ test("a finding from an agent appears in the open tab, and is the tester's to ed
     scope: "- https://shop.test",
   });
   expect(created.text).toContain("already open");
-  await page.getByRole("link", { name: "Shop test", exact: true }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Shop test");
 
-  const added = await agent.call("add_finding", { project_id: projectId(created.data), ...SQLI });
+  const project_id = projectId(created.data);
+  const added = await agent.call("add_finding", { project_id, ...SQLI });
+  const { id: finding_id } = added.data as { id: string };
+  await agent.call("write_section", { project_id, finding_id, ...IMPACT });
   expect(added.data).toMatchObject({ id: "F-001", severity: "Critical", score: 9.8 });
   await nav(page)
     .getByRole("link", { name: /SQL injection in the product search/ })
@@ -62,7 +62,7 @@ test("a finding from an agent appears in the open tab, and is the tester's to ed
 
   // The agent leaves; the tab goes on by itself.
   await agent.client.close();
-  await writeUp(page).click();
+  await page.getByText(IMPACT.text).click();
   await page.keyboard.type("Confirmed by hand. ");
   await saved(page);
   await expect.poll(async () => (await computer.stored())[0]?.body).toContain("Confirmed by hand.");
@@ -77,7 +77,7 @@ test("typing goes on undisturbed while an agent adds findings", async ({ page, c
   const agent = await computer.agent();
   const created = await agent.call("create_project", { name: "Shop test" });
   const project_id = projectId(created.data);
-  await agent.call("add_finding", { project_id, title: "Being written", severity: "Low" });
+  await agent.call("add_finding", { project_id, title: "Being written", rating: "Low" });
   await page.goto(await computer.newTab());
   await page.getByRole("link", { name: "Shop test", exact: true }).click();
   await nav(page)
@@ -90,7 +90,7 @@ test("typing goes on undisturbed while an agent adds findings", async ({ page, c
     page.keyboard.type(words, { delay: 15 }),
     (async () => {
       for (let i = 0; i < 8; i++) {
-        await agent.call("add_finding", { project_id, title: `Agent ${i}`, severity: "High" });
+        await agent.call("add_finding", { project_id, title: `Agent ${i}`, rating: "High" });
       }
     })(),
   ]);
@@ -124,7 +124,7 @@ test("a server that is killed loses nothing it confirmed, and the tab saves once
   expect((await computer.stored()).map((f) => f.title)).toEqual([SQLI.title]);
 
   // The agent's next call starts it again, at the same address.
-  const second = await agent.call("add_finding", { project_id, title: "Second", severity: "Low" });
+  const second = await agent.call("add_finding", { project_id, title: "Second", rating: "Low" });
   expect(second.data).toMatchObject({ id: "F-002" });
   await expect(gone(page)).toBeHidden();
   await saved(page);
@@ -202,11 +202,10 @@ test("the page keeps nothing in the browser's database, has no landing page, and
   const at = `http://127.0.0.1:${(evil.address() as AddressInfo).port}`;
   const agent = await computer.agent();
   const created = await agent.call("create_project", { name: "Shop test" });
-  await agent.call("add_finding", {
-    project_id: projectId(created.data),
-    ...SQLI,
-    description: `![x](${at}/a.png) <img src="${at}/b.png">`,
-  });
+  const project_id = projectId(created.data);
+  await agent.call("add_finding", { project_id, ...SQLI });
+  const text = `![x](${at}/a.png) <img src="${at}/b.png"> ${IMPACT.text}`;
+  await agent.call("write_section", { project_id, finding_id: "F-001", ...IMPACT, text });
   await page.goto(`${(await computer.newTab()).split("&to=")[0]}&to=/`);
   await page.getByRole("link", { name: "Shop test", exact: true }).click();
   await nav(page)

@@ -7,6 +7,7 @@ import { findingRef } from "../../domain/numbering";
 import { compareFindings } from "../../domain/severity";
 import type { Finding } from "../../domain/types";
 import { headingLines } from "../../markdown/sections";
+import { showWhole, useAgents } from "../../state/agents";
 import { requestFocus } from "../../state/focus";
 import { href, navigate, type Route } from "../../state/router";
 import { useWorkspace } from "../../state/useWorkspace";
@@ -119,6 +120,23 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
       navigate({ name: "project", projectId: route.projectId, view: "overview" }, true);
     }
   }, [ws.status, route, finding]);
+
+  // Following an agent: to the finding it works on, once that has been read here.
+  // It takes the place of the last one, so Back leads to where the tester was.
+  const { agents, place } = useAgents();
+  const followTo =
+    ws.status === "ready" && place && place.kind !== "project"
+      ? findings.find((f) => f.id === place.findingId)?.id
+      : undefined;
+  useEffect(() => {
+    if (followTo) {
+      navigate({ name: "finding", projectId: route.projectId, findingId: followTo }, true);
+    }
+  }, [followTo, route.projectId]);
+  /** An agent has just added the finding on screen. */
+  const isAdded = agents.some(
+    ({ doing }) => doing?.kind === "finding" && doing.findingId === finding?.id,
+  );
 
   // Going anywhere puts the drawer away, and leaving report details forgets the section asked for.
   const here = href(route);
@@ -340,7 +358,11 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
             className="fixed inset-0 z-30 cursor-default animate-scrim bg-scrim md:hidden"
           />
         ) : null}
-        <main inert={navOpen} className="flex min-w-0 flex-1">
+        <main
+          inert={navOpen}
+          data-agent-set={isAdded ? "" : undefined}
+          className="flex min-w-0 flex-1"
+        >
           {route.name === "project" && route.view === "report" ? (
             <ReportView
               project={project}
@@ -352,7 +374,10 @@ export function Workspace({ route }: { route: Extract<Route, { projectId: string
             <FindingEditor
               finding={finding}
               reference={refs.get(finding.id) ?? ""}
-              onChange={(patch) => ws.updateFinding(finding.id, patch)}
+              onChange={(patch) => {
+                showWhole(finding.id);
+                ws.updateFinding(finding.id, patch);
+              }}
               onSaveToLibrary={() => setSaving(finding)}
               onPreview={() => {
                 requestFocus(`report:${route.projectId}`, { anchor: `f-${finding.id}` });
