@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { FAQ } from "../../data/faq";
 import { SETUP_PATH, setupPrompt } from "./prompt";
 
 const root = new URL("../../../", import.meta.url);
@@ -35,4 +36,17 @@ describe("the setup page", () => {
     expect(page()).toContain(`Command: \`${SERVER.command}\``);
     expect(page()).toContain(`Arguments: ${SERVER.args.map((arg) => `\`${arg}\``).join(", ")}`);
   });
+});
+
+it("is the same command wherever a person or a model reads it", () => {
+  const command = [SERVER.command, ...SERVER.args].join(" ");
+  const answers = FAQ.flatMap(({ questions }) => questions.map(({ answer }) => answer)).join("\n");
+  const texts = {
+    answers,
+    readme: readFileSync(new URL("README.md", root), "utf8"),
+    llms: readFileSync(new URL("public/llms.txt", root), "utf8"),
+  };
+  for (const [name, text] of Object.entries(texts)) {
+    expect(text.match(/npx .*findingsmith\S* mcp/g), name).toEqual([command]);
+  }
 });

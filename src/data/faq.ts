@@ -1,3 +1,4 @@
+import { LOCAL_COMMAND } from "../brand";
 import { SITE_PAGES } from "../pages/links";
 
 /**
@@ -81,8 +82,7 @@ export const FAQ: { topic: string; questions: Question[] }[] = [
       },
       {
         question: "Can the agent work in a report I started on this website?",
-        answer:
-          "Not on the website. Export its project file here, run npx -y @0xexploitlabs/findingsmith on your computer and import the file there. Then give your agent the report's ID, which is the part after /p/ in its address.",
+        answer: `Not on the website. Export its project file here, run ${LOCAL_COMMAND} on your computer and import the file there. Then give your agent the report's ID, which is the part after /p/ in its address.`,
       },
     ],
   },
