@@ -1,8 +1,23 @@
 {
-  "name": "findingsmith",
-  "private": true,
+  "name": "@0xexploitlabs/findingsmith",
   "version": "0.2.0",
-  "description": "Write penetration test reports in Markdown, score findings with CVSS and download a typeset PDF. Runs entirely in the browser.",
+  "description": "Write penetration test reports in Markdown, score findings with CVSS and download a typeset PDF. Runs on your computer, with an MCP server for AI agents.",
+  "keywords": [
+    "pentest",
+    "penetration-testing",
+    "report",
+    "security",
+    "cvss",
+    "markdown",
+    "pdf",
+    "mcp"
+  ],
+  "homepage": "https://findingsmith.0xexploitlabs.org",
+  "bugs": "https://github.com/0xExploitLabs/findingsmith/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0xExploitLabs/findingsmith.git"
+  },
   "license": "MIT OR Apache-2.0",
   "type": "module",
   "packageManager": "pnpm@12.15.0",
@@ -12,18 +27,34 @@
   "bin": {
     "findingsmith": "dist-server/findingsmith.mjs"
   },
+  "files": [
+    "dist",
+    "dist-server",
+    "LICENSE-*",
+    "LICENSES",
+    "!dist/og.png",
+    "!dist/llms.txt",
+    "!dist/robots.txt",
+    "!dist/sitemap.xml"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:server": "vite build --config server/vite.config.ts",
+    "prepack": "pnpm build && pnpm build:server",
     "preview": "vite preview",
     "check": "biome check .",
     "fix": "biome check --write .",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "try:package": "node tests/package.ts"
   },
-  "dependencies": {
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-markdown": "^6.5.3",
@@ -36,10 +67,17 @@
     "@fontsource/instrument-serif": "^5.3.1",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",
+    "@playwright/test": "^1.66.0",
     "@react-pdf/renderer": "^4.9.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/hast": "^3.0.5",
     "@types/mdast": "^4.0.4",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "ae-cvss-calculator": "^1.0.13",
     "fake-indexeddb": "^6.2.9",
     "gsap": "^3.15.1",
@@ -63,21 +101,11 @@
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
-    "unified": "^11.0.5",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
-    "@modelcontextprotocol/client": "^2.6.0",
-    "@playwright/test": "^1.66.0",
-    "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
+    "unified": "^11.0.5",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   }
 }
