@@ -8,7 +8,7 @@ It also restores an earlier header and shortens the README.
 | Question                          | Decision                                                                                                                     |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Where the agent's connection runs | On the tester's computer. 0xExploitLabs hosts nothing and nothing costs money.                                               |
-| How it is installed               | One npm package, `@0xexploitlabs/findingsmith`. `npx -y @0xexploitlabs/findingsmith@latest mcp` is the MCP setup.             |
+| How it is installed               | One npm package, `@0xexploitlabs/findingsmith`. `npx -y @0xexploitlabs/findingsmith@latest mcp` is the MCP setup.            |
 | Where local projects are stored   | Files on disk. The agent and the browser tab both read and write them through one local server.                              |
 | Agent against tester              | Every write reaches the disk before it is confirmed. An agent cannot replace a finding that changed since the agent read it. |
 | Deleting                          | Agents get no delete tool in 0.3.0.                                                                                          |
