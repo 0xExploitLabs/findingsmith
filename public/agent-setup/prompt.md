@@ -18,7 +18,9 @@ What to add:
 - Name: `findingsmith`
 - Type: a local server over stdio
 - Command: `npx`
-- Arguments: `-y`, `@0xexploitlabs/findingsmith`, `mcp`
+- Arguments: `--fetch-retries=0`, `-y`, `@0xexploitlabs/findingsmith@latest`, `mcp`
+
+Keep all four arguments, in this order. `@latest` starts the newest version, and `--fetch-retries=0` lets the server start without a network once it has been downloaded.
 
 Many agents write it like this:
 
@@ -27,7 +29,7 @@ Many agents write it like this:
   "mcpServers": {
     "findingsmith": {
       "command": "npx",
-      "args": ["-y", "@0xexploitlabs/findingsmith", "mcp"]
+      "args": ["--fetch-retries=0", "-y", "@0xexploitlabs/findingsmith@latest", "mcp"]
     }
   }
 }
@@ -47,7 +49,7 @@ Keep every server and setting that is already there. If there is already a serve
 
 ## 3. Check the result
 
-List the MCP servers, or read the settings back. Say that it worked only after you have seen the entry there. Do not run `npx -y @0xexploitlabs/findingsmith mcp` yourself: it waits for an agent to talk to it.
+List the MCP servers, or read the settings back. Say that it worked only after you have seen the entry there. Do not run the command yourself: it waits for an agent to talk to it.
 
 ## 4. Tell the user
 
