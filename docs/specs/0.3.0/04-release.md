@@ -114,7 +114,7 @@ This was tried with npm 10.5, 10.9 and 11.21 against a registry on the same comp
 - `ETARGET` ends by itself. npm keeps the list of versions for 5 minutes, and the next start after that works.
 - `--prefer-offline` is no way out: with a network it starts the old version.
 
-The setup should use this command:
+The setup page and the README use this command:
 
 ```sh
 npx --fetch-retries=0 -y @0xexploitlabs/findingsmith@latest mcp
