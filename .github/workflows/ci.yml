@@ -1,6 +1,7 @@
 # Every push and pull request runs what a release depends on: lint and format,
-# types, the unit tests, a production build, and the browser tests that open the
-# built app, write a report and read the downloaded PDF.
+# types, the unit tests, a production build, the browser tests that open the
+# built app, write a report and read the downloaded PDF, and the npm package on
+# Linux, macOS and Windows.
 
 name: CI
 
@@ -58,3 +59,7 @@ jobs:
           name: playwright-traces
           path: test-results/
           retention-days: 7
+
+  package:
+    name: npm package
+    uses: ./.github/workflows/package.yml
