@@ -18,7 +18,7 @@ What to add:
 - Name: `findingsmith`
 - Type: a local server over stdio
 - Command: `npx`
-- Arguments: `-y`, `findingsmith`, `mcp`
+- Arguments: `-y`, `@0xexploitlabs/findingsmith`, `mcp`
 
 Many agents write it like this:
 
@@ -27,7 +27,7 @@ Many agents write it like this:
   "mcpServers": {
     "findingsmith": {
       "command": "npx",
-      "args": ["-y", "findingsmith", "mcp"]
+      "args": ["-y", "@0xexploitlabs/findingsmith", "mcp"]
     }
   }
 }
@@ -47,11 +47,11 @@ Keep every server and setting that is already there. If there is already a serve
 
 ## 3. Check the result
 
-List the MCP servers, or read the settings back. Say that it worked only after you have seen the entry there. Do not run `npx -y findingsmith mcp` yourself: it waits for an agent to talk to it.
+List the MCP servers, or read the settings back. Say that it worked only after you have seen the entry there. Do not run `npx -y @0xexploitlabs/findingsmith mcp` yourself: it waits for an agent to talk to it.
 
 ## 4. Tell the user
 
 - What you added and in which file.
-- Whether they must restart you, start a new session or reload before it works. The first start downloads the `findingsmith` package from npm.
+- Whether they must restart you, start a new session or reload before it works. The first start downloads the `@0xexploitlabs/findingsmith` package from npm.
 - Reports made this way are stored on their computer, and Findingsmith does not upload them. Your AI model does receive what you read and write, so they should check that their client allows that.
 - One request to try next: "Create a Findingsmith report called Demo web test and add a finding for reflected XSS in the search field of https://app.example.com."
