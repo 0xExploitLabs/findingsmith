@@ -105,6 +105,15 @@ export function List({ items }: { items: ReactNode[] }) {
   );
 }
 
+/** A command, or text to copy, on lines of its own. A long line wraps, so nothing is cut off. */
+export function CodeBlock({ children }: { children: string }) {
+  return (
+    <pre className="mt-4 max-w-[68ch] whitespace-pre-wrap rounded-[14px] border border-line bg-surface-1 px-4 py-3 font-mono text-[13.5px] leading-[1.6] [overflow-wrap:anywhere]">
+      <code>{children}</code>
+    </pre>
+  );
+}
+
 /** Text with its `code` marked, as the library's write-ups are written. */
 export function Marked({ children }: { children: string }) {
   return children.split("`").map((part, i) =>

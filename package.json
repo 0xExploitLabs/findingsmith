@@ -10,8 +10,14 @@
     "cvss",
     "markdown",
     "pdf",
-    "mcp"
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agent",
+    "pentest-report",
+    "report-generator"
   ],
+  "mcpName": "io.github.0xExploitLabs/findingsmith",
   "homepage": "https://findingsmith.0xexploitlabs.org",
   "bugs": "https://github.com/0xExploitLabs/findingsmith/issues",
   "repository": {

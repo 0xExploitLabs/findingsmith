@@ -2,6 +2,10 @@
 export const APP_NAME = "Findingsmith";
 /** What starts Findingsmith on a computer of one's own, as it is typed in a terminal. */
 export const LOCAL_COMMAND = "npx -y @0xexploitlabs/findingsmith";
+/** What an agent starts the MCP server with: the command of public/agent-setup/prompt.md. */
+export const MCP_COMMAND = "npx --fetch-retries=0 -y @0xexploitlabs/findingsmith@latest mcp";
+/** The package's page on npm. */
+export const NPM_URL = "https://www.npmjs.com/package/@0xexploitlabs/findingsmith";
 export const ORG_NAME = "0xExploitLabs";
 export const ORG_URL = "https://0xexploitlabs.org";
 /** Where the site is served, without a trailing slash. */

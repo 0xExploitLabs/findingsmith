@@ -6,6 +6,7 @@ import { Cvss } from "./Cvss";
 import { Faq } from "./Faq";
 import { Library } from "./Library";
 import { SITE_PAGES } from "./links";
+import { Mcp } from "./Mcp";
 import { NotFound } from "./NotFound";
 
 /**
@@ -61,6 +62,13 @@ export const PAGES: ListedPage[] = [
     description:
       "How to score a pentest finding with CVSS 3.1 or 4.0, what changed between them, what to print beside the score, and what the app does with a vector.",
     body: <Cvss />,
+  },
+  {
+    ...SITE_PAGES.mcp,
+    title: `Pentest report MCP server for AI agents - ${APP_NAME}`,
+    description:
+      "An MCP server that lets an AI agent such as Claude Code write pentest findings into a report on your computer, while you watch, edit and download the PDF. Free and open source.",
+    body: <Mcp />,
   },
   {
     ...SITE_PAGES.faq,
