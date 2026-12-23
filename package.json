@@ -1,6 +1,6 @@
 {
   "name": "@0xexploitlabs/findingsmith",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Write penetration test reports in Markdown, score findings with CVSS and download a typeset PDF. Runs on your computer, with an MCP server for AI agents.",
   "keywords": [
     "pentest",
