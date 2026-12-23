@@ -307,6 +307,10 @@
   font-size: 13px;
   color: var(--color-danger);
 }
+.doc-editor .cm-lp-image.is-outside {
+  font-size: 13px;
+  color: var(--color-ink-muted);
+}
 .doc-editor .cm-lp-caption {
   font-size: 12.5px;
   color: var(--color-ink-muted);

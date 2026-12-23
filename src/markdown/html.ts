@@ -12,7 +12,7 @@ const schema = {
   ...defaultSchema,
   // GitHub's schema prefixes ids to avoid clobbering; the preview has no anchors to keep.
   clobberPrefix: "md-",
-  protocols: { ...defaultSchema.protocols, src: ["http", "https", "asset"] },
+  protocols: { ...defaultSchema.protocols, src: ["asset"] },
 };
 
 function walk(node: HastRoot | Element, fn: (el: Element) => void): void {
@@ -40,10 +40,9 @@ function rehypeFinish(urls: Map<string, string>) {
       }
       if (el.tagName === "img") {
         const src = String(el.properties.src ?? "");
-        if (src.startsWith("asset:")) {
-          el.properties.src = urls.get(src.slice(6)) ?? "";
-          if (!urls.has(src.slice(6))) el.properties.dataMissing = "true";
-        }
+        const url = src.startsWith("asset:") ? urls.get(src.slice(6)) : undefined;
+        el.properties.src = url ?? "";
+        if (!url) el.properties.dataMissing = "true";
         el.properties.loading = "lazy";
       }
       if (el.tagName === "pre") {

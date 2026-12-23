@@ -79,6 +79,45 @@ test("a project file with a script or an address for an image is refused, and as
   stranger.close();
 });
 
+test("an image on another website is not loaded, and the finding says so", async ({
+  page,
+}, info) => {
+  // Whoever has the image would learn who opened the report, when and from where.
+  const asked: string[] = [];
+  await page.context().route("https://images.example/**", (route) => {
+    asked.push(route.request().url());
+    return route.abort();
+  });
+  const path = await fileWith(info, (file) => {
+    const [first] = file.findings;
+    if (first)
+      first.body = "## Description\n\n![Login](https://images.example/login.png)\n\nThe end.";
+  });
+  await bringIn(page, path);
+  await page
+    .locator("#project-nav")
+    .getByRole("link", { name: /^F-001/ })
+    .click();
+  await expect(page.getByText("The end.")).toBeVisible();
+  await expect(
+    page.getByText("This image is not in the report, so it is not loaded."),
+  ).toBeVisible();
+  // The page may not load one either way, whatever puts it there.
+  const blocked = await page.evaluate(async () => {
+    const stopped = new Promise((resolve) =>
+      document.addEventListener("securitypolicyviolation", (e) => resolve(e.effectiveDirective)),
+    );
+    const img = new Image();
+    const failed = new Promise((resolve) => {
+      img.onerror = () => setTimeout(() => resolve("not stopped by the policy"), 500);
+    });
+    img.src = "https://images.example/other.png";
+    return Promise.race([stopped, failed]);
+  });
+  expect(blocked).toBe("img-src");
+  expect(asked).toEqual([]);
+});
+
 test("the PDF prints payloads and references as they were written, and links only to the web", async ({
   page,
 }, info) => {

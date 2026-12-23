@@ -68,6 +68,7 @@ Findingsmith does not upload your reports.
 The website and the agent do not share reports.
 To back up a report, choose **Export project file** in its menu.
 To open it somewhere else, choose **Import project file** there.
+A project file from an older version opens in every newer one.
 The [questions page](https://findingsmith.0xexploitlabs.org/faq/) covers offline use and more.
 
 ## How it compares
