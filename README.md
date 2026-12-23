@@ -9,6 +9,7 @@
 
 Findingsmith is a free pentest report generator: write each finding in Markdown, score it with CVSS and download a typeset PDF.
 It is for penetration testers who write their own reports.
+An AI agent can write the findings too, through an MCP server that runs on your computer.
 
 **[Open Findingsmith](https://findingsmith.0xexploitlabs.org)** in your browser. There is nothing to install and no account.
 
@@ -28,11 +29,13 @@ It is for penetration testers who write their own reports.
 - Lists what the report still lacks, such as a missing remediation, before you send it.
 - Prints the retest status of each finding.
 - Makes a PDF with your logo and colour, and without the tool's name.
-- Lets an AI agent write findings while you watch.
+- Lets an AI agent write findings through an [MCP server](https://findingsmith.0xexploitlabs.org/mcp/) while you watch.
 
 ## Use it with an AI agent
 
-Your agent writes the report through an MCP server that runs on your computer.
+Your agent writes the report through a Model Context Protocol (MCP) server that runs on your computer.
+It has three tools: `create_project`, `add_finding` and `write_section`.
+No tool deletes anything.
 You need [Node.js](https://nodejs.org) 22 or later and an agent that can start local MCP servers, such as Claude Code.
 
 Paste this into your agent, and it sets itself up:
@@ -57,6 +60,7 @@ To open your reports later without the agent, run `npx -y @0xexploitlabs/finding
 
 **What the agent's model can see.** The model receives everything the agent reads and writes, including the findings.
 If the model runs in the cloud, that text leaves your computer, so check that your client allows it.
+The [MCP server page](https://findingsmith.0xexploitlabs.org/mcp/) says what each tool does and what the agent is given from your report.
 
 ## Your data
 
