@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.0xExploitLabs/findingsmith",
+  "title": "Findingsmith",
+  "description": "Write pentest findings into a report on your computer, with CVSS scores and a typeset PDF.",
+  "websiteUrl": "https://findingsmith.0xexploitlabs.org/mcp/",
+  "repository": {
+    "url": "https://github.com/0xExploitLabs/findingsmith",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@0xexploitlabs/findingsmith",
+      "version": "1.0.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

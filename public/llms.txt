@@ -25,6 +25,7 @@ Findingsmith is for penetration testers who write their own reports, such as fre
 
 ## What it does not do
 
+- It is not a note-taking app for the test itself. It writes the report. Each finding has private notes that the PDF never prints.
 - It has no real-time collaboration. A project file is handed from one person to another.
 - It does not export Word files.
 - It does not import scanner output from tools such as Burp Suite or Nessus.
@@ -39,6 +40,8 @@ SysReptor, Ghostwriter, PwnDoc and Dradis are better choices for teams that need
 - [Comparison](https://findingsmith.0xexploitlabs.org/compare/): Findingsmith beside SysReptor, Ghostwriter, PwnDoc, Dradis and a Word template, with sources
 - [Finding library](https://findingsmith.0xexploitlabs.org/library/): every write-up by kind of test, with severity and CWE
 - [CVSS scoring](https://findingsmith.0xexploitlabs.org/cvss/): CVSS 3.1 and 4.0 in a pentest report
+- [MCP server](https://findingsmith.0xexploitlabs.org/mcp/): what an AI agent can do in a report, how to set it up, and what the agent's model sees
 - [Questions](https://findingsmith.0xexploitlabs.org/faq/): data, AI agents, offline use, export, team use and licence
 - [Agent setup](https://findingsmith.0xexploitlabs.org/agent-setup/prompt.md): the steps an AI agent follows to add the Findingsmith MCP server, which runs on the user's computer
+- [npm package](https://www.npmjs.com/package/@0xexploitlabs/findingsmith): the app and its MCP server for the tester's computer
 - [Source code](https://github.com/0xExploitLabs/findingsmith): the repository and README

@@ -28,6 +28,19 @@ const PAGES = [
     says: ["There is no 4.0 calculator.", "The calculator builds CVSS 3.1 vectors"],
   },
   {
+    path: "/mcp/",
+    label: "MCP server",
+    h1: "An MCP server for pentest reports",
+    says: [
+      "create_project",
+      "add_finding",
+      "write_section",
+      "npx --fetch-retries=0 -y @0xexploitlabs/findingsmith@latest mcp",
+      "Read https://findingsmith.0xexploitlabs.org/agent-setup/prompt.md and follow its steps",
+      "It never gives it your private notes.",
+    ],
+  },
+  {
     path: "/faq/",
     label: "Questions",
     h1: "Questions and answers",

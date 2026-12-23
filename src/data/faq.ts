@@ -1,4 +1,4 @@
-import { LOCAL_COMMAND } from "../brand";
+import { LOCAL_COMMAND, MCP_COMMAND } from "../brand";
 import { SITE_PAGES } from "../pages/links";
 
 /**
@@ -72,8 +72,8 @@ export const FAQ: { topic: string; questions: Question[] }[] = [
       },
       {
         question: "How do I set up my AI agent?",
-        answer:
-          "Copy the setup prompt on the front page and paste it into your agent, which then adds Findingsmith to its own settings. You need Node.js 22 or later and an agent that can start local MCP servers. To do it by hand, add a local server named findingsmith with this command: npx --fetch-retries=0 -y @0xexploitlabs/findingsmith@latest mcp",
+        answer: `Copy the setup prompt on the front page and paste it into your agent, which then adds Findingsmith to its own settings. You need Node.js 22 or later and an agent that can start local MCP servers. To do it by hand, add a local server named findingsmith with this command: ${MCP_COMMAND}`,
+        more: SITE_PAGES.mcp,
       },
       {
         question: "What does the agent's model see of my report?",
