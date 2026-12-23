@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/0xExploitLabs/findingsmith/compare/v1.0.0...v1.0.1) (2026-12-23)
+
+
+### Bug fixes
+
+* **site:** search engines, AI assistants and MCP registries are told about the MCP server ([91410d4](https://github.com/0xExploitLabs/findingsmith/commit/91410d496bbef2b6970860d510c8a6831178370a))
+
 ## [1.0.0](https://github.com/0xExploitLabs/findingsmith/compare/v0.3.0...v1.0.0) (2026-12-23)
 
 
