@@ -1,5 +1,55 @@
 # Changelog
 
+## [0.3.0](https://github.com/0xExploitLabs/findingsmith/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+
+### Features
+
+* **app:** served by the local server, the app keeps its projects there and shows what an agent writes at once ([1cea8d4](https://github.com/0xExploitLabs/findingsmith/commit/1cea8d4dd9bb8aa30bd22b51b487a981337c4467))
+* **app:** the tab follows an agent and shows its text being typed ([eb66a1c](https://github.com/0xExploitLabs/findingsmith/commit/eb66a1cd60d0479daca8e73ebacd2a2dd002d5e3))
+* **local:** the browser keeps the local server's secret as a key that cannot be read ([c30cc45](https://github.com/0xExploitLabs/findingsmith/commit/c30cc453e74f88bf86c18fb540be2e124b7d521d))
+* **mcp:** a local server keeps reports on disk, and an agent creates one and adds findings through MCP ([b010236](https://github.com/0xExploitLabs/findingsmith/commit/b010236c892d43f675711df23fcf7e40a1b19513))
+* **mcp:** an agent writes a finding one section at a time, and the tabs hear each step ([1ef076e](https://github.com/0xExploitLabs/findingsmith/commit/1ef076e3ea8caba6ee06a7c0f5d752bd97bd355a))
+* **site:** a page of steps with which any AI agent adds the Findingsmith MCP server ([d70c3c0](https://github.com/0xExploitLabs/findingsmith/commit/d70c3c0015fd71eee0ba35b652dfac00ea243d55))
+* **site:** a pill that copies the setup prompt for an AI agent, in the hero and under the project list ([1aa89ab](https://github.com/0xExploitLabs/findingsmith/commit/1aa89ab621ca931b463d8e9f985f1fb998815e74))
+* **site:** the bar is one box again, on every page of the site, and stays while the page is read ([f3777db](https://github.com/0xExploitLabs/findingsmith/commit/f3777db54b3290e8b60960ade971ce02a62b0eda))
+* **site:** the questions cover AI agents and headings, and every privacy claim holds with an agent too ([2e86185](https://github.com/0xExploitLabs/findingsmith/commit/2e861856639c9d44ca90e1c4412c2bd0615a165e))
+* **site:** the setup page starts the newest version, and starts without a network ([60c6ca5](https://github.com/0xExploitLabs/findingsmith/commit/60c6ca57a44886d23bc6b38890c6251cb7e99851))
+* **site:** the setup page starts the package under its npm name, @0xexploitlabs/findingsmith ([3663d53](https://github.com/0xExploitLabs/findingsmith/commit/3663d53d3895fdc757613ab15b5d911a264c3adc))
+* **site:** the setup pill shows the marks of Claude, Codex and Cursor in their own colours ([bedb42d](https://github.com/0xExploitLabs/findingsmith/commit/bedb42d29c2a3467c053fbbb3190e274c6ee7ca1))
+* **site:** the website sends a content security policy, and cannot be shown inside another site ([2a6a5eb](https://github.com/0xExploitLabs/findingsmith/commit/2a6a5eb0f42a78d094c57e7d9e4b8bbfad19c853))
+
+
+### Bug fixes
+
+* **app:** a key pressed as an agent's text arrives, and text taken out during a save, do not undo the other ([62d7128](https://github.com/0xExploitLabs/findingsmith/commit/62d712856a139446b524bc60ba8555901c985d19))
+* **app:** a project file made to do harm cannot run a script, contact anybody or lock the tester out ([a6f9909](https://github.com/0xExploitLabs/findingsmith/commit/a6f990984c36fc367c3c62cadd6260f458dc57a8))
+* **app:** a project is not copied without the findings that cannot be read ([1ebd099](https://github.com/0xExploitLabs/findingsmith/commit/1ebd099422ce7833db4c6a18197673d899e2d4f1))
+* **app:** a report opened again, exported or duplicated has the edit made just before ([17ed4f3](https://github.com/0xExploitLabs/findingsmith/commit/17ed4f30648ec99fddea5e7333ef736c05a4fdd6))
+* **app:** an asset that is being typed stays as it is when an agent writes ([fbab1f1](https://github.com/0xExploitLabs/findingsmith/commit/fbab1f194b20744f0419c92a5fc1e386f6b584bb))
+* **app:** the command to start it names the npm package ([11e9898](https://github.com/0xExploitLabs/findingsmith/commit/11e989863dc3c8015d92ac247d88ad852bd57eab))
+* **app:** the footer says where local mode stores the reports ([6aa5080](https://github.com/0xExploitLabs/findingsmith/commit/6aa5080506c8e87a16c7e7a738faf528e1499bc8))
+* **editor:** text that arrives leaves the cursor, the selection and the scroll position alone ([379f914](https://github.com/0xExploitLabs/findingsmith/commit/379f914bf189afc85dea9aceb18347e6bcf5ef3c))
+* **local:** a file that another program holds for a moment on Windows is waited for, not taken for unreadable ([f7ef406](https://github.com/0xExploitLabs/findingsmith/commit/f7ef406978204fd9aa3ac36f7abd9782b7486c30))
+* **local:** a save joins what an agent wrote meanwhile instead of removing it ([15395be](https://github.com/0xExploitLabs/findingsmith/commit/15395bec83c3257f0009ae834ff3b4c4f55506cc))
+* **local:** a server found while it starts is used with its own secret, not the last one's ([1bbe0ef](https://github.com/0xExploitLabs/findingsmith/commit/1bbe0efedcfb171cecea1ca4b965c5099a170c1e))
+* **local:** an unread number, an edit from before the clock was set back and a comment are not lost ([6310c98](https://github.com/0xExploitLabs/findingsmith/commit/6310c98822cdc2ea9dd19504cf48fe6646dd5760))
+* **local:** the address that lets a tab in is not in the process list ([499814f](https://github.com/0xExploitLabs/findingsmith/commit/499814fb8e14c63b17f71f09b02f7c9570b4072b))
+* **local:** the lock of a start is read with the same patience on Windows ([d6ed8d4](https://github.com/0xExploitLabs/findingsmith/commit/d6ed8d4e9d286e78adae2f46486a8371c58b3a4f))
+* **local:** the server proves itself before a tab sends anything, and there is only ever one ([5276ef5](https://github.com/0xExploitLabs/findingsmith/commit/5276ef5944167cf830acfae49e422e4b8ce4a92b))
+* **local:** unsaved edits are kept for each tab, and until their own data folder is back ([48b69dd](https://github.com/0xExploitLabs/findingsmith/commit/48b69dd7df087336b8a553e7cee2d92ce671a285))
+* **markdown:** a closed code block that shows a heading and a fence stays whole ([879cafb](https://github.com/0xExploitLabs/findingsmith/commit/879cafb20174538f3712740e85c43144d367f349))
+* **markdown:** a fence with a later block, code within a line and an underscore are read as the report reads them ([737a686](https://github.com/0xExploitLabs/findingsmith/commit/737a6862cb794e7aefa66bac19b415e9194e07ea))
+* **mcp:** an agent writes only in the finding it was given under that ID ([3036ae5](https://github.com/0xExploitLabs/findingsmith/commit/3036ae59621f0bc2353ea06181fb788071257ecf))
+* **mcp:** calls sent together after the IDs changed all mean the IDs they were sent with ([94ab10d](https://github.com/0xExploitLabs/findingsmith/commit/94ab10ddb1220057bd888e2208c3f48c5b8d9b21))
+* **mcp:** stopping waits for the server's process, so a newer one never starts beside its last writes ([036fb14](https://github.com/0xExploitLabs/findingsmith/commit/036fb14b2d5855d209cbaedd92ce21b40dab21b0))
+* **mcp:** text that the report would not print as one section is refused, and the agent is told how to write it ([7ccdf5c](https://github.com/0xExploitLabs/findingsmith/commit/7ccdf5cdfc92aaa201e0d1f019c6b69ecbb99232))
+* **pdf:** a note that Markdown hides stays hidden, and a line of many markers keeps every one ([061b36f](https://github.com/0xExploitLabs/findingsmith/commit/061b36ff3f24d043a96f281afaa4555eb8f1b1df))
+* **pdf:** references and what they lead to are printed, and only web and mail links can be followed ([07892b2](https://github.com/0xExploitLabs/findingsmith/commit/07892b2b83afa1fd8cd006cd25c8d78b63a13826))
+* **site:** the focus ring of the setup prompt is whole in its dialog ([ea14524](https://github.com/0xExploitLabs/findingsmith/commit/ea145240682fde070b1f0b839591949f3a5be75b))
+* **site:** the footer says where reports are in words that hold on the website and on this computer ([0108050](https://github.com/0xExploitLabs/findingsmith/commit/01080502e9b020e402ed08034fba147fedea283e))
+* **site:** the setup prompt copied in the local app names the public site's page ([d823368](https://github.com/0xExploitLabs/findingsmith/commit/d8233681d33ddd006168db2d18ba0e3eb66d8992))
+
 ## [0.2.0](https://github.com/0xExploitLabs/findingsmith/compare/v0.1.0...v0.2.0) (2026-12-22)
 
 
