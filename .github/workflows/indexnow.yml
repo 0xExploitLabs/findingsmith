@@ -1,0 +1,43 @@
+# Tells the search engines that take IndexNow, Bing among them, that the site
+# has changed, once Cloudflare has put a commit of main live. ChatGPT searches
+# through Bing. The key is not a secret: the site serves it as a file of that
+# name (public/), which is how a search engine knows that the site itself asks.
+
+name: IndexNow
+
+on:
+  # Cloudflare's Git integration reports each build as a check on the commit.
+  check_run:
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tell:
+    name: Tell search engines about the site's pages
+    if: >-
+      github.repository == '0xExploitLabs/findingsmith' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.check_run.name == 'Workers Builds: findingsmith' &&
+          github.event.check_run.conclusion == 'success' &&
+          github.event.check_run.check_suite.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://findingsmith.0xexploitlabs.org
+      KEY: 975edaf7afd1b203f8bb89f4a969c007
+    steps:
+      # Every address in the live sitemap: the site has few pages, and a build changes most of them.
+      - run: |
+          curl --fail --silent --show-error "$SITE/sitemap.xml" |
+            grep --only-matching '<loc>[^<]*' | cut --characters=6- |
+            jq --raw-input --slurp '{
+              host: (env.SITE | sub("^https://"; "")),
+              key: env.KEY,
+              keyLocation: "\(env.SITE)/\(env.KEY).txt",
+              urlList: split("\n") | map(select(. != ""))
+            }' |
+            curl --fail --silent --show-error --request POST https://api.indexnow.org/indexnow \
+              --header 'Content-Type: application/json; charset=utf-8' --data-binary @- \
+              --write-out 'IndexNow answered %{http_code}\n'
