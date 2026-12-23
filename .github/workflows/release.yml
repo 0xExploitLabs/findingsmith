@@ -74,3 +74,38 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - run: npm publish ./findingsmith.tgz
+
+  # The MCP registry lists the server from server.json once npm has the
+  # release: it reads the package's mcpName to see that the two belong together.
+  # It trusts this repository through this job's id-token, so no token is stored.
+  registry:
+    name: Publish to the MCP registry
+    needs: [release-please, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # The organisation allows only GitHub's own actions, so the publisher is
+      # downloaded and held to the checksum of this release. Change both together.
+      MCP_PUBLISHER: https://github.com/modelcontextprotocol/registry/releases/download/v1.8.41/mcp-publisher_linux_amd64.tar.gz
+      MCP_PUBLISHER_SHA256: 19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - name: Download mcp-publisher
+        run: |
+          curl --fail --location --silent --show-error --output mcp-publisher.tar.gz "$MCP_PUBLISHER"
+          echo "$MCP_PUBLISHER_SHA256  mcp-publisher.tar.gz" | sha256sum --check
+          tar xzf mcp-publisher.tar.gz mcp-publisher
+      # npm can take a moment to serve a version it has just been given.
+      - name: Wait for npm to serve the release
+        timeout-minutes: 10
+        run: |
+          package=$(jq -r '.packages[0] | "\(.identifier)@\(.version)"' server.json)
+          until npm view "$package" version; do sleep 15; done
+      - run: ./mcp-publisher login github-oidc
+      - run: ./mcp-publisher publish
