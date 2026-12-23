@@ -5,9 +5,9 @@ import { createHash } from "node:crypto";
  * itself. The scripts written into the HTML are allowed by their hashes;
  * styles may be inline because the editor writes its own.
  *
- * On the computer of the tester text written by an agent can name an image
- * anywhere, and nothing is fetched from there. The website (`site`) shows
- * images from other sites, and its landing page holds the demo in a frame.
+ * A report can name an image anywhere, and nothing is fetched from there: who
+ * has the image would learn that the report was opened. The landing page of the
+ * website (`site`) holds the demo in a frame.
  */
 export function policyFor(pages: string[], { site = false } = {}): string {
   const scripts = pages
@@ -20,7 +20,7 @@ export function policyFor(pages: string[], { site = false } = {}): string {
     // The PDF's layout engine is WebAssembly.
     `script-src 'self' ${[...new Set(scripts), "'wasm-unsafe-eval'"].join(" ")}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob:${site ? " https:" : ""}`,
+    "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self' data: blob:",
     "worker-src 'self' blob:",

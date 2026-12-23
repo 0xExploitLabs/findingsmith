@@ -99,18 +99,21 @@ class ImageWidget extends WidgetType {
   toDOM() {
     const figure = document.createElement("span");
     figure.className = this.editing ? "cm-lp-image is-editing" : "cm-lp-image";
-    const img = document.createElement("img");
-    img.alt = this.alt;
     if (this.url.startsWith("asset:")) {
+      const img = document.createElement("img");
+      img.alt = this.alt;
       void assetUrl(this.url.slice(6)).then((src) => {
         if (src) img.src = src;
         else figure.classList.add("is-missing");
       });
-    } else if (/^https?:\/\//.test(this.url)) {
-      img.src = this.url;
-      img.referrerPolicy = "no-referrer";
+      figure.append(img);
+    } else {
+      // Loading it would tell whoever has it that the report was opened. The PDF has none either.
+      figure.classList.add("is-outside");
+      figure.append(
+        "This image is not in the report, so it is not loaded. Paste the image here instead.",
+      );
     }
-    figure.append(img);
     // While its line is edited the caption is on screen as the text between the brackets.
     if (this.alt && !this.editing) {
       const caption = document.createElement("span");

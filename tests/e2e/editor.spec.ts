@@ -449,16 +449,31 @@ test("an image stays in sight while its line is edited, and one Backspace remove
   page,
 }) => {
   const editor = await writeUp(page, "Image edges");
-  await page.keyboard.insertText("![Login page](https://example.com/login.png)");
+  await editor.evaluate(async (target) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 40;
+    canvas.height = 30;
+    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!png) throw new Error("No image");
+    const data = new DataTransfer();
+    data.items.add(new File([png], "login.png", { type: "image/png" }));
+    target.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  });
+  const image = editor.locator(".cm-lp-image img");
+  await expect(image).toHaveJSProperty("naturalWidth", 40);
   // The caret is on the image's line: the Markdown shows, and so does the picture.
-  await expect(editor).toContainText("login.png");
-  await expect(editor.locator(".cm-lp-image img")).toHaveCount(1);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("End");
+  await expect(editor).toContainText("![](asset:");
+  await expect(image).toHaveJSProperty("naturalWidth", 40);
 
   await page.keyboard.press("Backspace");
   await expect(editor.locator(".cm-lp-image")).toHaveCount(0);
-  await expect(editor).not.toContainText("login.png");
+  await expect(editor).not.toContainText("asset:");
   await page.keyboard.press("Control+z");
-  await expect(editor.locator(".cm-lp-image img")).toHaveCount(1);
+  await expect(image).toHaveJSProperty("naturalWidth", 40);
 });
 
 test("Backspace at the start of a heading makes it a paragraph in one press", async ({ page }) => {
