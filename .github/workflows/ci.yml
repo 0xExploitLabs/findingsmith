@@ -1,7 +1,7 @@
 # Every push and pull request runs what a release depends on: lint and format,
-# types, the unit tests, a production build, the browser tests that open the
-# built app, write a report and read the downloaded PDF, and the npm package on
-# Linux, macOS and Windows.
+# types, the unit tests, a production build, and the browser tests that open the
+# built app, write a report and read the downloaded PDF. A pull request also
+# tries the npm package on Linux, macOS and Windows.
 
 name: CI
 
@@ -62,4 +62,7 @@ jobs:
 
   package:
     name: npm package
+    # A pull request is up to date with main when it is merged, so main holds what
+    # was tried here. A release tries the package again before it is published.
+    if: github.event_name == 'pull_request'
     uses: ./.github/workflows/package.yml
