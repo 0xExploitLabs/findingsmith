@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/0xExploitLabs/findingsmith/compare/v0.3.0...v1.0.0) (2026-12-23)
+
+
+### Features
+
+* **app:** a report never loads an image from another address, so nobody learns that it was opened ([b22d167](https://github.com/0xExploitLabs/findingsmith/commit/b22d167ec6c676aee378e1b4237c6ed1c64489d5))
+
 ## [0.3.0](https://github.com/0xExploitLabs/findingsmith/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 
