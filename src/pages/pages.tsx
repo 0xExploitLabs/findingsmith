@@ -67,13 +67,13 @@ export const PAGES: ListedPage[] = [
     ...SITE_PAGES.mcp,
     title: `Pentest report MCP server for AI agents - ${APP_NAME}`,
     description:
-      "An MCP server that lets an AI agent such as Claude Code write pentest findings into a report on your computer, while you watch, edit and download the PDF. Free and open source.",
+      "An MCP server that lets an AI agent such as Claude Code write pentest findings into a report on your computer, while you watch and edit. Free and open source.",
     body: <Mcp />,
   },
   {
     ...SITE_PAGES.faq,
     title: `Questions and answers - ${APP_NAME}`,
-    description: `Where your data is kept, how an AI agent writes the report, whether ${APP_NAME} works offline, which CVSS versions it scores, Word export, templates, team use and the licence.`,
+    description: `Where your data is kept, how an AI agent writes the report, whether ${APP_NAME} works offline, CVSS versions, Word export, templates, team use and the licence.`,
     body: <Faq />,
     data: {
       "@type": "FAQPage",

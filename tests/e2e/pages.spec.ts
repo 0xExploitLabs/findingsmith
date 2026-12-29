@@ -119,6 +119,9 @@ test("every page has a head of its own, and the sitemap lists them all", async (
       const description = /<meta name="description" content="(.*?)"/.exec(html)?.[1];
       expect(title, path).toBeTruthy();
       expect(description, path).toBeTruthy();
+      // Search engines cut a longer one, and its end is lost.
+      expect(description?.length, `${path}: ${description}`).toBeLessThanOrEqual(160);
+      expect(html).toContain(`<meta property="og:description" content="${description}"`);
       return { title, description };
     }),
   );
