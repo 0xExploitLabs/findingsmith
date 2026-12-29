@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/0xExploitLabs/findingsmith/compare/v1.0.1...v1.0.2) (2026-12-29)
+
+
+### Bug fixes
+
+* **site:** page descriptions fit in a search result without being cut ([fbe46f3](https://github.com/0xExploitLabs/findingsmith/commit/fbe46f3f5d333351648f1125c69be45415908c5a))
+
 ## [1.0.1](https://github.com/0xExploitLabs/findingsmith/compare/v1.0.0...v1.0.1) (2026-12-23)
 
 

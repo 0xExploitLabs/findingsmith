@@ -8,12 +8,12 @@
     "url": "https://github.com/0xExploitLabs/findingsmith",
     "source": "github"
   },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@0xexploitlabs/findingsmith",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
