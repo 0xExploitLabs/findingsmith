@@ -30,7 +30,7 @@ import { useTooltip } from "./Tooltip";
 
 /*
  * The building blocks of every screen inside a project, styled to the tokens
- * in src/styles/tokens.css (see docs/specs/revamp/01-design-system.md). Extend
+ * in src/styles/tokens.css. Extend
  * a primitive here rather than restyle it on one screen.
  *
  * Elsewhere in src/ui: `Tooltip` and `useTooltip` (Tooltip.tsx), `Rail`,

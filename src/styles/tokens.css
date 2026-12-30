@@ -167,7 +167,7 @@
   --animate-out: drop-out var(--dur-micro) var(--ease-out) forwards;
   --animate-fade: fade-in var(--dur-short) var(--ease-out);
   --animate-rise: rise var(--dur-short) var(--ease-out) both;
-  /* ── Inside a project: the quiet tool. See docs/specs/revamp/01-design-system.md. ── */
+  /* ── Inside a project: the quiet tool. ── */
   /* Radius: nothing inside a project is rounder than a dialog. */
   --radius-control: 6px;
   --radius-card: 8px;
