@@ -58,6 +58,8 @@ The report opens in your browser, and you see each section being typed.
 You can edit it at the same time, and you download the PDF from that tab.
 To open your reports later without the agent, run `npx -y @0xexploitlabs/findingsmith`.
 
+The server is also listed on [Glama](https://glama.ai/mcp/servers/0xExploitLabs/findingsmith), a directory of MCP servers that rates each one.
+
 **What the agent's model can see.** The model receives everything the agent reads and writes, including the findings.
 If the model runs in the cloud, that text leaves your computer, so check that your client allows it.
 The [MCP server page](https://findingsmith.0xexploitlabs.org/mcp/) says what each tool does and what the agent is given from your report.
